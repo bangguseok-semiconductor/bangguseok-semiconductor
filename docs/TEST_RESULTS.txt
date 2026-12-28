@@ -1,0 +1,44 @@
+
+> fabscope-lab@0.1.0 test
+> node --experimental-strip-types --test tests/*.test.ts
+
+✔ EXIT stops at either jamb, all travel directions allow immediate retreat (43.057326ms)
+✔ All permitted standing zones clear the static hardware at body height by 30 cm (248.723087ms)
+✔ The 6x tour has 17 continuous clips, 40 core steps and consistent single-tool replay (34.459651ms)
+✔ Bidirectional handoffs have continuous wafer motion and rigid links (15.844066ms)
+✔ Pressure changes with both gates closed and no wafer crosses a closed valve (10.599876ms)
+✔ 3D mechanism has a single shared moving wafer, two forks and three driven gates (39.085224ms)
+✔ Repeated stopped frames clear OHT pixels, hit ids and depth after travel (222.341799ms)
+✔ Offline audio bank contains five active PCM strips with exact in-app bounds (194.696888ms)
+✔ Offline optical assets, atlas limits and isolated WebAssembly (329.345296ms)
+✔ All eight ray-traced HMI front faces are visible and resolve to the right station (853.314099ms)
+✔ Moving FOUP is rendered independently at different heights on one camera (16.134393ms)
+✔ Moving software camera maps monitor pixels through the same depth buffer as selection (744.417224ms)
+✔ All eight monitor assemblies are independently selectable in first person (111.325838ms)
+✔ Each bay has five documented stages, valid signals and a reproducible timeline (90.843335ms)
+✔ RF follows gas and wafer placement and cuts off before unloading. ICP bias is gated by source RF (7.288269ms)
+✔ Nine probe sites are touched with separate X/Y travel and the sample map totals 8+1 (2.998216ms)
+✔ 3D rendering accepts all animated frames, including unindexed gas particles, with immutable bases (1320.517007ms)
+✔ Isolated reaction chamber contains one wafer and keeps gas, RF and the heated pedestal aligned (11.077836ms)
+✔ Rendered discharge is visible through an open module and occluded by the back wall (51.178159ms)
+✔ Unique model identifiers and all 8 core lessons + supplemental lesson (1.725008ms)
+✔ All 75 exterior models contain finite coordinates, all active process views are nonempty (122.079466ms)
+✔ Every bay has an accessible aisle, 3D internals and matching tool (458.971594ms)
+✔ FOUP docks at all 8 actual center port coordinates and remains seated during gripper release (33.240225ms)
+✔ Closed OHT path and smooth movement including both semicircular bends (44.890578ms)
+✔ Equipment component detach and reassemble (39.875223ms)
+✔ Active alerts are linked to a selectable part and synthetic control limit excursion (51.135434ms)
+✔ Independent wafer yield, film, and utility models (128.908943ms)
+✔ Wafer transfer changes geometry without mutating base model (46.176514ms)
+✔ Single-file output and offline connection restriction (51.528225ms)
+✔ Distinct interfaces and stand-alone buffers at CZ and die bonding bays (136.505805ms)
+✔ 32 internal hotspots map to the corresponding visible part; selected parts can be isolated (734.77752ms)
+✔ 17 local renders embedded as JPEG with no missing or placeholder views (67.368867ms)
+ℹ tests 32
+ℹ suites 0
+ℹ pass 32
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3284.468897

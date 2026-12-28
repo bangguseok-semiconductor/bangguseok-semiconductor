@@ -1,0 +1,1555 @@
+.walkApp {
+  --blue: #115ddb;
+  --ink: #105acb;
+  --edge: clamp(18px, 2.35vw, 48px);
+  --a: #155fcc;
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  color: #182940;
+  color-scheme: light;
+  letter-spacing: -0.03em;
+}
+.walkApp .walkscreen {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  height: auto;
+  isolation: isolate;
+}
+.walkApp .tHead {
+  box-shadow: 0 2px 6px #1c33440b;
+  gap: clamp(22px, 5vw, 96px);
+}
+.walkApp .walkbase {
+  cursor: grab;
+}
+.walkApp .walkbase:active {
+  cursor: grabbing;
+}
+.walkApp .floatingHMI,
+.wStatus,
+.wOpt,
+.wPart {
+  background: #fffffffa;
+  position: absolute;
+  border-radius: 9px;
+  box-shadow:
+    0 3px 14px #1d293c30,
+    0 0 0 1px #6e85961c;
+  backdrop-filter: blur(8px);
+}
+.walkApp .floatingHMI {
+  display: none;
+  left: 0;
+  top: 0;
+  white-space: nowrap;
+  height: 42px;
+  border-radius: 9px;
+  gap: 7px;
+  padding: 0 7px 0 13px;
+  color: #192c43;
+  font-weight: 650;
+  font-size: 15px;
+  letter-spacing: -0.03em;
+  z-index: 1;
+}
+.walkApp .floatingHMI span {
+  font: bold 13px Arial;
+  color: #60758e;
+}
+.walkApp .floatingHMI b {
+  margin-left: 4px;
+  font: bold 12px Arial;
+  letter-spacing: 0.01em;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  background: #e7efff;
+  color: #1253c9;
+  border-radius: 6px;
+  padding: 7px 8px;
+}
+.walkApp .floatingHMI.atBay b,
+.walkApp .floatingHMI:hover b {
+  background: var(--blue);
+  color: white;
+}
+.walkApp .floatingHMI:hover,
+.walkApp .floatingHMI.atBay {
+  box-shadow:
+    0 0 0 1.5px #1e66df,
+    0 3px 14px #1737494a;
+  color: #0749ae;
+  z-index: 2;
+}
+.walkApp .floatingHMI:after,
+.walkApp .floatingHMI:before {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  left: 50%;
+  top: 100%;
+  width: 2px;
+  height: 22px;
+  background: white;
+  box-shadow: 0 1px 4px #0a1a3966;
+}
+.walkApp .floatingHMI:after {
+  margin-left: -4px;
+  top: calc(100% + 18px);
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 2px solid white;
+  background: var(--blue);
+}
+.noTags .floatingHMI {
+  display: none !important;
+}
+.wStatus,
+.wOpt {
+  z-index: 3;
+  top: 20px;
+  display: flex;
+  align-items: center;
+  height: 41px;
+  padding: 4px;
+  gap: 3px;
+}
+.wStatus {
+  left: var(--edge);
+}
+.wStatus > span {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  padding: 0 13px 0 11px;
+  border-right: 1px solid #d9e1e9;
+  line-height: 21px;
+  font-size: 13px;
+  color: #2d4054;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.wStatus i {
+  background: #14ae88;
+  box-shadow: 0 0 0 3px #e2f6f0;
+}
+.wOpt {
+  right: var(--edge);
+}
+.wOpt button,
+.wStatus button {
+  height: 32px;
+  min-width: 33px;
+  font-weight: 600;
+  border-radius: 6px;
+  padding: 0 6px;
+}
+.wOpt button[aria-pressed='true'],
+.wOpt button:hover,
+.wStatus button:hover {
+  background: #eaf1fe;
+  color: var(--ink);
+}
+.aimDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 2px solid #fffe;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  background: #3b526b99;
+  box-shadow: 0 0 3px #0005;
+  pointer-events: none;
+}
+.wFloor {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 80px var(--edge) 27px;
+  background: linear-gradient(transparent, #0b213d57 49%, #06162bbf);
+  pointer-events: none;
+  z-index: 2;
+}
+.wLocation h2 {
+  font-size: clamp(25px, 2vw, 36px);
+  letter-spacing: -0.055em;
+  line-height: 1.22;
+  color: #fff;
+  text-shadow: 0 1px 6px #0a182244;
+}
+.wLocation small {
+  color: white;
+  display: block;
+  letter-spacing: 0.045em;
+  font-size: 13px;
+  font-weight: 650;
+  margin-bottom: 8px;
+}
+.wActions,
+.wLine,
+.wHelp,
+.wHelp span {
+  display: flex;
+  align-items: center;
+}
+.wActions {
+  gap: 10px;
+  pointer-events: auto;
+}
+.wActions button {
+  height: 45px;
+  padding: 0 15px;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  background: white;
+  border-radius: 8px;
+  white-space: nowrap;
+  font-size: 14px;
+}
+.wActions kbd {
+  font: 600 12px Arial;
+  border: 1px solid #bfcbd97d;
+  padding: 2px 4px;
+  min-width: 19px;
+  border-radius: 4px;
+  opacity: 0.8;
+}
+.wActions .runHMI {
+  color: white;
+  background: var(--blue);
+  font-size: 15px;
+  padding: 0 19px;
+}
+.wActions .runHMI:hover {
+  background: #0547b6;
+}
+.wPart {
+  top: 78px;
+  right: var(--edge);
+  width: 246px;
+  z-index: 5;
+  padding: 17px 18px;
+  color: #1c2f44;
+}
+.wPart button:first-child {
+  position: absolute;
+  right: 13px;
+  top: 14px;
+}
+.wPart small,
+.wPart .wDetail {
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 13px;
+}
+.wPart h3 {
+  margin: 6px 0 9px;
+  font-size: 18px;
+}
+.wPart p {
+  font-size: 14px;
+  line-height: 1.6;
+  color: #435369;
+}
+.wPart select {
+  width: 100%;
+  color: #1a3653;
+  background: #f1f5fa;
+  border: 1px solid #d8e3ec;
+  padding: 8px;
+  border-radius: 6px;
+  margin: 5px 0;
+}
+.wPart .wDetail {
+  margin-top: 10px;
+}
+.wLine {
+  position: relative;
+  flex: none;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 11px var(--edge);
+  overflow: auto;
+  scrollbar-width: thin;
+  border-bottom: 1px solid #e4e9ee;
+}
+.wLine button {
+  flex: auto;
+  white-space: nowrap;
+  min-height: 42px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #3b4c61;
+  border-radius: 7px;
+  letter-spacing: -0.04em;
+  padding: 0 9px;
+}
+.wLine .wStart {
+  border-right: 1px solid #d9e1ea;
+  border-radius: 0;
+  margin-right: 10px;
+  flex: 0.48 0 auto;
+  padding-right: 21px;
+}
+.wLine button b {
+  font: 600 13px Arial;
+  letter-spacing: 0.025em;
+  color: #8896a6;
+}
+.wLine .wOn,
+.wLine button:hover,
+.wLine .wOn b {
+  color: #0b56ca;
+  background: #e9f1ff;
+}
+.wHelp {
+  height: 42px;
+  flex: none;
+  background: #f8fafc;
+  padding: 0 var(--edge);
+  font-size: 13px;
+  color: #536579;
+  gap: 25px;
+}
+.wHelp span {
+  gap: 7px;
+  white-space: nowrap;
+}
+.wHelp b {
+  font: 600 12px Arial;
+  color: #445875;
+}
+.wHelp .wSteps {
+  margin-left: auto;
+  color: #1f5097;
+}
+.walkApp .arrows {
+  display: none;
+}
+@media (pointer: coarse) {
+  .walkApp .arrows {
+    display: grid;
+    bottom: 130px;
+    z-index: 4;
+  }
+}
+.processHMI {
+  --a: #125bd4;
+  --ink: #15273d;
+  width: min(1250px, 96vw);
+  max-width: 96vw;
+  height: min(825px, 94dvh);
+  max-height: 94dvh;
+  margin: auto;
+  padding: 0;
+  border: 1px solid #dce5ee;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 30px 100px #030e204f;
+  color: var(--ink);
+  font-size: 14px;
+  letter-spacing: -0.025em;
+  overflow: hidden;
+  color-scheme: light;
+}
+.processHMI[open] {
+  display: flex;
+  flex-direction: column;
+}
+.processHMI::backdrop {
+  background: rgba(8, 22, 41, 0.56);
+  backdrop-filter: blur(5px);
+}
+.processHMI button {
+  letter-spacing: -0.03em;
+}
+.phTop,
+.phStages,
+.phTabs,
+.phPlayer,
+.phRef,
+.phTitle,
+.phCaption > div,
+.phTrace > div,
+.phStatus {
+  display: flex;
+  align-items: center;
+}
+.phTop {
+  height: 77px;
+  gap: 15px;
+  padding: 0 21px;
+  flex-shrink: 0;
+  border-bottom: 1px solid #e6ebf1;
+}
+.phTop button:not(.phRef) {
+  height: 35px;
+  width: 30px;
+  border-radius: 6px;
+}
+.phTop button:hover {
+  background: #eff4fa;
+}
+.phBay {
+  background: #e5efff;
+  color: #105acb;
+  width: 43px;
+  height: 43px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  font: 700 20px Arial;
+}
+.phTop h2 {
+  font-size: 21px;
+  line-height: 1.3;
+  letter-spacing: -0.055em;
+  margin-top: 1px;
+}
+.phTop small {
+  font-weight: 600;
+  color: #61758c;
+  letter-spacing: 0.03em;
+  font-size: 12px;
+}
+.phStatus {
+  margin-left: auto;
+  gap: 8px;
+  color: #6d7d8f;
+  white-space: nowrap;
+  font-weight: 600;
+  font-size: 13px;
+}
+.phStatus i {
+  background: #8a9aac;
+  box-shadow: none;
+}
+.phStatus.live {
+  color: #097e67;
+}
+.phStatus.live i {
+  background: #0cab85;
+  box-shadow: 0 0 0 3px #d9f7ee;
+}
+.phRef {
+  margin-left: 10px;
+  white-space: nowrap;
+  border: 1px solid #d6e0eb;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 7px;
+  height: 35px;
+  padding: 0 11px;
+}
+.phRef[aria-pressed='true'] {
+  color: #0d55b7;
+  background: #edf4ff;
+}
+.phStages {
+  flex-shrink: 0;
+  background: #f7f9fc;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.phStages button {
+  height: 53px;
+  flex: 1;
+  min-width: 130px;
+  position: relative;
+  white-space: nowrap;
+  font-weight: 600;
+  color: #63768a;
+  gap: 9px;
+  border-right: 1px solid #e5eaf1;
+}
+.phStages button b,
+.phPlay {
+  display: grid;
+  place-items: center;
+}
+.phStages button b {
+  height: 20px;
+  width: 20px;
+  border-radius: 50%;
+  font: 600 12px Arial;
+  border: 1px solid #ccdae5;
+}
+.phStages .now,
+.phStages button:hover {
+  background: #eaf2ff;
+  color: #0c56cb;
+}
+.phStages button i {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  box-shadow: none;
+  border-radius: 0;
+  background: #1366e6;
+}
+.phStages .now b {
+  background: #1366e6;
+  border-color: transparent;
+  color: white;
+}
+.phStages .past b {
+  color: #0c59b7;
+  background: #e5f0ff;
+  border-color: #dbe8f6;
+}
+.phGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(316px, 31%, 394px);
+  flex: 1;
+  min-height: 0;
+  border-top: 1px solid #e3e9f0;
+  border-bottom: 1px solid #dce4ee;
+}
+.phView {
+  background: radial-gradient(ellipse at 50% 35%, #213446, #101d2c 78%);
+  min-width: 0;
+  min-height: 0;
+  color: white;
+  display: flex;
+  flex-direction: column;
+}
+.phTabs {
+  padding: 13px 19px 3px;
+  gap: 6px;
+}
+.phTabs button {
+  font-size: 13px;
+  font-weight: 600;
+  height: 33px;
+  padding: 0 12px;
+  border-radius: 6px;
+  color: #bbccde;
+}
+.phTabs button.active,
+.phTabs button:hover {
+  color: white;
+  background: #36516e;
+}
+.phTags {
+  margin-left: auto;
+}
+.phCanvas {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  background-image: radial-gradient(#94b4d415 0.92px, transparent 1px);
+  background-position: center;
+  background-size: 18px 18px;
+}
+.phCanvas canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+.phCanvas.three canvas {
+  cursor: grab;
+  filter: drop-shadow(0 10px 10px #0004);
+}
+.phOrbit {
+  position: absolute;
+  bottom: 12px;
+  right: 14px;
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  background: #273e55e6;
+}
+.phOrbit button {
+  height: 32px;
+  width: 32px;
+  color: white;
+}
+.phOrbit span {
+  font-size: 12px;
+  color: #d4e2f4;
+  padding: 0 10px;
+}
+.phCaption {
+  padding: 15px 24px 17px;
+  background: #0a1624a8;
+  border-top: 1px solid #a9c3dd22;
+  min-height: 90px;
+}
+.phCaption b {
+  font-size: 17px;
+}
+.phCaption span {
+  font: 600 12px Arial;
+  letter-spacing: 0.04em;
+  color: #91bef9;
+  margin-left: auto;
+}
+.phCaption p {
+  line-height: 1.65;
+  word-break: keep-all;
+  margin-top: 6px;
+  color: #c9d9ec;
+}
+.phData {
+  padding: clamp(14px, 2.2vh, 24px) 20px;
+  overflow: auto;
+  scrollbar-width: thin;
+  display: flex;
+  flex-direction: column;
+}
+.phData > * {
+  flex: none;
+}
+.phTitle {
+  justify-content: space-between;
+  padding-bottom: 14px;
+}
+.phTitle h3,
+.phSource h3 {
+  color: #162a41;
+  font-size: 17px;
+  font-weight: 700;
+}
+.phTitle span {
+  color: #57728c;
+  font-size: 12px;
+  letter-spacing: 0;
+}
+.phCols,
+.phSignals button {
+  display: grid;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  grid-template-columns: 1.3fr 1.17fr 1fr;
+  gap: 3px;
+}
+.phCols {
+  font-size: 12px;
+  color: #647991;
+  padding: 9px 7px;
+  background: #f3f6fa;
+  border-radius: 5px;
+}
+.phCols span:not(:first-child),
+.phSignals button span:last-child,
+.phSignals b {
+  text-align: right;
+}
+.phSignals button {
+  padding: 0 7px;
+  min-height: clamp(32px, 4.25vh, 44px);
+  border-bottom: 1px solid #e6edf4;
+  color: #3c5269;
+  font-size: 13px;
+  font-weight: 520;
+}
+.phSignals button span:last-child {
+  font-size: 12px;
+  color: #62778c;
+  font-variant-numeric: tabular-nums;
+}
+.phSignals button:hover,
+.phSignals button.sel {
+  background: #ecf4ff;
+  color: #115eca;
+}
+.phSignals button.sel b {
+  color: #115eca;
+}
+.phSignals b {
+  font-size: 14px;
+  color: #1e2c40;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+.phSignals small {
+  font-size: 11px;
+  color: #617789;
+  font-weight: 500;
+}
+.phTrace {
+  margin-top: auto;
+  padding-top: 15px;
+}
+.phTrace > div {
+  font-size: 13px;
+  color: #304a67;
+  gap: 6px;
+  font-weight: 650;
+}
+.phTrace > div:first-child span {
+  margin-left: auto;
+  color: #105ecd;
+  font-variant-numeric: tabular-nums;
+}
+.phTrace svg {
+  display: block;
+  height: clamp(52px, 8vh, 84px);
+  width: 100%;
+  margin: 6px 0 0;
+}
+.phTrace div > svg {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+}
+.phTrace .phTicks {
+  justify-content: space-between;
+  font: 11px Arial;
+  color: #7a8ca0;
+}
+.phInline,
+.phSource button {
+  margin-top: 17px;
+  gap: 8px;
+  font-size: 12px;
+  color: #345c86;
+  background: #eff5fb;
+  padding: 10px 11px;
+  border-radius: 6px;
+  justify-content: flex-start;
+}
+.phInline svg:last-child {
+  margin-left: auto;
+}
+.phSource {
+  line-height: 1.72;
+  word-break: keep-all;
+}
+.phSource strong {
+  color: var(--a);
+  font-size: 14px;
+  display: block;
+  margin: 18px 0 7px;
+}
+.phSource p {
+  color: #3e5166;
+  margin-bottom: 12px;
+}
+.phUrl {
+  font: 12px/1.5 monospace;
+  word-break: break-all;
+  user-select: all;
+  border-bottom: 1px solid #d7e1ed;
+  padding: 8px 0 15px;
+  color: #365371;
+}
+.phExplain {
+  font-size: 13px;
+  color: #62748b;
+  margin-top: 12px;
+}
+.phExplain svg {
+  vertical-align: middle;
+  margin-right: 6px;
+}
+.phPlayer {
+  height: 65px;
+  flex-shrink: 0;
+  gap: 16px;
+  padding: 0 23px;
+  color: #314a63;
+}
+.phPlayer button {
+  width: 31px;
+  height: 34px;
+}
+.phPlayer .phPlay {
+  background: var(--blue);
+  color: white;
+  border-radius: 50%;
+  height: 36px;
+  width: 36px;
+  flex-shrink: 0;
+}
+.phPlayer .phPlay:hover {
+  background: #104daf;
+}
+.phPlayer button[aria-pressed='true'] {
+  background: #e5eeff;
+  color: #0750b9;
+  border-radius: 6px;
+}
+.phTime {
+  font: 600 13px Arial;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.phTime em {
+  font-style: normal;
+  color: #7a8b9e;
+}
+.phPlayer input {
+  min-width: 45px;
+  flex: 1;
+  height: 5px;
+  appearance: none;
+  cursor: pointer;
+  border-radius: 3px;
+  accent-color: var(--blue);
+}
+.phPlayer input::-webkit-slider-thumb {
+  appearance: none;
+  border: 2px solid white;
+  border-radius: 50%;
+  height: 15px;
+  width: 15px;
+  background: var(--blue);
+  box-shadow: 0 0 4px #164c9077;
+}
+.phPlayer select {
+  border: 1px solid #dae3ed;
+  border-radius: 6px;
+  padding: 5px;
+  background: white;
+  color: #263f59;
+  font-size: 13px;
+  min-width: 64px;
+}
+.phSim {
+  font-size: 12px;
+  color: #728397;
+}
+@media (max-height: 800px) {
+  .phTop {
+    height: 61px;
+  }
+  .phStages button {
+    height: 44px;
+  }
+  .phPlayer {
+    height: 53px;
+  }
+  .phCaption {
+    min-height: 66px;
+    padding: 11px 18px;
+  }
+  .phCaption p {
+    font-size: 13px;
+    margin-top: 3px;
+  }
+  .phData {
+    padding: 12px 15px;
+  }
+  .phTitle {
+    padding-bottom: 9px;
+  }
+  .phSignals button {
+    min-height: 30px;
+  }
+  .phTrace {
+    padding-top: 10px;
+  }
+  .phInline {
+    margin-top: 10px;
+  }
+}
+@media (max-width: 1040px) {
+  .wHelp .wSteps {
+    display: none;
+  }
+  .walkApp .tLinks {
+    gap: 15px;
+  }
+  .wLine {
+    padding: 9px 15px;
+  }
+  .wLine button {
+    font-size: 14px;
+  }
+  .wActions button {
+    padding: 0 11px;
+  }
+  .wActions kbd {
+    display: none;
+  }
+  .wHelp {
+    justify-content: center;
+  }
+  .phSim {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .walkApp .tLinks button:nth-child(4) {
+    display: none;
+  }
+  .wHelp {
+    gap: 12px;
+    font-size: 11px;
+  }
+  .wHelp span:nth-child(3),
+  .wHelp span:nth-child(5) {
+    display: none;
+  }
+  .wStatus,
+  .wOpt {
+    top: 10px;
+  }
+  .wOpt {
+    right: 10px;
+  }
+  .wStatus {
+    left: 10px;
+  }
+  .wFloor {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 56px 12px 17px;
+  }
+  .wLocation h2 {
+    font-size: 22px;
+  }
+  .wLocation small {
+    font-size: 11px;
+  }
+  .wActions {
+    gap: 5px;
+    width: 100%;
+  }
+  .wActions button,
+  .wActions .runHMI {
+    flex: 1;
+    font-size: 12px;
+    gap: 5px;
+    padding: 0 5px;
+    height: 39px;
+  }
+  .walkApp .tHead {
+    gap: 12px;
+  }
+  .walkApp .tLinks {
+    gap: 13px;
+  }
+  .wLine .wStart {
+    padding-right: 12px;
+  }
+  .processHMI {
+    height: 97dvh;
+    max-height: 97dvh;
+    border-radius: 10px;
+  }
+  .phTop {
+    gap: 5px;
+    padding: 0 8px;
+    height: 58px;
+  }
+  .phTop h2 {
+    font-size: 16px;
+  }
+  .phTop small {
+    font-size: 10px;
+  }
+  .phBay,
+  .phTop .phStatus {
+    display: none;
+  }
+  .phTop .phRef {
+    margin-left: auto;
+    padding: 0 8px;
+    font-size: 12px;
+  }
+  .phTop .phRef svg {
+    display: none;
+  }
+  .phStages button {
+    font-size: 12px;
+    gap: 5px;
+    min-width: 112px;
+    height: 40px;
+  }
+  .phGrid {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(278px, 53%) minmax(0, 1fr);
+    overflow: auto;
+  }
+  .phData {
+    padding: 11px 16px;
+  }
+  .phTabs {
+    padding: 5px;
+    gap: 2px;
+  }
+  .phTabs button {
+    padding: 0 8px;
+    font-size: 12px;
+  }
+  .phCaption {
+    padding: 8px 14px;
+    min-height: 63px;
+  }
+  .phCaption b {
+    font-size: 14px;
+  }
+  .phCaption p {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .phPlayer {
+    gap: 7px;
+    height: 54px;
+    padding: 0 9px;
+  }
+  .phTime em {
+    display: none;
+  }
+  .phPlayer .phPlay {
+    height: 32px;
+    width: 32px;
+  }
+  .phPlayer button:nth-child(2) {
+    display: none;
+  }
+  .phPlayer select {
+    min-width: 50px;
+  }
+  .phData .phTrace {
+    padding: 14px 0;
+  }
+  .wPart {
+    top: 62px;
+    right: 10px;
+    width: 205px;
+  }
+  .phSource p {
+    font-size: 13px;
+  }
+}
+
+.phHit,
+.phFocus {
+  position: absolute;
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  border-radius: 7px;
+  background: #243d54ec;
+  color: white;
+  font-size: 13px;
+  padding: 8px 13px;
+  font-weight: 600;
+  border: 1px solid #56718978;
+}
+.phHit {
+  left: 16px;
+  bottom: 13px;
+  pointer-events: none;
+  background: #103564ef;
+}
+.phHit:empty {
+  display: none;
+}
+.phFocus {
+  right: 16px;
+  top: 6px;
+}
+.phFocus:hover {
+  background: #286192;
+}
+@media (max-width: 560px) {
+  .phOrbit span {
+    display: none;
+  }
+  .phFocus {
+    top: 2px;
+    right: 8px;
+    font-size: 11px;
+    padding: 6px;
+  }
+}
+.walkApp .precise {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  pointer-events: none;
+}
+.walkApp .wOpt .qToggle {
+  padding: 0 10px;
+  font-size: 13px;
+  gap: 6px;
+  border-right: 1px solid #dae4ec;
+  border-radius: 0;
+  margin-right: 6px;
+}
+.qToggle i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #9eabbc;
+  display: block;
+  margin-left: 2px;
+}
+.qToggle i.lensOn {
+  background: #0db087;
+}
+.qToggle i.busyLens {
+  background: #2268ce;
+  animation: lensWorking 900ms infinite alternate;
+}
+@keyframes lensWorking {
+  to {
+    opacity: 0.23;
+  }
+}
+.walkApp.sceneOnly .walkscreen > :not(canvas),
+.walkApp.sceneOnly > :not(.walkscreen, .restoreUi) {
+  display: none !important;
+}
+.restoreUi {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  z-index: 9;
+  background: #12263db3;
+  border-radius: 8px;
+  padding: 10px 16px;
+  color: white;
+  font-size: 13px;
+  opacity: 0.15;
+}
+.restoreUi:hover,
+.restoreUi:focus-visible {
+  opacity: 1;
+}
+@media (max-width: 640px) {
+  .walkApp .wOpt .qToggle {
+    font-size: 0;
+    gap: 1px;
+    padding: 0 5px;
+  }
+  .walkApp .tTools button[title^='화면만'] {
+    display: none;
+  }
+}
+
+/* Stable viewport, sound and wafer journey */
+.walkApp .wStatus,
+.walkApp .wOpt,
+.walkApp .floatingHMI,
+.walkApp .wPart {
+  backdrop-filter: none;
+}
+.walkApp .floatingHMI {
+  transition: none;
+}
+.walkApp .walkbase,
+.walkApp .walkcar,
+.walkApp .precise {
+  transition: none;
+  filter: none;
+}
+.walkApp .tHead {
+  gap: clamp(14px, 3vw, 54px);
+}
+.walkApp .tTools {
+  gap: 8px;
+}
+.walkApp .playLine {
+  position: absolute;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  border-radius: 9px;
+  height: 41px;
+  font-weight: 700;
+  gap: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 14px;
+  background: #105bcd;
+  box-shadow:
+    0 3px 12px #15376c43,
+    inset 0 1px #ffffff40;
+  border: 1px solid #0050bf;
+  color: white;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.walkApp .playLine:hover {
+  background: #0d4baa;
+}
+.playLine b {
+  font: 700 11px Arial;
+  background: #ffffff26;
+  border-radius: 5px;
+  padding: 4px 6px;
+}
+.fxctrl {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+.walkApp .fxctrl button,
+.phTop .fxctrl button:not(.phRef) {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  width: auto;
+  border-radius: 7px;
+  padding: 0 8px;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 650;
+  color: #425365;
+  background: #f0f4f9;
+}
+.walkApp .fxctrl button[aria-pressed='true'],
+.phTop .fxctrl button[aria-pressed='true'] {
+  background: #e4f4f2;
+  color: #007b68;
+}
+.walkApp .fxctrl span,
+.phTop .fxctrl span {
+  display: inline;
+  padding: 0;
+  margin: 0;
+  border: none;
+  color: inherit;
+  font-size: 12px;
+}
+.fxctrl input[type='range'] {
+  width: 64px;
+  height: 4px;
+  accent-color: #1776d2;
+  cursor: pointer;
+}
+.processHMI .phStages.journey {
+  background: #102941;
+}
+.journey button {
+  min-width: 107px;
+  height: 42px;
+  color: #c4d5e4;
+  font-size: 13px;
+  border-color: #ffffff1c;
+}
+.journey button.now,
+.journey button:hover {
+  background: #1460ce;
+  color: white;
+}
+.journey button.past {
+  background: #17344c;
+  color: #a9e1d9;
+}
+.journey button.past b {
+  background: #168573;
+  color: white;
+  border-color: transparent;
+}
+.phStages.segments button {
+  min-width: 110px;
+  height: 44px;
+  font-size: 13px;
+  gap: 5px;
+}
+.processHMI .phTop {
+  gap: 12px;
+  height: 65px;
+}
+.phTop .phRef {
+  margin-left: 0;
+}
+.infoToggle {
+  display: flex;
+  padding: 4px;
+  background: #edf2f7;
+  border-radius: 9px;
+  margin-bottom: 16px;
+}
+.infoToggle button {
+  flex: 1;
+  padding: 8px 1px;
+  border-radius: 6px;
+  color: #566a81;
+  font-weight: 650;
+  font-size: 13px;
+}
+.infoToggle button.active {
+  color: #0c58c2;
+  background: #fff;
+  box-shadow: 0 1px 4px #223e531a;
+}
+.visualTag {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  margin: 7px 0;
+  color: #a9d9fc;
+}
+.phView .phCaption p {
+  line-height: 1.5;
+  word-break: keep-all;
+}
+.phCanvas.mech {
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 49%, #39567055, #00000000 73%);
+}
+.phCanvas.mech .armLabel {
+  pointer-events: none;
+  position: absolute;
+  white-space: nowrap;
+  transform: translate(-50%, 0);
+  font-weight: 600;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  color: #c0d9ef;
+  padding: 4px 8px;
+  border-radius: 5px;
+  background: #0d2034cf;
+  border: 1px solid #6589a355;
+}
+.phCanvas.mech .armLabel.on {
+  background: #d6fff7;
+  color: #065b58;
+}
+.supplement > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.waferGuide {
+  line-height: 1.61;
+  font-size: 14px;
+  color: #40546d;
+  word-break: keep-all;
+}
+.waferGuide > b {
+  display: block;
+  font-size: 18px;
+  color: #132e48;
+  margin-bottom: 11px;
+}
+.chipView {
+  display: flex;
+  align-items: center;
+  border: 1px solid #d6e6f5;
+  background: #f4f8fc;
+  padding: 12px 10px;
+  margin: 8px 0 15px;
+  border-radius: 10px;
+}
+.chipView svg {
+  width: 43%;
+  flex-shrink: 0;
+}
+.chipView > div {
+  flex: 1;
+}
+.chipView strong,
+.chipView small {
+  display: block;
+}
+.chipView strong {
+  font-size: 15px;
+  color: #104c97;
+}
+.chipView small {
+  color: #537496;
+}
+.chipView p {
+  font-size: 12px;
+  margin-top: 4px;
+  color: #486278;
+}
+.gauge {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  line-height: 2.45;
+  border-bottom: 1px solid #e3ebf3;
+}
+.gauge + p {
+  margin-top: 15px;
+}
+.pressure {
+  background: #dfe9f3;
+  width: 100%;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 6px;
+  margin: 5px 0;
+}
+.pressure i {
+  height: 100%;
+  background: #1b75df;
+  display: block;
+}
+.gNote {
+  font-size: 12px;
+  margin: 13px 0;
+  color: #668098;
+  padding: 11px;
+  background: #f4f7fa;
+  border-radius: 7px;
+}
+.detailsList button {
+  width: 100%;
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  color: #485d73;
+  gap: 12px;
+  font-size: 13px;
+  border-radius: 6px;
+  text-align: left;
+}
+.detailsList button span {
+  color: #7189a0;
+  font: 600 12px Arial;
+}
+.detailsList button.active,
+.detailsList button:hover {
+  background: #eaf3ff;
+  color: #095cce;
+  font-weight: 650;
+}
+button.replayAll {
+  width: 100%;
+  height: 39px;
+  background: #1763db;
+  color: white;
+  border-radius: 7px;
+}
+@media (max-width: 1140px) {
+  .fxctrl input[type='range'] {
+    width: 42px;
+  }
+  .walkApp .tLinks {
+    gap: 16px;
+  }
+  .walkApp .tHead {
+    gap: 18px;
+  }
+  .walkApp .tTools {
+    gap: 3px;
+  }
+}
+@media (max-width: 1000px) {
+  .walkApp .fxctrl input,
+  .phTop .fxctrl input,
+  .walkApp .fxctrl button span,
+  .phTop .fxctrl span {
+    display: none;
+  }
+  .processHMI .phTop {
+    gap: 7px;
+  }
+  .phTop h2 {
+    font-size: 17px;
+  }
+  .walkApp .tLinks button:nth-child(4) {
+    display: none;
+  }
+  .walkApp .playLine {
+    height: 36px;
+    top: 13px;
+  }
+  .phCanvas.mech .armLabel {
+    font-size: 10px;
+    padding: 3px 5px;
+  }
+}
+@media (max-width: 860px) {
+  .walkApp .playLine {
+    top: 64px;
+    left: 11px;
+    transform: none;
+    height: 33px;
+    font-size: 12px;
+    padding: 0 9px;
+  }
+  .phTop .fxctrl {
+    margin-left: auto;
+  }
+  .phTop .phRef {
+    margin-left: 0;
+  }
+  .processHMI .phStages.journey button {
+    min-width: 92px;
+    font-size: 11px;
+    height: 35px;
+  }
+  .phStages.segments button {
+    min-width: 91px;
+    height: 34px;
+    font-size: 11px;
+  }
+  .processHMI .phTop {
+    height: 56px;
+  }
+  .walkApp .tLinks button:nth-child(3) {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  .walkApp .tLinks {
+    display: none;
+  }
+  .walkApp .tTools {
+    margin-left: auto;
+  }
+  .phCanvas.mech .armLabel {
+    font-size: 9px;
+    padding: 2px 3px;
+  }
+  .phCanvas.mech .phOrbit {
+    bottom: 0;
+    right: 4px;
+  }
+  .phCanvas.mech .phOrbit span {
+    display: none;
+  }
+  .phTop .phRef {
+    font-size: 11px;
+    padding: 0 5px;
+  }
+  .phTop small {
+    font-size: 9px;
+    letter-spacing: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 37vw;
+  }
+  .phTop h2 {
+    font-size: 14px;
+  }
+  .phTop button:not(.phRef) {
+    width: 20px;
+  }
+  .visualTag {
+    font-size: 10px;
+    margin: 4px 8px;
+  }
+  .phView .phCaption p {
+    font-size: 11.5px;
+  }
+}

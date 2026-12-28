@@ -1,0 +1,14 @@
+[
+  "react",
+  "react-dom",
+  "react-reconciler",
+  "use-sync-external-store",
+  "scheduler",
+  "three",
+  "lucide-react",
+  "@react-three/fiber",
+  "zustand",
+  "suspend-react",
+  "its-fine",
+  "react-use-measure"
+]

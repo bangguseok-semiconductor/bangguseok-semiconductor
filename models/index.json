@@ -1,0 +1,442 @@
+[
+  {
+    "name": "CRYSTAL-PULLER-01",
+    "nodes": 374,
+    "bytes": 67892
+  },
+  {
+    "name": "CRYSTAL-PULLER-01-cutaway",
+    "nodes": 234,
+    "bytes": 52292
+  },
+  {
+    "name": "WIRE-SAW-01",
+    "nodes": 37,
+    "bytes": 14352
+  },
+  {
+    "name": "WAFER-GRINDER-01",
+    "nodes": 44,
+    "bytes": 24600
+  },
+  {
+    "name": "WAFER-POLISHER-01",
+    "nodes": 44,
+    "bytes": 24600
+  },
+  {
+    "name": "FURNACE-300",
+    "nodes": 640,
+    "bytes": 97356
+  },
+  {
+    "name": "FURNACE-300-cutaway",
+    "nodes": 235,
+    "bytes": 50436
+  },
+  {
+    "name": "RTP-300",
+    "nodes": 161,
+    "bytes": 41304
+  },
+  {
+    "name": "DIFFUSION-300",
+    "nodes": 54,
+    "bytes": 19076
+  },
+  {
+    "name": "TRACK-300",
+    "nodes": 90,
+    "bytes": 14112
+  },
+  {
+    "name": "DUV-LITHO-300",
+    "nodes": 583,
+    "bytes": 92748
+  },
+  {
+    "name": "DUV-LITHO-300-cutaway",
+    "nodes": 248,
+    "bytes": 51380
+  },
+  {
+    "name": "EUV-LITHO-300",
+    "nodes": 93,
+    "bytes": 29112
+  },
+  {
+    "name": "ICP-ETCH-300",
+    "nodes": 765,
+    "bytes": 108348
+  },
+  {
+    "name": "ICP-ETCH-300-cutaway",
+    "nodes": 428,
+    "bytes": 69728
+  },
+  {
+    "name": "CCP-ETCH-300",
+    "nodes": 203,
+    "bytes": 44924
+  },
+  {
+    "name": "HAR-ETCH-300",
+    "nodes": 203,
+    "bytes": 44924
+  },
+  {
+    "name": "WET-ETCH-300",
+    "nodes": 36,
+    "bytes": 14352
+  },
+  {
+    "name": "PECVD-300",
+    "nodes": 1095,
+    "bytes": 141348
+  },
+  {
+    "name": "PECVD-300-cutaway",
+    "nodes": 690,
+    "bytes": 96396
+  },
+  {
+    "name": "LPCVD-300",
+    "nodes": 54,
+    "bytes": 19076
+  },
+  {
+    "name": "ALD-300",
+    "nodes": 161,
+    "bytes": 41304
+  },
+  {
+    "name": "PEALD-300",
+    "nodes": 161,
+    "bytes": 41304
+  },
+  {
+    "name": "PVD-300",
+    "nodes": 191,
+    "bytes": 42848
+  },
+  {
+    "name": "EPI-300",
+    "nodes": 161,
+    "bytes": 41304
+  },
+  {
+    "name": "ION-IMPLANT-300",
+    "nodes": 28,
+    "bytes": 16916
+  },
+  {
+    "name": "METAL-PVD-300",
+    "nodes": 191,
+    "bytes": 42848
+  },
+  {
+    "name": "ELECTROPLATING-300",
+    "nodes": 36,
+    "bytes": 14352
+  },
+  {
+    "name": "CMP-300",
+    "nodes": 511,
+    "bytes": 84472
+  },
+  {
+    "name": "CMP-300-cutaway",
+    "nodes": 218,
+    "bytes": 48092
+  },
+  {
+    "name": "WAFER-PROBER-300",
+    "nodes": 433,
+    "bytes": 65204
+  },
+  {
+    "name": "WAFER-PROBER-300-cutaway",
+    "nodes": 269,
+    "bytes": 44852
+  },
+  {
+    "name": "MEMORY-TESTER-01",
+    "nodes": 107,
+    "bytes": 34096
+  },
+  {
+    "name": "LOGIC-TESTER-01",
+    "nodes": 107,
+    "bytes": 34096
+  },
+  {
+    "name": "BACK-GRINDER-300",
+    "nodes": 44,
+    "bytes": 24600
+  },
+  {
+    "name": "DICING-300",
+    "nodes": 37,
+    "bytes": 14352
+  },
+  {
+    "name": "DIE-BONDER-01",
+    "nodes": 289,
+    "bytes": 55220
+  },
+  {
+    "name": "DIE-BONDER-01-cutaway",
+    "nodes": 233,
+    "bytes": 45792
+  },
+  {
+    "name": "TC-BONDER-01",
+    "nodes": 37,
+    "bytes": 14504
+  },
+  {
+    "name": "WIRE-BONDER-01",
+    "nodes": 31,
+    "bytes": 13756
+  },
+  {
+    "name": "HYBRID-BONDER-01",
+    "nodes": 37,
+    "bytes": 14504
+  },
+  {
+    "name": "MOLDING-01",
+    "nodes": 90,
+    "bytes": 14112
+  },
+  {
+    "name": "SINGLE-WAFER-CLEANER",
+    "nodes": 36,
+    "bytes": 14352
+  },
+  {
+    "name": "DRY-STRIPPER",
+    "nodes": 203,
+    "bytes": 44924
+  },
+  {
+    "name": "FILM-METROLOGY",
+    "nodes": 63,
+    "bytes": 28968
+  },
+  {
+    "name": "CD-SEM",
+    "nodes": 50,
+    "bytes": 18892
+  },
+  {
+    "name": "DEFECT-INSPECTOR",
+    "nodes": 50,
+    "bytes": 18892
+  },
+  {
+    "name": "OVERLAY-METROLOGY",
+    "nodes": 63,
+    "bytes": 28968
+  },
+  {
+    "name": "AHU-01",
+    "nodes": 107,
+    "bytes": 34096
+  },
+  {
+    "name": "MAU-01",
+    "nodes": 107,
+    "bytes": 34096
+  },
+  {
+    "name": "FFU-01",
+    "nodes": 107,
+    "bytes": 32888
+  },
+  {
+    "name": "HEPA-01",
+    "nodes": 107,
+    "bytes": 32888
+  },
+  {
+    "name": "ULPA-01",
+    "nodes": 107,
+    "bytes": 32888
+  },
+  {
+    "name": "DUCT-01",
+    "nodes": 107,
+    "bytes": 34096
+  },
+  {
+    "name": "DRY-PUMP-01",
+    "nodes": 29,
+    "bytes": 15356
+  },
+  {
+    "name": "BOOSTER-01",
+    "nodes": 29,
+    "bytes": 15356
+  },
+  {
+    "name": "TURBO-01",
+    "nodes": 29,
+    "bytes": 15356
+  },
+  {
+    "name": "SCRUBBER-01",
+    "nodes": 50,
+    "bytes": 18492
+  },
+  {
+    "name": "CHILLER-01",
+    "nodes": 107,
+    "bytes": 34096
+  },
+  {
+    "name": "RF-GEN-01",
+    "nodes": 107,
+    "bytes": 34096
+  },
+  {
+    "name": "MATCH-01",
+    "nodes": 107,
+    "bytes": 34096
+  },
+  {
+    "name": "GAS-BOX-01",
+    "nodes": 62,
+    "bytes": 19520
+  },
+  {
+    "name": "POWER-01",
+    "nodes": 107,
+    "bytes": 34096
+  },
+  {
+    "name": "FORELINE-01",
+    "nodes": 29,
+    "bytes": 15364
+  },
+  {
+    "name": "EXHAUST-01",
+    "nodes": 29,
+    "bytes": 15364
+  },
+  {
+    "name": "CLAW-01",
+    "nodes": 29,
+    "bytes": 15356
+  },
+  {
+    "name": "UPW-01",
+    "nodes": 50,
+    "bytes": 18492
+  },
+  {
+    "name": "PCW-01",
+    "nodes": 29,
+    "bytes": 15356
+  },
+  {
+    "name": "CDA-01",
+    "nodes": 50,
+    "bytes": 18492
+  },
+  {
+    "name": "N2-01",
+    "nodes": 62,
+    "bytes": 19520
+  },
+  {
+    "name": "CHEM-01",
+    "nodes": 50,
+    "bytes": 18492
+  },
+  {
+    "name": "ABATE-01",
+    "nodes": 29,
+    "bytes": 15364
+  },
+  {
+    "name": "WATER-01",
+    "nodes": 36,
+    "bytes": 14352
+  },
+  {
+    "name": "ELEC-01",
+    "nodes": 107,
+    "bytes": 34096
+  },
+  {
+    "name": "UPS-01",
+    "nodes": 107,
+    "bytes": 34096
+  },
+  {
+    "name": "TOWER-01",
+    "nodes": 107,
+    "bytes": 32888
+  },
+  {
+    "name": "CENTRAL-01",
+    "nodes": 107,
+    "bytes": 34096
+  },
+  {
+    "name": "BULK-01",
+    "nodes": 50,
+    "bytes": 18492
+  },
+  {
+    "name": "GRID-01",
+    "nodes": 107,
+    "bytes": 34096
+  },
+  {
+    "name": "PURIFY-01",
+    "nodes": 36,
+    "bytes": 14352
+  },
+  {
+    "name": "STOCK-01",
+    "nodes": 62,
+    "bytes": 9304
+  },
+  {
+    "name": "OHT-01",
+    "nodes": 20,
+    "bytes": 5988
+  },
+  {
+    "name": "STOCKER-01",
+    "nodes": 152,
+    "bytes": 17248
+  },
+  {
+    "name": "FAB-2F-8BAY",
+    "nodes": 4356,
+    "bytes": 504364
+  },
+  {
+    "name": "CSF-1F",
+    "nodes": 1386,
+    "bytes": 171600
+  },
+  {
+    "name": "FSF-1F",
+    "nodes": 1278,
+    "bytes": 152064
+  },
+  {
+    "name": "FAB-2F-WALK",
+    "nodes": 9764,
+    "bytes": 1122104
+  },
+  {
+    "name": "OHT-FOUP-DOCKED",
+    "nodes": 103,
+    "bytes": 19308
+  }
+]

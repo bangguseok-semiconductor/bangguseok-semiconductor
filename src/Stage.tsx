@@ -1,0 +1,319 @@
+import React, { useRef, useState, useLayoutEffect, useEffect, useMemo } from 'react'
+import { motion, phases, vacuumKinds } from './motion.ts'
+import { Canvas } from '@react-three/fiber'
+import { make, type V, type View, type Model } from './mesh.ts'
+import { get, utilities } from './data.ts'
+import { bake, draw, gpuGeometry, home, along, type Camera } from './render.ts'
+const gpu = !!document.createElement('canvas').getContext('webgl2')
+export function Preview({ id }: { id: string }) {
+  const v: View = {
+    mini: true,
+    id,
+    detail: false,
+    part: '',
+    floor: get(id).floor,
+    exploded: 0,
+    utility: -1,
+    cut: false,
+    xray: false,
+    oht: false,
+    removed: [],
+  }
+  const raw = useMemo(() => bake(make(v), v), [id])
+  const geo = useMemo(() => (gpu ? gpuGeometry(raw) : undefined), [raw])
+  useEffect(() => () => geo?.dispose(), [geo])
+  const ref = useRef<HTMLCanvasElement>(null)
+  useLayoutEffect(() => {
+    if (gpu || !ref.current) return
+    draw(ref.current.getContext('2d')!, make(v), v, { ...home(), pitch: 0.45, yaw: 0.62 }, raw)
+  }, [raw])
+  if (gpu)
+    return (
+      <div className="gpu">
+        <Canvas
+          orthographic
+          flat
+          frameloop="demand"
+          camera={{ position: [6, 5.4, 8], zoom: 28 }}
+          gl={{ antialias: true, alpha: true }}
+        >
+          <mesh position={[0, id === 'CRYSTAL-PULLER-01' ? -2.17 : -1.49, 0]} geometry={geo}>
+            <meshBasicMaterial vertexColors />
+          </mesh>
+        </Canvas>
+      </div>
+    )
+  return <canvas width={540} height={356} ref={ref} />
+}
+type Props = {
+  v: View
+  model: Model
+  labels: boolean
+  time: React.RefObject<number>
+  onPick: (id: string) => void
+  camera: Camera
+  setCamera: (c: Camera) => void
+}
+export function Stage({ v, model: m, labels, time, onPick, camera: cam, setCamera: set }: Props) {
+  const box = useRef<HTMLDivElement>(null),
+    base = useRef<HTMLCanvasElement>(null),
+    active = useRef<HTMLCanvasElement>(null)
+  const drag = useRef<{ x: number; y: number; cam: Camera; pan: boolean; moved: boolean } | null>(null)
+  const [size, resize] = useState([0, 0])
+  const [pills, place] = useState<{ x: number; y: number; id: string; text: string }[]>([])
+  const raster = useRef<ReturnType<typeof draw> | null>(null),
+    raw = useMemo(() => bake(m, v), [m])
+  const moving = useRef<HTMLCanvasElement>(null)
+  const [hover, show] = useState('')
+  const [W, H] = size
+  useLayoutEffect(() => {
+    const ob = new ResizeObserver(([e]) =>
+      resize([Math.floor(e.contentRect.width), Math.floor(e.contentRect.height)]),
+    )
+    ob.observe(box.current!)
+    return () => ob.disconnect()
+  }, [])
+  useLayoutEffect(() => {
+    if (!W || !H) return
+    let timer: number
+    function paint(d: number) {
+      const c = base.current!
+      c.width = Math.floor(W * d)
+      c.height = Math.floor(H * d)
+      const r = (raster.current = draw(c.getContext('2d')!, m, v, cam, raw))
+      const ps = m.anchors
+        .map((a) => {
+          let [x, y, z] = r.project(...a.pos)
+          return { ...a, x: x / d, y: y / d, z }
+        })
+        .filter((a) => a.z > -1e4 && a.x > 0 && a.x < W && a.y > 0 && a.y < H)
+      place(ps)
+    }
+    paint(drag.current || cam.walk ? 0.85 : Math.min(2, 1810 / W))
+    if (drag.current && !cam.walk) timer = window.setTimeout(() => paint(Math.min(2, 1810 / W)), 190)
+    return () => clearTimeout(timer)
+  }, [W, H, m, cam])
+  useEffect(() => {
+    const el = box.current!
+    function wheel(e: WheelEvent) {
+      e.preventDefault()
+      set({ ...cam, zoom: Math.min(4.5, Math.max(0.39, cam.zoom * Math.exp(-e.deltaY * 0.00145))) })
+    }
+    el.addEventListener('wheel', wheel, { passive: false })
+    return () => el.removeEventListener('wheel', wheel)
+  }, [cam])
+  useEffect(() => {
+    let id = 0,
+      prev = -1,
+      stamp = -1,
+      animStamp = -1000,
+      carStamp = -1000
+    const ctx = active.current!.getContext('2d')!,
+      kind = get(v.id).kind
+    function animate(now: number) {
+      id = requestAnimationFrame(animate)
+      const t = time.current
+      const phase = v.cycle === undefined ? 12 : Math.max(0, t - v.cycle) % 20
+      if (W && H && v.cycle !== undefined && prev !== t && now - animStamp > 76 && !drag.current) {
+        const c = base.current!,
+          d = Math.min(1.28, 1000 / W)
+        if (c.width !== Math.floor(W * d)) {
+          c.width = Math.floor(W * d)
+          c.height = Math.floor(H * d)
+        }
+        raster.current = draw(c.getContext('2d')!, m, v, cam, motion(v, raw, phase))
+        animStamp = now
+      }
+      const r = raster.current
+      if (!r || !W || !H || (t === prev && stamp === r.w)) return
+      prev = t
+      stamp = r.w
+      ctx.setTransform(2, 0, 0, 2, 0, 0)
+      ctx.clearRect(0, 0, W, H)
+      if (cam.walk) return
+      const point = (p: V) => {
+        const [x, y] = r.project(...p)
+        return [(x * W) / r.w, (y * H) / r.h] as [number, number]
+      }
+      const k = (r.k * W) / r.w
+      function dot(p: V, radius: number, col: string, glow = 0) {
+        const [x, y] = point(p)
+        ctx.save()
+        ctx.fillStyle = ctx.shadowColor = col
+        ctx.shadowBlur = glow
+        ctx.beginPath()
+        ctx.arc(x, y, radius, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.restore()
+      }
+      if (m.path.length && moving.current && now - carStamp > 78) {
+        const c = moving.current
+        const car = { ...v, car: t }
+        draw(c.getContext('2d')!, m, car, cam, bake(make(car), car), r)
+        carStamp = now
+      }
+      if (m.route.length) {
+        for (let i = 0; i < 8; i++) dot(along(m.route, i / 8 + t / 5), 3, '#fff', 12)
+      }
+      if (!v.detail) return
+      if (v.cycle !== undefined && vacuumKinds.includes(kind)) {
+        for (let i = 0; i < 26; i++)
+          dot(
+            [((t * 0.43 + i * 0.147) % 1) * 2.39 - 0.81, 1.41 + 0.19 * Math.sin(i), Math.sin(i * 1.1) * 0.54],
+            2,
+            '#6eeaff',
+            6,
+          )
+        return
+      }
+      if (v.cycle !== undefined && phase < 12) {
+        if (phase >= 4 && phase < 8)
+          for (let i = 0; i < (8 - phase) * 18; i++) {
+            const f = (i * 0.41 + t * 0.61) % 1
+            dot(
+              [(1 - f) * Math.cos(i) * 0.7 + 1.56 * f, 1.6 - f * 0.8, 0.7 * Math.sin(i * 5) * (1 - f)],
+              2,
+              '#a0f0ff',
+              7,
+            )
+          }
+        if (phase >= 8)
+          for (let i = 0; i < 27; i++)
+            dot(
+              [Math.cos((i * 6.28) / 27), 0.91, Math.sin((i * 6.28) / 27)],
+              1.6 + (phase - 8) * 0.66,
+              '#ff8526',
+              12,
+            )
+        return
+      }
+      if (v.cycle !== undefined && phase >= 16) return
+      if (
+        (v.cut || v.xray || v.exploded > 0) &&
+        (['cvd', 'pvd', 'etch'].includes(kind) || v.id === 'PEALD-300') &&
+        !v.removed.includes('웨이퍼')
+      ) {
+        const y = 1.43 + v.exploded * 0.56
+        const [x0, y0] = point([0, y, 0])
+        const grad = ctx.createRadialGradient(x0, y0, 0, x0, y0, k * 0.99)
+        grad.addColorStop(0, '#e3dfffbb')
+        grad.addColorStop(0.58, '#9963ffa6')
+        grad.addColorStop(1, '#5b24ec00')
+        ctx.fillStyle = grad
+        ctx.beginPath()
+        ctx.ellipse(x0, y0, k, k * (0.22 + 0.42 * Math.sin(cam.pitch)), 0, 0, Math.PI * 2)
+        ctx.fill()
+        for (let j = 0; j < 46; j++) {
+          const a = j * 2.4 + t * 0.18,
+            u = (t * 0.61 + j * 0.341) % 1,
+            rad = Math.sqrt(j / 46) * 0.8
+          dot(
+            [rad * Math.cos(a), 1.9 + v.exploded - (0.69 + 0.57 * v.exploded) * u, rad * Math.sin(a)],
+            1.8,
+            j % 3 ? '#d7ddff' : '#58f9ff',
+            9,
+          )
+        }
+      }
+      if (kind === 'oven' && v.cut) {
+        for (let i = 0; i < 9; i++)
+          dot(
+            [0.72 * Math.sin(i), 0.65 + i * 0.244, 0.72 * Math.cos(i)],
+            3 + 1.4 * Math.sin(t + i),
+            '#ff9a40',
+            15,
+          )
+      }
+    }
+    animate(0)
+    return () => cancelAnimationFrame(id)
+  }, [m, cam, W, H])
+  function pick(e: React.PointerEvent) {
+    const r = raster.current
+    if (!r) return ''
+    const b = box.current!.getBoundingClientRect()
+    return (
+      r.keys[
+        r.hit[
+          Math.floor(((e.clientX - b.left) / b.width) * r.w) +
+            Math.floor(((e.clientY - b.top) / b.height) * r.h) * r.w
+        ]
+      ] || ''
+    )
+  }
+  function down(e: React.PointerEvent) {
+    drag.current = { x: e.clientX, y: e.clientY, cam, pan: e.button !== 0 || e.shiftKey, moved: false }
+    e.currentTarget.setPointerCapture(e.pointerId)
+  }
+  function move(e: React.PointerEvent) {
+    const a = drag.current
+    if (!a) {
+      show(pick(e))
+      return
+    }
+    const dx = e.clientX - a.x,
+      dy = e.clientY - a.y
+    if (Math.abs(dx) + Math.abs(dy) > 3) a.moved = true
+    if (!a.moved) return
+    show('')
+    if (a.pan && !cam.walk) set({ ...a.cam, dx: a.cam.dx + dx / W, dy: a.cam.dy + dy / H })
+    else
+      set({
+        ...a.cam,
+        yaw: a.cam.yaw - dx * 0.008,
+        pitch: Math.max(
+          cam.walk ? -1.3 : 0.07,
+          Math.min(1.53, a.cam.pitch + dy * (cam.walk ? -0.006 : 0.006)),
+        ),
+      })
+  }
+  function up(e: React.PointerEvent) {
+    if (drag.current && !drag.current.moved) {
+      const selected = pick(e)
+      if (selected) onPick(selected)
+    }
+    drag.current = null
+  }
+  return (
+    <div className={'stage' + (cam.walk ? ' walk' : '')} ref={box}>
+      <canvas
+        className="baked"
+        ref={base}
+        onContextMenu={(e) => e.preventDefault()}
+        style={{ cursor: hover ? 'pointer' : 'grab' }}
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerUp={up}
+        onPointerCancel={() => (drag.current = null)}
+        onPointerLeave={() => show('')}
+      />
+      {m.path.length > 0 && (
+        <canvas ref={moving} className="anim" width={Math.round(W * 1.3)} height={Math.round(H * 1.3)} />
+      )}
+      <canvas ref={active} className="anim" width={W * 2} height={H * 2} />
+      {labels &&
+        !cam.walk &&
+        pills.map((a) => (
+          <button
+            key={a.id}
+            className={'pin ' + (a.id === v.id ? 'sel' : '')}
+            style={{ left: a.x, top: a.y }}
+            onClick={() => onPick(a.id)}
+          >
+            {a.text}
+          </button>
+        ))}
+      {hover && !drag.current && (
+        <div className="tip">{hover === 'utility' ? utilities[v.utility]?.[0] : hover}</div>
+      )}
+      {v.cycle !== undefined && (
+        <div className="walktag progress">
+          {vacuumKinds.includes(get(v.id).kind)
+            ? '회전체 동작 · 기체 이동'
+            : phases[Math.floor((Math.max(0, time.current - v.cycle) % 20) / 4)]}{' '}
+          <progress max={20} value={Math.max(0, time.current - v.cycle) % 20} />
+        </div>
+      )}
+    </div>
+  )
+}
