@@ -1,3 +1,35 @@
+# 방구석 반도체 × FabScope (결합 버전)
+
+방구석 반도체의 화면과 학습 흐름에 FabScope의 공정 시뮬레이션을 넣은 버전이에요.
+
+| 버전 | 브랜치 | 주소 |
+|---|---|---|
+| 기존 방구석 반도체 | `main` | https://bangguseok-semiconductor.github.io/bangguseok-semiconductor/ |
+| FabScope | `fabscope` | https://bangguseok-semiconductor.github.io/bangguseok-semiconductor/fabscope/ |
+| 결합 버전 (이 브랜치) | `bangguseok-fabscope` | https://bangguseok-semiconductor.github.io/bangguseok-semiconductor/bangguseok-fabscope/ |
+
+작업 전 백업: `backup/main-2026-12-28`(소스), `backup/gh-pages-2026-12-28`(배포본)
+
+## 결합하면서 들어간 것
+
+- 8대 공정 학습 완성: 비어 있던 포토 · 증착·이온주입 · 금속 배선 · EDS · 패키징과, 식각 공정 화면을 FabScope 시뮬레이션으로 채웠어요. 메모 · AI 어시스턴스 · 퀴즈 미션 · 워크스페이스도 함께 써요.
+- `라인 실습` 탭: 8대 공정 라인(1인칭) · 8대 공정 한눈에 · 이상 진단 · 데이터 분석 · 설비 사전
+- 첫 화면, 메뉴, 팹 둘러보기 마지막 단계에서 라인으로 바로 갈 수 있어요.
+- 이상 진단을 마치면 워크스페이스 학습 기록에 남아요.
+
+## 결합 코드 위치
+
+- `src/fabscope/engine/`: FabScope 원본 코드(장비 모형 · 공정 시간축 · 렌더러 · 1인칭 라인)
+- `src/fabscope/fabLessons.ts`: 여섯 공정의 설명 · 용어 · 퀴즈. 글을 고치려면 이 파일만 보면 돼요.
+- `src/fabscope/FabLesson.tsx`: 방구석 반도체 학습 화면에 넣은 시뮬레이션
+- `src/fabscope/FabLine.tsx`: 라인 화면. 스타일이 섞이지 않게 섀도 루트에 그려요.
+- `public/fabscope/`: 렌더링 이미지 · 조명 · 음원 · `ui.css`(색은 `src/tokens.css`를 따라요)
+
+`npm run test:fabscope`로 엔진과 학습 내용을 검사해요. 배포용 빌드는 `npx vite build`예요.
+`npm run build`는 기존 코드에 남아 있던 타입 오류 때문에 아직 멈춰요(결합 전 36개 → 지금 25개, 새로 추가된 오류 없음).
+
+---
+
 # bangguseok-semiconductor
 신홍탄 팀 | 방구석 반도체
 

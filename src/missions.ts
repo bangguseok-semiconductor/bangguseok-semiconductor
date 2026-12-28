@@ -1,3 +1,4 @@
+import {fabLessons,fabLessonIds,type FabLessonId} from './fabscope/fabLessons';
 import {waferConcepts,ffuConcepts,cleanroomConcepts,gowningConcepts} from './conceptTopics';
 
 /* 퀴즈 미션 문제 은행.
@@ -7,7 +8,7 @@ import {waferConcepts,ffuConcepts,cleanroomConcepts,gowningConcepts} from './con
 export type MissionQ=
  |{kind:'choice';q:string;sub?:string;options:string[];answer:number;why:string}
  |{kind:'order';q:string;sub?:string;items:string[];why:string};
-export type MissionLesson='wafer'|'photo'|'ffu'|'gown'|'gowning'|'mosfet'|'oxidation'|'rie'|'circuit';
+export type MissionLesson=FabLessonId|'wafer'|'photo'|'ffu'|'gown'|'gowning'|'mosfet'|'oxidation'|'rie'|'circuit';
 export const TARGET_YIELD=95;
 /* 미션을 보내는 곳 이름(예: 협력 기업명). 실제 기업 이름은 사용 허락을 받은 경우에만 넣어 주세요. 비우면 '긴급 미션 도착!'만 보여요. */
 export const MISSION_ISSUER='';
@@ -23,6 +24,7 @@ const fromConcept=(t:typeof waferConcepts[number]):MissionQ=>({kind:'choice',q:t
 const mix=(choices:MissionQ[],orders:MissionQ[])=>{const out:MissionQ[]=[];let o=0;choices.forEach((c,i)=>{out.push(c);if(i%2===0&&o<orders.length)out.push(orders[o++])});while(o<orders.length)out.push(orders[o++]);return out};
 
 const banks:Record<MissionLesson,MissionQ[]>={
+ ...(Object.fromEntries(fabLessonIds.map(id=>[id,fabLessons[id].quiz])) as Record<FabLessonId,MissionQ[]>),
  wafer:mix(waferConcepts.map(fromConcept),[
   {kind:'order',q:'잉곳에서 빈 웨이퍼가 되기까지, 올바른 순서로 배열해 보세요.',sub:'이 체험에서 따라간 가공 순서예요.',items:['얇게 절단하기','가장자리 다듬기','평탄하게 만들기','표면 연마하기'],why:'잉곳을 얇게 자른 뒤 가장자리를 다듬고, 두께를 고르게 만든 다음 마지막에 표면을 연마해요.'},
  ]),
@@ -77,7 +79,7 @@ const gownBank=mix([...gowningConcepts.map(fromConcept),...cleanroomConcepts.map
 ]);
 banks.gown=gownBank;banks.gowning=gownBank;
 
-export const missionNames:Record<MissionLesson,string>={wafer:'제1공정 · 웨이퍼 제조',oxidation:'제2공정 · 산화',rie:'식각 장비 · RIE',circuit:'전기 · 논리 기초',photo:'제3공정 · 포토',ffu:'FFU 장비 탐색',gown:'클린룸 복장 탐색',gowning:'클린룸 착의 체험',mosfet:'MOSFET 설계 기초'};
+export const missionNames:Record<MissionLesson,string>={...(Object.fromEntries(fabLessonIds.map(id=>[id,fabLessons[id].title])) as Record<FabLessonId,string>),wafer:'제1공정 · 웨이퍼 제조',oxidation:'제2공정 · 산화',rie:'식각 장비 · RIE',circuit:'전기 · 논리 기초',photo:'제3공정 · 포토',ffu:'FFU 장비 탐색',gown:'클린룸 복장 탐색',gowning:'클린룸 착의 체험',mosfet:'MOSFET 설계 기초'};
 export function missionQuestions(lesson:MissionLesson,level:1|2|3){const all=banks[lesson];const n=levels.find(l=>l.id===level)!.count;return all.slice(0,Math.min(all.length,n))}
 export const bankSize=(lesson:MissionLesson)=>banks[lesson].length;
 

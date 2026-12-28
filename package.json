@@ -1,5 +1,5 @@
 {
-  "name": "semiconductor-lab",
+  "name": "bangguseok-fabscope",
   "version": "0.5.0",
   "private": true,
   "type": "module",
@@ -22,9 +22,12 @@
     "test:layout": "node tests/tour-layout.cjs && node tests/wafer-layout.cjs",
     "test:mosfet": "node tests/mosfet.cjs",
     "test:catalog": "node tests/catalog.cjs",
-    "test:photo": "node tests/photo.cjs"
+    "test:photo": "node tests/photo.cjs",
+    "test:fabscope": "node --experimental-strip-types --test tests/fabscope/*.test.ts"
   },
   "dependencies": {
+    "@react-three/fiber": "^9.4.0",
+    "lucide-react": "0.552.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "three": "^0.183.0",

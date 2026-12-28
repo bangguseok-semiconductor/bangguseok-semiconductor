@@ -383,3 +383,10 @@
 .entry-tour .cr-basics h3 span{flex:none;font-size:var(--fs-caption);font-weight:var(--fw-semibold);color:var(--c-accent-strong);font-variant-numeric:tabular-nums}
 .entry-tour .cr-basics p{margin:0;padding-left:calc(var(--fs-caption) * 1.5 + var(--sp-2));font-size:var(--fs-body);line-height:1.65;color:var(--c-ink-2)}
 @media(min-width:901px){:root .entry-tour .tour-memo-panel.shell-page{height:auto!important;max-height:none!important;top:12px!important;bottom:12px!important}}
+
+/* 시작 화면 선택지 3개 · 라인으로 이어지는 안내 */
+.entry-choice-card .entry-options{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(min-width:721px){.entry-page.entry-choice .entry-choice-card{width:min(800px,calc(88vw / var(--z,1)))!important;max-width:none!important}.entry-choice-card .entry-options small{word-break:keep-all}}
+@media(max-width:720px){.entry-choice-card .entry-options{grid-template-columns:1fr}}
+.fab-tour-next{margin:16px 0 8px;color:var(--c-ink-2);font-size:var(--fs-ui);line-height:1.6}
+.fab-wait{position:fixed;inset:0;display:grid;place-items:center;background:var(--c-canvas);color:var(--c-ink-2);font-size:var(--fs-body)}

@@ -1,6 +1,6 @@
 /* 학습 화면마다 다른 곳에 저장된 '기본 메모'를 한 방식으로 읽고 써요(퀴즈 미션의 메모 탭에서 사용). */
 export type LessonNote={text:string;updated:string|null;failed:boolean};
-const keyOf=(lesson:string):[string,string]|null=>lesson==='wafer'?['semilab.v03.wafer-note','semilab.v03.wafer-note-updated']:['photo','mosfet','gowning','oxidation','rie','circuit'].includes(lesson)?[`semilab.${lesson}.note`,`semilab.${lesson}.note.updated`]:null;
+const keyOf=(lesson:string):[string,string]|null=>lesson==='wafer'?['semilab.v03.wafer-note','semilab.v03.wafer-note-updated']:['photo','mosfet','gowning','oxidation','rie','circuit','litho','etch','deposition','metal','eds','package'].includes(lesson)?[`semilab.${lesson}.note`,`semilab.${lesson}.note.updated`]:null;
 const LIST='semilab.v02.notes';/* FFU·복장 탐색은 [{kind,text,updated}] 목록 */
 export function readLessonNote(lesson:string):LessonNote{
  try{

@@ -3,9 +3,9 @@ import {Icon} from './Icon';
 
 /* 학습 화면 왼쪽 위 '다른 학습으로 이동'
    드롭다운으로 같은 분야의 학습을 골라요. 8대 공정은 1~8공정 전체를 보여주고, 아직 없는 공정은 '준비 중'으로 흐리게 둬요. */
-export type NavLesson='wafer'|'oxidation'|'photo'|'rie'|'gown'|'ffu'|'circuit'|'mosfet'|'gowning';
+export type NavLesson='litho'|'etch'|'deposition'|'metal'|'eds'|'package'|'wafer'|'oxidation'|'photo'|'rie'|'gown'|'ffu'|'circuit'|'mosfet'|'gowning';
 type Item={id:NavLesson|null;name:string;no?:number};
-const processes:Item[]=[{no:1,id:'wafer',name:'웨이퍼 제조'},{no:2,id:'oxidation',name:'산화'},{no:3,id:null,name:'포토'},{no:4,id:'rie',name:'식각'},{no:5,id:null,name:'증착 · 이온주입'},{no:6,id:null,name:'금속 배선'},{no:7,id:null,name:'EDS'},{no:8,id:null,name:'패키징'}];
+const processes:Item[]=[{no:1,id:'wafer',name:'웨이퍼 제조'},{no:2,id:'oxidation',name:'산화'},{no:3,id:'litho',name:'포토'},{no:4,id:'etch',name:'식각'},{no:5,id:'deposition',name:'증착 · 이온주입'},{no:6,id:'metal',name:'금속 배선'},{no:7,id:'eds',name:'EDS'},{no:8,id:'package',name:'패키징'}];
 const equipment:Item[]=[{id:'ffu',name:'FFU'},{id:'rie',name:'RIE 식각'}];
 const design:Item[]=[{id:'circuit',name:'전기 · 논리'},{id:'mosfet',name:'MOSFET'}];
 export type NavArea='8대 공정'|'장비'|'설계';
@@ -37,6 +37,8 @@ export const lessonCompanies:Record<string,Company[]>={
  mosfet:[C('삼성전자','Samsung Electronics','메모리 · 파운드리','한국','SA','samsung','samsung.com'),C('SK하이닉스','SK hynix','메모리','한국','SKH','sk-hynix','skhynix.com'),C('TSMC','TSMC','파운드리','대만','TSMC','tsmc','tsmc.com'),C('인텔','Intel','프로세서 설계 · 제조','미국','IN','intel','intel.com'),C('시놉시스','Synopsys','반도체 설계 SW(EDA)','미국','SY','synopsys','synopsys.com'),C('케이던스','Cadence','반도체 설계 SW(EDA)','미국','CD','cadence','cadence.com')],
  circuit:[C('텍사스 인스트루먼트','Texas Instruments','논리 IC · 아날로그 칩','미국','TI','texas-instruments','ti.com'),C('르네사스','Renesas','마이크로컨트롤러','일본','RE','renesas','renesas.com'),C('인피니언','Infineon','전력 반도체 · MCU','독일','IF','infineon','infineon.com'),C('Arm','Arm','프로세서 설계','영국','ARM','arm','arm.com')],
 };
+/* 같은 공정을 다루는 학습은 이미 정리된 기업 목록을 같이 써요 */
+lessonCompanies.litho=lessonCompanies.photo;lessonCompanies.etch=lessonCompanies.rie;
 /* 로고 불러오는 순서: ① public/logos/<logo>.svg · .png (직접 넣은 공식 로고)
    ② 회사 공식 사이트가 내놓은 아이콘(사이트 주소로 불러옴) ③ 둘 다 없으면 이니셜 배지 */
 function CompanyLogo({c}:{c:Company}){
@@ -52,7 +54,7 @@ export function LessonCompanies({id}:{id:string}){
 }
 
 /* 이전 · 다음 학습으로 넘어가기 (문서 아래 페이지 넘김처럼) — 같은 분야 안에서, 준비된 학습만 */
-const titles:Record<NavLesson,string>={wafer:'제1공정 · 웨이퍼 제조',oxidation:'제2공정 · 산화',photo:'제3공정 · 포토',rie:'식각 장비 · RIE',gown:'클린룸 복장 탐색',ffu:'FFU 장비 탐색',circuit:'전기 · 논리 기초',mosfet:'MOSFET 설계 기초',gowning:'클린룸 착의 체험'};
+const titles:Record<NavLesson,string>={litho:'제3공정 · 포토',etch:'제4공정 · 식각',deposition:'제5공정 · 증착·이온주입',metal:'제6공정 · 금속 배선',eds:'제7공정 · EDS',package:'제8공정 · 패키징',wafer:'제1공정 · 웨이퍼 제조',oxidation:'제2공정 · 산화',photo:'제3공정 · 포토',rie:'식각 장비 · RIE',gown:'클린룸 복장 탐색',ffu:'FFU 장비 탐색',circuit:'전기 · 논리 기초',mosfet:'MOSFET 설계 기초',gowning:'클린룸 착의 체험'};
 export function LessonPager({current,area,onSwitch}:{current:NavLesson;area:NavArea;onSwitch?:(id:NavLesson)=>void}){
  if(!onSwitch)return null;
  const list=(area==='8대 공정'?processes:area==='장비'?equipment:design).filter(p=>p.id) as {id:NavLesson;name:string;no?:number}[];

@@ -16,3 +16,5 @@ tests/learning-test.mjs
 tests/selector-test.mjs
 
 /node_modules
+
+tests/*-test.mjs

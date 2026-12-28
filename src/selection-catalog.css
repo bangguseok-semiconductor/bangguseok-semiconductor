@@ -272,3 +272,6 @@ svg.bi.flip{transform:scaleX(-1)}
 .selection-page .catalog-dots.selector-switch button::after,.selection-page .catalog-dots.selector-switch button.selected::after{width:8px!important;height:8px!important;border-radius:50%!important}
 .selection-page .catalog-dots.selector-switch button::after{background:#ffffff4d!important;transition:background-color .2s ease,transform .2s ease!important}
 .selection-page .catalog-dots.selector-switch button.selected::after{background:#fff!important;transform:scale(1.15)}
+
+/* 탭이 다섯 개라 휴대폰에서는 왼쪽부터 보이고 옆으로 밀어요 */
+@media(max-width:600px){.selection-page .catalog-bar .catalog-tabs{justify-content:flex-start}.selection-page .catalog-bar .catalog-tabs button{flex:none}}

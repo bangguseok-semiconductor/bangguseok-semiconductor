@@ -1,4 +1,5 @@
 import {waferConcepts,ffuConcepts,cleanroomConcepts,gowningConcepts} from './conceptTopics';
+import {fabLessons,fabLessonIds} from './fabscope/fabLessons';
 import {ffuParts} from './ffuParts';
 import {mosParts} from './mosfetModel';
 
@@ -22,7 +23,11 @@ const photo:Doc[]=[
  {id:'photo-expose',title:'노광 · 마스크',body:'노광 빛 마스크 차광부 패턴 전사 빛을 쬐다 노출',answer:()=>'**노광 · 마스크**\n\n마스크의 어두운 부분(차광부)은 빛을 막고, 열린 부분으로만 빛이 PR에 닿아요. 그래서 마스크의 무늬가 PR에 옮겨져요.\n\n- 빛을 받은 PR은 성질이 바뀌지만, 현상 전까지는 눈에 띄는 모양 변화가 없어요.'},
  {id:'photo-develop',title:'현상',body:'현상 현상액 녹이다 노광된 PR 제거 패턴 남는 PR 포지티브',answer:()=>'**현상**\n\n현상액이 성질이 바뀐 PR을 녹여 내요. 이 체험(포지티브 PR 예시)에서는 빛을 받은 부분이 사라지고, 가려졌던 부분의 PR이 남아 패턴이 돼요.\n\n- 남은 PR은 다음 공정에서 아래층을 지키는 가림막 역할을 해요.'},
 ].map(d=>({...d,lesson:['photo'],question:`${d.title.split(' · ')[0]}는 뭐야?`}));
+const fab:Doc[]=fabLessonIds.flatMap(id=>{const l=fabLessons[id];return [
+ ...[...l.stages,...Object.values(l.extra??{})].map((s,i)=>({id:`fab-${id}-${i}`,lesson:[id],title:s.title,question:`${s.title} 단계에서는 무슨 일이 일어나?`,body:[s.title,s.body,s.key??'',l.name].join(' '),answer:()=>`**${s.title}**\n\n${s.body}${s.key?`\n\n- **핵심** ${s.key}`:''}`})),
+ ...l.terms.map(([t,d])=>({id:`fab-${id}-${t}`,lesson:[id],title:t,question:`${t}, 쉽게 설명해 줘`,body:`${t} ${d}`,answer:()=>`**${t}**\n\n${d}`}))]});
 const docs:Doc[]=[
+ ...fab,
  ...waferConcepts.map(concept(['wafer'])),
  ...ffuConcepts.map(concept(['ffu'])),
  ...cleanroomConcepts.map(concept(['tour','ffu','gown','gowning'])),
