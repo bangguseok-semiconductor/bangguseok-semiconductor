@@ -26,3 +26,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+얼굴 모양: GNM Head v3.0 (Google, Apache License 2.0) 의 형태 모델을 맞춰서 만들었어요. https://github.com/google/GNM
+머리카락·눈동자·속눈썹: 직접 만들었어요(방구석 반도체).
+팔·손 모양: MHR (Meta, Apache License 2.0) 을 거울 속 사람에도 써요.

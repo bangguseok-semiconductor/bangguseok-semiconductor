@@ -4028,3 +4028,82 @@ button.replayAll {
 .app .tour, .app .walkApp, .app .processHMI, .app .tHead { color: var(--c-ink); }
 header.tHead { padding-left: clamp(18px, 2.35vw, 48px); }
 @media (max-width: 640px) { .walkApp .wStatus > span { max-width: 132px; overflow: hidden; border-right: 0; } .walkApp .wStatus button { display: none; } }
+
+/* ==== 라인 화면: 3D 위에 글자만, 공정 설명은 화면을 가리지 않는 오른쪽 판 ==== */
+.walkApp { background: #b9c6d1; }
+.walkApp .walkscreen { position: absolute; inset: 0; background: #b9c6d1; }
+.walkApp .wName { position: absolute; left: 0; top: 0; display: none; height: 32px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: #161a1f; font: 600 15px/32px var(--font-sans); letter-spacing: 0; white-space: nowrap; cursor: pointer; z-index: 1; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 4px #fff, 0 0 8px #fffc; transition: background .14s; }
+.walkApp .wName::after { content: ''; position: absolute; left: 50%; top: 100%; width: 8px; height: 8px; margin-left: -6px; border-radius: 50%; border: 2px solid #fff; background: #161a1f; box-shadow: 0 1px 4px #1d222966; }
+.walkApp .wName:hover { background: #fff; text-shadow: none; }
+.walkApp .wName:active { background: var(--gray-100); }
+.walkApp .wName:focus-visible { outline: 2px solid #161a1f; }
+.walkApp.noTags .wName, .noTags .wName { display: none !important; }
+.walkApp .wPart { top: 80px; right: 24px; width: 264px; padding: 16px 20px; border-radius: 8px; background: #fff; backdrop-filter: none; box-shadow: var(--sh-panel); }
+.walkApp .wPart button:first-child { right: 8px; top: 8px; width: 32px; height: 32px; border-radius: 8px; }
+.walkApp .wPart button:first-child:hover { background: var(--c-hover); }
+.walkApp .wPart small { color: var(--c-muted); font-weight: 500; }
+.walkApp .wPart h3 { margin: 4px 0 8px; font-size: 16px; line-height: 24px; }
+.walkApp .wPart .wDetail { height: 32px; margin-top: 8px; padding: 0; color: var(--c-ink); font-weight: 500; text-decoration: underline; text-underline-offset: 4px; }
+.walkApp[data-panel] .ov-foot { padding-right: calc(clamp(400px, 36vw, 560px) + 24px); }
+.walkApp .processHMI { position: absolute; inset: 0 0 0 auto; width: clamp(400px, 36vw, 560px); max-width: 100%; height: 100%; max-height: none; margin: 0; border: 0; border-radius: 0; box-shadow: -8px 0 32px #1d222926; z-index: 8; background: #fff; color: var(--c-ink); letter-spacing: 0; outline: none; }
+.walkApp .processHMI.slide { animation: phIn .5s cubic-bezier(.2, .8, .2, 1); }
+@keyframes phIn { from { transform: translateX(100%); } }
+.walkApp .phTop { height: 72px; gap: 4px; padding: 0 12px 0 24px; border-bottom: 0; }
+.walkApp .phTop > div { flex: 1; min-width: 0; }
+.walkApp .phTop small { font: 500 13px/20px var(--font-sans); letter-spacing: 0; color: var(--c-muted); }
+.walkApp .phTop h2 { margin: 0; font: 600 18px/24px var(--font-sans); letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.walkApp .phTop button { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 8px; color: var(--c-ink-2); }
+.walkApp .phTop button:hover { background: var(--c-hover); }
+.walkApp .phTop button:active { background: var(--c-pressed); }
+.walkApp .phStages { background: none; padding: 0 16px; border-bottom: 1px solid var(--c-line); scrollbar-width: none; }
+.walkApp .phStages button { flex: none; min-width: 0; height: 40px; padding: 0 8px; border: 0; color: var(--c-muted); font: 500 14px/20px var(--font-sans); }
+.walkApp .phStages button b { display: none; }
+.walkApp .phStages .past { color: var(--c-ink-2); }
+.walkApp .phStages .now, .walkApp .phStages button:hover { background: none; color: var(--c-ink); }
+.walkApp .phStages .now { font-weight: 600; }
+.walkApp .phStages button i { left: 8px; bottom: 0; height: 2px; max-width: calc(100% - 16px); background: var(--c-ink); }
+.walkApp .phStages .past i { display: none; }
+.walkApp .phStages.journey { border-bottom: 0; }
+.walkApp[data-panel] .ov-row .ov-time { display: none; }
+.walkApp .phGrid { display: flex; flex-direction: column; overflow: auto; border: 0; scrollbar-width: thin; }
+.walkApp .phView { flex: none; height: clamp(300px, 46vh, 460px); }
+.walkApp .phTabs { padding: 8px 12px 0; gap: 0; }
+.walkApp .phTabs button { background: none !important; font: 500 13px/20px var(--font-sans); color: #ffffffa8; }
+.walkApp .phTabs button svg { display: none; }
+.walkApp .phTabs button:hover, .walkApp .phTabs button.active { color: #fff; }
+.walkApp .phTabs button.active { font-weight: 600; }
+.walkApp .phCaption { min-height: 0; padding: 12px 24px 16px; }
+.walkApp .phCaption b { font: 600 15px/24px var(--font-sans); }
+.walkApp .phCaption span { color: #ffffffa8; }
+.walkApp .phCaption p { margin-top: 4px; font: 400 14px/20px var(--font-sans); }
+.walkApp .phData { flex: none; padding: 16px 24px; overflow: visible; }
+.walkApp .infoToggle { background: none; padding: 0; margin: 0 -8px 8px; justify-content: flex-start; }
+.walkApp .infoToggle button { flex: none; height: 32px; padding: 0 8px; background: none !important; box-shadow: none !important; color: var(--c-muted); font: 500 14px/20px var(--font-sans); }
+.walkApp .infoToggle button.active { color: var(--c-ink); font-weight: 600; }
+.walkApp .phTitle { display: none; }
+.walkApp .phCols { background: none; padding: 4px 0; }
+.walkApp .phSignals button { padding: 0; min-height: 36px; }
+.walkApp .phSignals button:hover, .walkApp .phSignals button.sel { background: none; color: var(--c-ink); }
+.walkApp .phSignals button.sel b { color: var(--c-ink); }
+.walkApp .phSignals button.sel span:first-child { font-weight: 600; }
+.walkApp .phInline { background: none; padding: 8px 0; margin-top: 8px; }
+.walkApp .phInline svg { display: none; }
+.walkApp .phInline, .walkApp .phLinks button { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--c-line); }
+.walkApp .phInline:hover, .walkApp .phLinks button:hover { text-decoration-color: currentColor; color: var(--c-ink); }
+.walkApp .phLinks { display: flex; flex: none; gap: 16px; padding: 8px 24px; border-top: 1px solid var(--c-line); }
+.walkApp .phLinks button { height: 32px; color: var(--c-ink-2); font: 500 14px/20px var(--font-sans); }
+.walkApp .phPlayer { height: 56px; gap: 8px; padding: 0 16px; }
+.walkApp .phPlayer .phPlay { width: 40px; height: 40px; border-radius: 8px; background: none; color: var(--c-ink); }
+.walkApp .phPlayer button { width: 40px; height: 40px; border-radius: 8px; }
+.walkApp .phPlayer button:hover, .walkApp .phPlayer .phPlay:hover { background: var(--c-hover); }
+.walkApp .phPlayer input[type='range'] { height: 2px; }
+.walkApp .phPlayer button[title='처음으로'], .walkApp .phPlayer .phSim { display: none; }
+@media (max-width: 900px) {
+  .walkApp .processHMI { inset: auto 0 0; width: 100%; height: 62%; border-radius: 16px 16px 0 0; }
+  @keyframes phIn { from { transform: translateY(100%); } }
+  .walkApp .phView { height: 240px; }
+  .walkApp[data-panel] .ov-foot, .walkApp[data-panel] .ov-stick { display: none; }
+  .walkApp .wPart { right: 12px; top: 64px; width: 224px; }
+}
+@media (max-width: 700px) { .walkApp .ov-row > .ov-ic:nth-last-child(3), .walkApp .ov-row > .ov-ic:nth-last-child(4) { display: none; } .walkApp .ov-row > .ov-ic:first-child { margin-right: auto; } }
+@media (prefers-reduced-motion: reduce) { .walkApp .processHMI.slide { animation: none; } }
