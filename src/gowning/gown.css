@@ -50,3 +50,7 @@
  .gown-air div{flex:1}
 }
 @media(prefers-reduced-motion:reduce){.gown-tag i,.gown-study{animation:none}.gown-veil{transition:none}}
+
+.gown-zoom{position:absolute;right:24px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;background:#fff;border-radius:8px;box-shadow:var(--sh-panel);overflow:hidden}
+.gown-zoom button{width:40px;height:40px;padding:0;border:0;background:none;color:var(--c-ink-2);font-size:20px;line-height:40px;cursor:pointer}.gown-zoom button:hover:not(:disabled){background:var(--gray-100)}
+@media (max-width:700px){.gown-zoom{right:12px;top:36%}}

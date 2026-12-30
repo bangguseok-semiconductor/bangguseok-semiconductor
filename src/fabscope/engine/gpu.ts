@@ -499,6 +499,8 @@ export function gpuWalk(canvas: HTMLCanvasElement, model: Model, shuttle: Model,
   }
   return {
     ready: () => dirty,
+    /** 구운 조명까지 준비됐는지 */
+    lit: () => shared.uLit.value,
     render(c: Camera, shuttleNow: Model, w: number, h: number, moved = true) {
       dirty = false
       if (moved) pace(performance.now())

@@ -1,5 +1,4 @@
-import {useEffect,useRef,useState} from 'react';
-import {CleanroomTour} from './CleanroomTour';
+import {lazy,Suspense,useEffect,useRef,useState} from 'react';
 import './welcome.css';
 import {Icon} from './Icon';
 import {GownTour} from './gowning/GownTour';
@@ -7,7 +6,9 @@ import {claimVisit,visitLogReady} from './visitLog';
 import {AdminVisits} from './AdminVisits';
 export type Visitor={organization:string;nickname:string};
 const reduced=()=>typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const BACKDROP={equipment:true,airflow:false,cleanliness:false,ffu:true};
+const LineBackdrop=lazy(()=>import('./fabscope/LineBackdrop').catch(()=>({default:(()=>null) as any})));
+/* 에어샤워 다음에 나오는 라인과 같은 공간을 첫 화면 배경으로 써요 */
+function Backdrop({moving}:{moving:boolean}){const[on,setOn]=useState(false);return <div className="entry-world entry-line" role="img" aria-label="8대 공정 라인 3D 배경" data-on={on||undefined}><picture><source media="(orientation:portrait)" srcSet="models/gowning/line_tall.webp"/><img src="models/gowning/line_wide.webp" alt=""/></picture><Suspense fallback={null}><LineBackdrop moving={moving} onReady={()=>setOn(true)}/></Suspense></div>}
 export function Welcome({visitor,onVisitor,onContinue,startAt='welcome',menu,tourMenu,onLine}:{visitor:Visitor;onVisitor:(v:Visitor)=>void;onContinue:()=>void;onLine:(arrived?:boolean)=>void;tourMenu?:import('react').ReactNode;startAt?:'welcome'|'tour';menu?:import('react').ReactNode}){
  const [screen,setScreen]=useState<'welcome'|'choice'|'tour'>(startAt),[playing,setPlaying]=useState(()=>!reduced()),[motion,setMotion]=useState(()=>!reduced());
  const [nicknameError,setNicknameError]=useState<''|'empty'|'taken'>(''),[checkingNick,setCheckingNick]=useState(false);
@@ -21,7 +22,7 @@ export function Welcome({visitor,onVisitor,onContinue,startAt='welcome',menu,tou
  const topHeader=<header className="entry-top"><span className="entry-brand"><span className="entry-mvp" title="최소 기능 제품 버전">MVP</span><span className="entry-wordmark">THE FIRST FAB <i>방구석 반도체</i></span></span><div><span className="entry-prototype">시제품 · 계정 인증 없음</span><button onClick={()=>setPlaying(p=>!p)} aria-pressed={!playing}>{playing?'배경 일시정지':'배경 재생'}</button>{menu}</div></header>;
  if(screen==='tour')return <GownTour onExit={()=>setScreen('choice')} onLine={onLine} menu={tourMenu??menu}/>;
  return <main className={'entry-page entry-'+screen}>
-  <CleanroomTour key="bd" backdrop step={4} layers={BACKDROP} motion={motion} paused={!playing}/>
+  <Backdrop key="bd" moving={motion&&playing}/>
   <div className="entry-vignette"/>
   {topHeader}
   {screen==='welcome'?<section className="welcome-card"><div className="guide-portrait"><img src="entry-guide.png" alt="흰 후드와 마스크를 착용한 가상의 연구원 캐릭터"/></div><div className="welcome-copy"><h1 ref={heading} tabIndex={-1}>방구석 반도체</h1><p className="entry-english">The First Fab</p><p className="entry-intro">처음 만나는 반도체의 세계.<br/>둘러보고, 만져보고, 나만의 발견을 시작하세요.</p><form noValidate onSubmit={async e=>{e.preventDefault();if(checkingNick)return;if(!visitor.nickname.trim()){setNicknameError('empty');nicknameInput.current?.focus();return}setCheckingNick(true);const r=await claimVisit(visitor);setCheckingNick(false);if(r==='taken'){setNicknameError('taken');nicknameInput.current?.focus();nicknameInput.current?.select();return}setNicknameError('');setScreen('choice')}}><label>소속 <small>선택</small><input autoComplete="off" maxLength={60} placeholder="입력하지 않아도 시작할 수 있어요" value={visitor.organization} onChange={e=>onVisitor({...visitor,organization:e.target.value})}/></label><label>닉네임 <small className="entry-required">필수</small><input ref={nicknameInput} autoComplete="off" maxLength={30} required aria-required="true" aria-invalid={!!nicknameError} aria-describedby={nicknameError?'nickname-error':undefined} placeholder="어떻게 불러드릴까요?" value={visitor.nickname} onChange={e=>{onVisitor({...visitor,nickname:e.target.value});if(e.target.value.trim())setNicknameError('')}}/></label>{nicknameError&&<p id="nickname-error" className="entry-field-error" role="alert">{nicknameError==='taken'?'이미 다른 분이 쓰고 있는 닉네임이에요. 다른 닉네임을 입력해 주세요.':'닉네임을 입력해야 시작할 수 있어요.'}</p>}<button className="entry-start" type="submit" disabled={checkingNick} aria-busy={checkingNick}>{checkingNick?'확인 중…':'시작하기'}</button>{visitLogReady()&&<p className="welcome-privacy">입력한 소속과 닉네임은 방문 기록으로 저장돼 운영자가 확인할 수 있어요.</p>}</form></div></section>:

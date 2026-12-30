@@ -18,3 +18,4 @@ tests/selector-test.mjs
 /node_modules
 
 tests/*-test.mjs
+dist-fab/

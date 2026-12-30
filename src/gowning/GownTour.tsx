@@ -19,7 +19,8 @@ const GOWN=[
 ];
 const STEPS=['방진복','에어샤워','8대 공정 라인'];
 const isReduced=()=>typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-export function GownTour({onExit,onLine,menu}:{onExit:()=>void;onLine:(arrived:boolean)=>void;menu?:ReactNode}){
+/* solo: 방진복·에어샤워·라인만 있는 단독 페이지에서 써요 */
+export function GownTour({onExit,onLine,menu,solo}:{solo?:boolean;onExit?:()=>void;onLine:(arrived:boolean)=>void;menu?:ReactNode}){
  const host=useRef<HTMLDivElement>(null),api=useRef<GownScene|null>(null),tag=useRef<HTMLButtonElement>(null),bar=useRef<HTMLElement>(null),left=useRef<HTMLSpanElement>(null),time=useRef<((i:number,u:number,sec:number)=>void)|null>(null),rate=useRef(1);
  const[ready,setReady]=useState(false),[failed,setFailed]=useState(false),[worn,setWorn]=useState(0),[busy,setBusy]=useState<number|null>(null),[stage,setStage]=useState<Stage>('gown'),[running,setRunning]=useState(false),[speed,setSpeed]=useState(1),[study,setStudy]=useState<''|'info'|'memo'>(''),[note,setNote]=useState(()=>readLessonNote('cleanroom')),[retry,setRetry]=useState(0);
  const arrive=useRef(onLine);arrive.current=onLine;
@@ -40,10 +41,11 @@ export function GownTour({onExit,onLine,menu}:{onExit:()=>void;onLine:(arrived:b
   <div ref={host} className="gown-view" role="img" aria-label="1인칭 갱의실. 거울에 방진복을 입는 모습이 비쳐요."/>
   <button ref={tag} type="button" className="gown-tag" data-on="false" tabIndex={-1} aria-hidden="true" onClick={()=>api.current?.wear(worn)}><i/><span>{GOWN[Math.min(worn,5)].name}</span></button>
   <header className="gown-top">
-   <button type="button" className="gown-chip" onClick={onExit}><Icon name="chevron-left"/><span>시작 화면</span></button>
+   {onExit?<button type="button" className="gown-chip" onClick={onExit}><Icon name="chevron-left"/><span>시작 화면</span></button>:<span/>}
    <nav className="gown-steps" aria-label="둘러보기 단계"><ol>{STEPS.map((s,i)=><li key={s}><button type="button" aria-current={i===step?'step':undefined} data-done={i<step||undefined} disabled={!ready} onClick={()=>goStep(i)}>{s}</button></li>)}</ol></nav>
-   <div className="gown-right"><button type="button" className="gown-chip" aria-expanded={!!study} onClick={()=>setStudy(v=>v?'':'info')}><Icon name="book-open"/><span>학습 정보</span></button>{menu}</div>
+   <div className="gown-right">{!solo&&<button type="button" className="gown-chip" aria-expanded={!!study} onClick={()=>setStudy(v=>v?'':'info')}><Icon name="book-open"/><span>학습 정보</span></button>}{menu}</div>
   </header>
+  {stage==='gown'&&<div className="gown-zoom" role="group" aria-label="화면 확대"><button type="button" disabled={!ready} aria-label="확대" title="확대 (마우스 휠)" onClick={()=>api.current?.zoomBy(1.3)}>+</button><button type="button" disabled={!ready} aria-label="축소" title="축소 (마우스 휠)" onClick={()=>api.current?.zoomBy(1/1.3)}>−</button></div>}
   <div className="gown-foot">
    <div className="gown-copy" aria-live="polite"><h1>{title}</h1><p>{text}</p>
     {stage==='air'&&<div className="gown-air"><div><i ref={bar as any}/></div><span ref={left}>8초</span></div>}</div>

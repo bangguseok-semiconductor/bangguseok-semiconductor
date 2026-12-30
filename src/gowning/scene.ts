@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {Reflector} from 'three/examples/jsm/objects/Reflector.js';
 import {loadPack,type Pack} from './data';
+import {CloseUp,CLIP} from './closeup';
 
 /* 1인칭 갱의실 → 에어샤워 → 라인 입구. 라인(1인칭)과 같은 재질 색·톤매핑·화각을 써요.
    좌표: 1m 단위, 사람은 원점에서 +z(거울)를 보고, 에어샤워는 오른손 쪽(-x)이에요. */
@@ -8,6 +9,10 @@ export const ITEMS=['cap','mask','suit','hood','glove','boot'] as const;
 export type Item=typeof ITEMS[number];
 export type Stage='gown'|'toAir'|'air'|'done'|'toLine';
 type Hooks={onReady:()=>void;onWorn:(n:number)=>void;onBusy:(i:number|null)=>void;onStage:(s:Stage)=>void;onAir:(p:number)=>void;onArrive:()=>void;onTag:(x:number,y:number,show:boolean)=>void;onHover:(on:boolean)=>void;onTime:(i:number,u:number,sec:number)=>void;onRun:(on:boolean)=>void};
+/* 옷마다 살짝 다가갔다가 빠져나와요: [얼마나 다가갈지, 바라볼 높낮이] */
+const NEAR:Record<Item,[number,number]>={cap:[.50,-.01],mask:[.56,-.02],suit:[.26,-.17],hood:[.46,-.03],glove:[.40,-.30],boot:[.42,-.37]};
+/* 장갑은 손만 크게 보여 주는 장면: 다가가기 → 손 클로즈업 → 빠져나오기 */
+const GLOVE={in:.42,out:.55,len:.42+CLIP+.55};
 const DOOR_Z=-.35,EYE=1.64,BLOW=8;
 const clamp=THREE.MathUtils.clamp,smooth=(a:number,b:number,x:number)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
 /* 라인 렌더러와 같은 화각 식 */
@@ -26,7 +31,7 @@ export class GownScene{
  private streaks!:THREE.InstancedMesh;private dust!:THREE.Points;private portalU:any;
  worn=0;stage:Stage='gown';private playing:{i:number;t:number}|null=null;private stageT=0;private showerT=-1;private clock=0;private prev=0;
  private look={x:0,y:0,tx:0,ty:0};private eye=new THREE.Vector3(0,EYE,.1);private dirY=0;private dirP=-.19;private pose={q:new Float32Array(0),p:new Float32Array(0)};
- private hot=false;private bootU=0;private ro:ResizeObserver;private quality=1;private slow=0;private from=new THREE.Vector3();paused=false;
+ private hot=false;private bootU=0;private ro:ResizeObserver;private quality=1;private slow=0;private close:CloseUp|null=null;private near=0;private aimW=0;private aim=0;private zoom=1;private zoomTo=1;private baseFov=56;private from=new THREE.Vector3();paused=false;
  /* 재생: run=지금 흐르는 중, cont=끝나면 다음 순서로 이어서 */
  speed=1;private run=true;private cont=false;private held=false;private lens:number[]=[];
  constructor(private el:HTMLElement,private base:string,private hooks:Hooks,private reduced:boolean){
@@ -36,15 +41,16 @@ export class GownScene{
   this.cam.layers.set(0);this.scene.add(this.avatar);
   this.ro=new ResizeObserver(()=>this.resize());this.ro.observe(el);this.resize();this.input();
  }
- private resize(){const w=this.el.clientWidth||1,h=this.el.clientHeight||1;const phone=w<700;this.renderer.setPixelRatio(Math.min(devicePixelRatio||1,2)*this.quality);this.renderer.setSize(w,h,false);this.cam.aspect=w/h;this.cam.fov=lineFov(w,h);this.cam.updateProjectionMatrix();if(this.portalU)this.portalFit()}
+ private resize(){const w=this.el.clientWidth||1,h=this.el.clientHeight||1;const phone=w<700;this.renderer.setPixelRatio(Math.min(devicePixelRatio||1,2)*this.quality);this.renderer.setSize(w,h,false);this.cam.aspect=w/h;this.baseFov=lineFov(w,h);this.cam.fov=this.baseFov;this.cam.updateProjectionMatrix();this.close?.resize(w*this.renderer.getPixelRatio(),h*this.renderer.getPixelRatio());if(this.portalU)this.portalFit()}
  async load(){
   const tl=new THREE.TextureLoader(),tex=(n:string,srgb=true)=>tl.loadAsync(this.base+n).then(t=>{t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;t.anisotropy=4;return t});
   const [pack,room,body,head,hair,bn,hn,signs,lmR,lmA]=await Promise.all([loadPack(this.base+'gown'),loadPack(this.base+'room'),tex('body.webp'),tex('head.webp'),tex('hair.webp'),tex('body_n.webp',false),tex('head_n.webp',false),tex('signs.webp'),tex('lm_room.webp',false),tex('lm_air.webp',false)]);
   if(this.dead)return;this.pack=pack;
   this.buildRoom(room,signs,{room:lmR,air:lmA});this.buildDoors();this.buildFx();
   await this.buildPortal(tl);if(this.dead)return;
+  this.close=await CloseUp.load(this.base+'glove').catch(()=>null);if(this.dead){this.close?.dispose();return}this.resize();
   this.buildEnv();this.buildBody({body,head,hair,bn,hn});this.buildGarments();this.buildMirror();
-  this.lens=ITEMS.map(it=>{const c=this.clips[it];return (c.frames-1)/c.fps+.3});this.setPose(0);this.renderer.compile(this.scene,this.cam);this.prev=performance.now();this.hooks.onReady();this.loop(this.prev);
+  this.lens=ITEMS.map(it=>{const c=this.clips[it];return it==='glove'&&this.close?GLOVE.len:(c.frames-1)/c.fps+.3});this.setPose(0);this.renderer.compile(this.scene,this.cam);this.prev=performance.now();this.hooks.onReady();this.loop(this.prev);
  }
  /* ---------- 정적 공간: 구운 빛 + 반사만 실시간 */
  private buildRoom(p:Pack,signs:THREE.Texture,lm:Record<string,THREE.Texture>){
@@ -122,6 +128,8 @@ export class GownScene{
   for(let i=0;i<L;i+=3){const l=Math.hypot(nn[i],nn[i+1],nn[i+2])||1;nn[i]/=l;nn[i+1]/=l;nn[i+2]/=l}n.needsUpdate=true;
  }
  /* 두 동작을 섞어 뼈에 넣기 */
+ /* 재생 시간 → 몸동작 시간 (장갑은 클로즈업 길이에 맞춰 빨라져요) */
+ private body(i:number,t:number){const c=this.clips[ITEMS[i]];return i===4&&this.close?t*((c.frames-1)/c.fps+.3)/GLOVE.len:t}
  private setPose(dt:number){
   const idle=this.clips.idle,sample=(c:Clip,t:number,loop:boolean,w:number)=>{
    let f=t*c.fps;f=loop?f%c.frames:Math.min(f,c.frames-1);const a=Math.floor(f),b=loop?(a+1)%c.frames:Math.min(a+1,c.frames-1),u=f-a,{q,p}=this.pose;
@@ -129,7 +137,7 @@ export class GownScene{
     const O=i*3,PA=(a*c.n+i)*3,PB=(b*c.n+i)*3;for(let j=0;j<3;j++)p[O+j]=p[O+j]*(1-w)+(c.p[PA+j]*(1-u)+c.p[PB+j]*u)*w}
   };
   sample(idle,this.clock,true,1);
-  if(this.playing){const c=this.clips[ITEMS[this.playing.i]],T=(c.frames-1)/c.fps,t=this.playing.t;sample(c,t,false,smooth(0,.3,t)*(1-smooth(T-.05,T+.3,t)))}
+  if(this.playing){const c=this.clips[ITEMS[this.playing.i]],T=(c.frames-1)/c.fps,t=this.body(this.playing.i,this.playing.t);sample(c,t,false,smooth(0,.3,t)*(1-smooth(T-.05,T+.3,t)))}
   if(this.showerT>=0)sample(this.clips.shower,Math.min(this.showerT,9),false,1);
   const q=new THREE.Quaternion(),v=new THREE.Vector3(),one=new THREE.Vector3(1,1,1);this.bones.forEach((b,i)=>{q.fromArray(this.pose.q,i*4).normalize();v.fromArray(this.pose.p,i*3);b.matrixWorld.compose(v,q,one)});
  }
@@ -162,9 +170,13 @@ export class GownScene{
   const c=this.renderer.domElement;let d:{x:number;y:number;m:number}|null=null;const ray=new THREE.Raycaster(),hit=(e:PointerEvent)=>{if(this.stage!=='gown'||this.playing||!this.g.boot||this.worn>5)return false;const r=c.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2),this.cam);const m=this.g[ITEMS[this.worn]].play;m.geometry.boundingSphere=null;return ray.intersectObject(m).length>0};
   c.addEventListener('pointerdown',e=>{d={x:e.clientX,y:e.clientY,m:0};c.setPointerCapture?.(e.pointerId)});
   c.addEventListener('pointermove',e=>{if(!d){if(e.pointerType==='mouse'){const h=hit(e);if(h!==this.hot){this.hot=h;c.style.cursor=h?'pointer':'grab';this.hooks.onHover(h)}}return}const k=this.cam.fov/this.el.clientHeight*Math.PI/180*1.1,dx=e.clientX-d.x,dy=e.clientY-d.y;d.m+=Math.abs(dx)+Math.abs(dy);d.x=e.clientX;d.y=e.clientY;this.look.tx=clamp(this.look.tx+dx*k,-1.5,1.5);this.look.ty=clamp(this.look.ty+dy*k,-.85,.6)});
+  c.addEventListener('wheel',e=>{e.preventDefault();this.zoomBy(Math.exp(-e.deltaY*.0012))},{passive:false});c.addEventListener('dblclick',()=>{this.zoomTo=1});
+  let pinch=0;const gap=(e:TouchEvent)=>Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+  c.addEventListener('touchstart',e=>{if(e.touches.length===2){pinch=gap(e);d=null}},{passive:true});c.addEventListener('touchmove',e=>{if(e.touches.length===2&&pinch){const g=gap(e);this.zoomBy(g/pinch);pinch=g;d=null}},{passive:true});c.addEventListener('touchend',()=>{pinch=0},{passive:true});
   const up=(e:PointerEvent)=>{if(d&&d.m<7&&hit(e))this.wear(this.worn);d=null};c.addEventListener('pointerup',up);c.addEventListener('pointercancel',()=>{d=null});
  }
  wear(i:number){if(this.playing||this.stage!=='gown'||i!==this.worn||i===5&&this.bootU<1||i>5||!this.g.boot)return;this.playing={i,t:0};this.setRun(true);this.look.tx=this.look.ty=0;this.hooks.onBusy(i)}
+ zoomBy(k:number){this.zoomTo=clamp(this.zoomTo*k,1,2.6)}
  /* ---------- 재생 바 */
  get lengths(){return this.lens}
  private setRun(on:boolean){if(this.run!==on){this.run=on}this.hooks.onRun(on&&(!!this.playing||this.cont))}
@@ -190,7 +202,7 @@ export class GownScene{
  private put(it:Item){const g=this.g[it];g.play.visible=false;g.worn.visible=true;if(it==='cap')this.hair.visible=false;if(it==='hood')this.g.cap.worn.visible=false;const n=ITEMS.indexOf(it);if(g.cv)this.cover(it,g.frames-1);if(n>=2)[0,1,2,3,4,5].forEach(k=>this.cov.value[k]=1);if(n===4)this.cov.value[6]=this.cov.value[7]=1;if(n===5)this.cov.value[9]=this.cov.value[10]=1}
  private cover(it:Item,f:number){const g=this.g[it];if(!g.cv)return;const a=Math.floor(f)*11,v=this.cov.value;for(let k=0;k<11;k++){let x=g.cv[a+k]/255;if(it==='suit'&&f<g.frames-3)x=Math.min(x,.97);v[k]=x}}
  reset(){this.worn=0;this.playing=null;this.cont=false;this.setRun(true);this.wind.value=0;this.showerT=-1;this.cov.value.fill(0);this.hair.visible=true;for(const it of ITEMS){this.g[it].play.visible=true;this.g[it].worn.visible=false;this.g[it].play.layers.set(0);this.g[it].last=-1;this.shape(it,0)}this.doors.forEach(d=>{d.goal=d.open=0});this.avatar.visible=true;this.avatar.position.set(0,0,0);this.avatar.rotation.y=0;this.setStage('gown');this.eye.set(0,EYE,.1);this.dirY=0;this.dirP=-.08;this.look.tx=this.look.ty=0;this.hooks.onWorn(0);this.hooks.onBusy(null)}
- private setStage(s:Stage){this.stage=s;this.stageT=0;this.from.copy(this.cam.position);this.look.tx=0;this.look.ty=0;this.hooks.onStage(s)}
+ private setStage(s:Stage){this.stage=s;this.zoomTo=1;this.stageT=0;this.from.copy(this.cam.position);this.look.tx=0;this.look.ty=0;this.hooks.onStage(s)}
  enterAir(jump=false){if(this.stage!=='gown'||this.playing&&!jump)return;if(this.worn<6)this.wearAll();this.setStage('toAir');if(jump||this.reduced)this.stageT=99}
  enterLine(){if(this.stage==='done')this.setStage('toLine')}
  /* ---------- 매 프레임 */
@@ -200,12 +212,12 @@ export class GownScene{
  };
  step(dt:number){
   this.clock+=dt;this.time.value=this.clock;this.stageT+=dt;
-  if(this.playing){const P=this.playing,it=ITEMS[P.i],g=this.g[it],c=this.clips[it],T=(c.frames-1)/c.fps;if(this.run&&!this.held)P.t+=dt;const f=Math.min(P.t*c.fps,g.frames-1);this.shape(it,f);this.cover(it,f);
+  if(this.playing){const P=this.playing,it=ITEMS[P.i],g=this.g[it],c=this.clips[it],T=(c.frames-1)/c.fps;if(this.run&&!this.held)P.t+=dt;const f=Math.min(this.body(P.i,P.t)*c.fps,g.frames-1);this.shape(it,f);this.cover(it,f);
    /* 머리 위를 지나는 동안은 거울에서만 보여요 */
    g.play.layers.set(it==='cap'&&P.t>1.95||it==='hood'&&P.t>2.1||it==='mask'&&P.t>2?1:0);
    if(it==='cap')this.hair.visible=P.t<3.05;if(it==='hood')this.g.cap.worn.visible=P.t<=3.6;
    this.hooks.onTime(P.i,Math.min(1,P.t/this.lens[P.i]),P.t);
-   if(P.t>=T+.3&&this.run&&!this.held){this.put(it);g.play.layers.set(0);this.playing=null;this.worn=P.i+1;this.hooks.onWorn(this.worn);this.hooks.onBusy(null);if(this.worn>5)this.cont=false;this.setRun(this.cont)}}
+   if(P.t>=this.lens[P.i]&&this.run&&!this.held){this.put(it);g.play.layers.set(0);this.playing=null;this.worn=P.i+1;this.hooks.onWorn(this.worn);this.hooks.onBusy(null);if(this.worn>5)this.cont=false;this.setRun(this.cont)}}
   if(this.cont&&this.run&&!this.playing&&!this.held&&this.stage==='gown'&&this.worn<6)this.wear(this.worn);
   /* 부츠는 선반 아래에 있다가 차례가 되면 발 앞으로 */
   if(this.worn<5)this.bootU=0;else this.bootU=Math.min(1,this.bootU+dt*1.6);{const u=1-smooth(0,1,this.bootU);this.g.boot.play.position.set(.625*u,0,.19*u)}
@@ -213,13 +225,25 @@ export class GownScene{
   if(this.avatar.visible)this.setPose(dt);this.camera(dt);this.fx(dt);
   for(const d of this.doors){d.open+=clamp(d.goal-d.open,-dt*1.25,dt*1.25);d.leaf.position.z=DOOR_Z+smooth(0,1,d.open)*.935;d.led.color.setHex(d.goal>.5?0x46ffac:0xff6a4d)}
   this.mirror.visible=this.stage==='gown'||this.stage==='toAir'&&this.stageT<3;
-  this.renderer.render(this.scene,this.cam);this.tag();
+  this.draw();this.tag();
+ }
+ private draw(){
+  const P=this.playing,c=this.close;
+  if(c&&P?.i===4&&this.stage==='gown'){const t=P.t-GLOVE.in,k=smooth(-.24,.16,t)*(1-smooth(CLIP-.20,CLIP+.22,t));
+   c.sync(clamp(t,0,CLIP-.02),this.run&&!this.held&&!this.paused&&t>=0&&t<CLIP-.05,this.speed);
+   if(k>.001){c.render(this.renderer,this.scene,this.cam,k,clamp(t/CLIP,0,1),this.zoom);return}}
+  else c?.sync(0,false,1);
+  this.renderer.render(this.scene,this.cam);
  }
  private camera(dt:number){
+  /* 입는 부위로 다가갔다가 빠져나오기 + 직접 확대 */
+  {const P=this.playing;let n=0,a=0;if(P&&this.stage==='gown'&&!this.reduced){const it=ITEMS[P.i],L=this.lens[P.i],e=it==='glove'?.45:.9,w=smooth(0,e,P.t)*(1-smooth(L-Math.min(.8,e+.1),L,P.t));n=NEAR[it][0]*w;a=w;this.aim=NEAR[it][1]}
+   const k=1-Math.exp(-dt*10);this.near+=(n-this.near)*k;this.zoom+=(this.zoomTo-this.zoom)*k;this.aimW+=(a-this.aimW)*k;
+   const fov=THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(THREE.MathUtils.degToRad(this.baseFov)/2)*(1-this.near)/this.zoom));if(Math.abs(fov-this.cam.fov)>.002){this.cam.fov=fov;this.cam.updateProjectionMatrix()}}
   const L=this.look,k=1-Math.exp(-dt*9);L.x+=(L.tx-L.x)*k;L.y+=(L.ty-L.y)*k;const goal=new THREE.Vector3(),damp=1-Math.exp(-dt*7);let yaw=0,pitch=-.08,rate=damp;
   if(this.stage==='gown'){
    const h=(this.pack.json.bones as string[]).indexOf('Head'),r=this.pack.json.rest[h],m=this.bones[h].matrixWorld,f=new THREE.Vector3(0,0,1).transformDirection(m);goal.set(0-r[0],1.675-r[1],.10-r[2]).applyMatrix4(m);
-   const hy=Math.atan2(f.x,f.z),hp=Math.asin(clamp(f.y,-1,1));yaw=hy*.22;pitch=(this.cam.aspect<1?-.12:-.19)+clamp(hp,-.9,.3)*.07;if(this.playing==null&&this.worn<6&&this.cam.aspect>1)yaw+=0;rate=1-Math.exp(-dt*6);
+   const hy=Math.atan2(f.x,f.z),hp=Math.asin(clamp(f.y,-1,1));yaw=hy*.22;pitch=(this.cam.aspect<1?-.12:-.19)+clamp(hp,-.9,.3)*.07;{const a=this.aimW;yaw*=1-a*.6;pitch+=(this.aim-pitch)*a*.75}rate=1-Math.exp(-dt*6);
   }else if(this.stage==='toAir'){
    /* 돌아서 → 문 앞 → 안으로 */
    const t=this.stageT,a=smooth(.1,1.7,t),b=smooth(.9,2.9,t),c=smooth(3.0,4.9,t);yaw=-Math.PI/2*a;pitch=-.04;goal.set(THREE.MathUtils.lerp(THREE.MathUtils.lerp(0,-1.35,b),-2.82,c),EYE,THREE.MathUtils.lerp(.1,DOOR_Z,smooth(.4,2.4,t)));const v=(b>0&&b<1||c>0&&c<1)?1:0;goal.y+=Math.sin(t*9.2)*.012*v;goal.z+=Math.sin(t*4.6)*.010*v;rate=1-Math.exp(-dt*12);
@@ -245,5 +269,5 @@ export class GownScene{
   if(this.stage!=='gown'||this.playing||this.worn>5){this.hooks.onTag(0,0,false);return}
   const at:[number,number,number][]=[[.40,1.13,.39],[.36,1.10,.50],[-.50,1.20,.36],[.67,1.45,.59],[.60,1.10,.34],[0,.30,.32]];if(this.worn===5&&this.bootU<1){this.hooks.onTag(0,0,false);return}this.tagP.fromArray(at[this.worn]).project(this.cam);const v=this.tagP,on=v.z<1&&Math.abs(v.x)<.97&&Math.abs(v.y)<.95;this.hooks.onTag((v.x*.5+.5)*this.el.clientWidth,(-v.y*.5+.5)*this.el.clientHeight,on);
  }
- dispose(){this.dead=true;cancelAnimationFrame(this.raf);this.ro.disconnect();this.scene.traverse(o=>{const m=o as THREE.Mesh;m.geometry?.dispose?.();const a=m.material;(Array.isArray(a)?a:a?[a]:[]).forEach((x:any)=>{for(const k of['map','normalMap','lightMap'])x[k]?.dispose?.();x.dispose?.()})});this.scene.environment?.dispose();(this.mirror as any)?.dispose?.();this.renderer.dispose();this.renderer.forceContextLoss();this.renderer.domElement.remove()}
+ dispose(){this.close?.dispose();this.dead=true;cancelAnimationFrame(this.raf);this.ro.disconnect();this.scene.traverse(o=>{const m=o as THREE.Mesh;m.geometry?.dispose?.();const a=m.material;(Array.isArray(a)?a:a?[a]:[]).forEach((x:any)=>{for(const k of['map','normalMap','lightMap'])x[k]?.dispose?.();x.dispose?.()})});this.scene.environment?.dispose();(this.mirror as any)?.dispose?.();this.renderer.dispose();this.renderer.forceContextLoss();this.renderer.domElement.remove()}
 }
