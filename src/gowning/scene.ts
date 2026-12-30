@@ -25,7 +25,7 @@ export class GownScene{
  renderer:THREE.WebGLRenderer;scene=new THREE.Scene();cam=new THREE.PerspectiveCamera(56,1,.03,40);
  private raf=0;private dead=false;private pack!:Pack;private clips:Record<string,Clip>={};private g={} as Record<Item,Garment>;
  private bones:THREE.Bone[]=[];private skel!:THREE.Skeleton;private avatar=new THREE.Group();private bodyMeshes:THREE.SkinnedMesh[]=[];private hair!:THREE.SkinnedMesh;
- private cov={value:new Float32Array(11)};private wind={value:0};private time={value:0};
+ private cov={value:new Float32Array(11)};private flat={value:0};private wind={value:0};private time={value:0};
  private mirror!:Reflector;private sun!:THREE.DirectionalLight;private blob!:THREE.Mesh;
  private doors:{leaf:THREE.Group;led:THREE.MeshBasicMaterial;open:number;goal:number}[]=[];
  private streaks!:THREE.InstancedMesh;private dust!:THREE.Points;private portalU:any;
@@ -44,12 +44,12 @@ export class GownScene{
  private resize(){const w=this.el.clientWidth||1,h=this.el.clientHeight||1;const phone=w<700;this.renderer.setPixelRatio(Math.min(devicePixelRatio||1,2)*this.quality);this.renderer.setSize(w,h,false);this.cam.aspect=w/h;this.baseFov=lineFov(w,h);this.cam.fov=this.baseFov;this.cam.updateProjectionMatrix();this.close?.resize(w*this.renderer.getPixelRatio(),h*this.renderer.getPixelRatio());if(this.portalU)this.portalFit()}
  async load(){
   const tl=new THREE.TextureLoader(),tex=(n:string,srgb=true)=>tl.loadAsync(this.base+n).then(t=>{t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;t.anisotropy=4;return t});
-  const [pack,room,body,head,hair,bn,hn,signs,lmR,lmA]=await Promise.all([loadPack(this.base+'gown'),loadPack(this.base+'room'),tex('body.webp'),tex('head.webp'),tex('hair.webp'),tex('body_n.webp',false),tex('head_n.webp',false),tex('signs.webp'),tex('lm_room.webp',false),tex('lm_air.webp',false)]);
+  const [pack,room,body,head,hair,arm,eye,bn,hn,an,signs,lmR,lmA]=await Promise.all([loadPack(this.base+'gown'),loadPack(this.base+'room'),tex('body.webp'),tex('head.webp'),tex('hair.webp'),tex('arm.webp'),tex('eye.webp'),tex('body_n.webp',false),tex('head_n.webp',false),tex('arm_n.webp',false),tex('signs.webp'),tex('lm_room.webp',false),tex('lm_air.webp',false)]);
   if(this.dead)return;this.pack=pack;
   this.buildRoom(room,signs,{room:lmR,air:lmA});this.buildDoors();this.buildFx();
   await this.buildPortal(tl);if(this.dead)return;
   this.close=await CloseUp.load(this.base+'glove').catch(()=>null);if(this.dead){this.close?.dispose();return}this.resize();
-  this.buildEnv();this.buildBody({body,head,hair,bn,hn});this.buildGarments();this.buildMirror();
+  this.buildEnv();this.buildBody({body,head,hair,arm,eye,body_n:bn,head_n:hn,arm_n:an});this.buildGarments();this.buildMirror();
   this.lens=ITEMS.map(it=>{const c=this.clips[it];return it==='glove'&&this.close?GLOVE.len:(c.frames-1)/c.fps+.3});this.setPose(0);this.renderer.compile(this.scene,this.cam);this.prev=performance.now();this.hooks.onReady();this.loop(this.prev);
  }
  /* ---------- 정적 공간: 구운 빛 + 반사만 실시간 */
@@ -90,13 +90,29 @@ export class GownScene{
   this.skel=new THREE.Skeleton(this.bones,rest.map(r=>new THREE.Matrix4().makeTranslation(-r[0],-r[1],-r[2])));
   for(const n of ['idle','shower',...ITEMS]){const q=p.raw(n+'.q') as Int16Array,c=p.json.clips[n];this.clips[n]={q,p:p.vec(n+'.p'),frames:c.frames,fps:c.fps,n:rest.length}}
   this.pose={q:new Float32Array(rest.length*4),p:new Float32Array(rest.length*3)};
-  const at=(n:string,k:number,norm=false)=>new THREE.BufferAttribute(p.raw(n),k,norm),pos=new THREE.BufferAttribute(p.vec('body.pos'),3),uv=new THREE.BufferAttribute(p.vec('body.uv'),2),idx=p.raw('body.idx') as Uint16Array;
-  (p.json.bodyGroups as [number,number,string][]).forEach(([o,n,name])=>{
-   const g=new THREE.BufferGeometry();g.setAttribute('position',pos);g.setAttribute('uv',uv);g.setAttribute('normal',at('body.nor',3,true));g.setAttribute('skinIndex',at('body.si',4));g.setAttribute('skinWeight',at('body.sw',4,true));g.setAttribute('aShr',at('body.shr',3,true));g.setAttribute('aPart',at('body.part',4));g.setIndex(new THREE.BufferAttribute(idx.slice(o,o+n),1));
-   const hair=/opacity/.test(name),head=/head/.test(name),m=new THREE.MeshStandardMaterial({map:hair?t.hair:head?t.head:t.body,normalMap:hair?null:head?t.hn:t.bn,roughness:hair?.7:head?.58:.78,envMapIntensity:.95,side:hair?THREE.DoubleSide:THREE.FrontSide,alphaTest:hair?.45:0});
-   m.onBeforeCompile=s=>{s.uniforms.uCov=this.cov;s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec3 aShr;attribute vec4 aPart;uniform float uCov[11];varying float vCov;').replace('#include <begin_vertex>','#include <begin_vertex>\nvCov=(uCov[int(aPart.x)]*aPart.z+uCov[int(aPart.y)]*aPart.w)/max(1.,aPart.z+aPart.w);transformed+=aShr*.08*vCov;');s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying float vCov;').replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\nif(vCov>.985)discard;')};
-   const me=new THREE.SkinnedMesh(g,m);me.bindMode=THREE.DetachedBindMode;me.bind(this.skel,new THREE.Matrix4());me.frustumCulled=false;me.castShadow=!hair;me.receiveShadow=true;if(head||hair)me.layers.set(1);if(hair)this.hair=me;this.avatar.add(me);this.bodyMeshes.push(me);
-  });
+  const at=(n:string,k:number,norm=false)=>new THREE.BufferAttribute(p.raw(n),k,norm),head=(p.json.bones as string[]).indexOf('Head');
+  const add=(g:THREE.BufferGeometry,m:THREE.Material,mirrorOnly:boolean,shade:boolean)=>{const me=new THREE.SkinnedMesh(g,m);me.bindMode=THREE.DetachedBindMode;me.bind(this.skel,new THREE.Matrix4());me.frustumCulled=false;me.castShadow=shade;me.receiveShadow=true;if(mirrorOnly)me.layers.set(1);this.avatar.add(me);this.bodyMeshes.push(me);return me};
+  for(const [name,texName] of p.json.groups as [string,string,number][]){
+   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p.vec(name+'.pos'),3));g.setAttribute('uv',new THREE.BufferAttribute(p.vec(name+'.uv'),2));g.setAttribute('normal',at(name+'.nor',3,true));g.setAttribute('skinIndex',at(name+'.si',4));g.setAttribute('skinWeight',at(name+'.sw',4,true));g.setAttribute('aShr',at(name+'.shr',3,true));g.setAttribute('aPart',at(name+'.part',4));g.setIndex(new THREE.BufferAttribute(p.raw(name+'.idx'),1));
+   const skin=name==='head'||name==='arm',m=new THREE.MeshStandardMaterial(name==='lash'?{color:0x0d0a09,roughness:.9,side:THREE.DoubleSide}:{map:t[texName],normalMap:t[texName+'_n']??null,roughness:name==='eye'?.12:name==='arm'?.56:name==='head'?.52:.82,envMapIntensity:.95});
+   if(skin){m.normalScale.setScalar(name==='head'?.75:.9);m.color.setRGB(1.42,1.46,1.54)}if(name==='body'){m.alphaTest=.5;m.side=THREE.DoubleSide;m.shadowSide=THREE.FrontSide}if(name==='eye')m.color.set('#e4dfda');
+   m.onBeforeCompile=s=>{s.uniforms.uCov=this.cov;s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec3 aShr;attribute vec4 aPart;uniform float uCov[11];varying float vCov;').replace('#include <begin_vertex>','#include <begin_vertex>\nvCov=(uCov[int(aPart.x)]*aPart.z+uCov[int(aPart.y)]*aPart.w)/max(1.,aPart.z+aPart.w);transformed+=aShr*.08*vCov;');s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying float vCov;').replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\nif(vCov>.985)discard;');
+    /* 살: 빛이 살 속에서 번져 그늘 경계가 붉고 부드러워요 */
+    if(skin)s.fragmentShader=s.fragmentShader.replace('#include <lights_physical_pars_fragment>',THREE.ShaderChunk.lights_physical_pars_fragment.replace('float dotNL = saturate( dot( geometryNormal, directLight.direction ) );','float dotNL = saturate( dot( geometryNormal, directLight.direction ) );vec3 wrapNL=clamp((vec3(dot(geometryNormal,directLight.direction))+vec3(.34,.14,.08))/vec3(1.34,1.14,1.08),0.,1.);').replace('reflectedLight.directDiffuse += irradiance * BRDF_Lambert','reflectedLight.directDiffuse += wrapNL*directLight.color * BRDF_Lambert'));
+    if(skin)s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>','outgoingLight+=diffuseColor.rgb*vec3(.030,.006,.002);\n#include <opaque_fragment>')};
+   m.customProgramCacheKey=()=>'body'+name;
+   add(g,m,name==='head'||name==='eye'||name==='lash',name!=='lash');
+  }
+  /* 머리카락: 저장해 둔 가닥 중심선을 얇은 띠로 펼쳐요 */
+  {const n=p.json.hair as number,mid=p.vec('hair.mid'),nor=p.raw('hair.nor') as Int8Array,sd=p.raw('hair.side') as Int8Array,wd=p.raw('hair.w') as Uint8Array,col=p.raw('hair.c') as Uint8Array,P=new Float32Array(n*30),N=new Float32Array(n*30),U=new Float32Array(n*20),C=new Float32Array(n*30),R=new Float32Array(n*30),I=new Uint16Array(n*24),si=new Uint8Array(n*40),sw=new Uint8Array(n*40);
+   for(let i=0;i<n;i++)for(let k=0;k<5;k++){const u=k/4,w=wd[i]/20000*(1-.75*u*u)*.5,m=(i*5+k)*3;
+    for(let q=0;q<2;q++){const v=i*10+k*2+q,o=v*3,sg=q?1:-1;for(let a=0;a<3;a++){const s1=sd[i*3+a]/127;P[o+a]=mid[m+a]+s1*w*sg;N[o+a]=nor[m+a]/127+s1*sg*.4;R[o+a]=mid[i*15+a]}const c=col[i]/100*(.55+.45*u);C[o]=C[o+1]=C[o+2]=c;U[v*2]=((i*37)%8+(q?1:0))/8;U[v*2+1]=1-u;si[v*4]=head;sw[v*4]=255}
+    if(k<4){const b=i*10+k*2;I.set([b,b+1,b+3,b,b+3,b+2],i*24+k*6)}}
+   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('normal',new THREE.BufferAttribute(N,3));g.setAttribute('uv',new THREE.BufferAttribute(U,2));g.setAttribute('color',new THREE.BufferAttribute(C,3));g.setAttribute('aRoot',new THREE.BufferAttribute(R,3));g.setAttribute('skinIndex',new THREE.BufferAttribute(si,4));g.setAttribute('skinWeight',new THREE.BufferAttribute(sw,4,true));g.setIndex(new THREE.BufferAttribute(I,1));
+   const m=new THREE.MeshStandardMaterial({map:t.hair,vertexColors:true,roughness:.52,envMapIntensity:.8,side:THREE.DoubleSide,alphaTest:.42});m.alphaToCoverage=true;
+   m.onBeforeCompile=s=>{s.uniforms.uFlat=this.flat;s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec3 aRoot;uniform float uFlat;').replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed=mix(transformed,aRoot+(transformed-aRoot)*vec3(.25),uFlat);');
+    s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')};
+   this.hair=add(g,m,true,false)}
  }
  private clothMat(item:Item){
   const look:Record<Item,[string,number,number]>={cap:['#dfe9ee',.9,0],mask:['#d3e4ee',.9,0],suit:['#f1f3f4',.8,1],hood:['#f1f3f4',.8,1],glove:['#c9dde9',.5,0],boot:['#eef1f2',.75,1]};const [c,r,grid]=look[item];
@@ -142,7 +158,7 @@ export class GownScene{
   const q=new THREE.Quaternion(),v=new THREE.Vector3(),one=new THREE.Vector3(1,1,1);this.bones.forEach((b,i)=>{q.fromArray(this.pose.q,i*4).normalize();v.fromArray(this.pose.p,i*3);b.matrixWorld.compose(v,q,one)});
  }
  private buildMirror(){
-  const w=1.24,h=1.96;this.mirror=new Reflector(new THREE.PlaneGeometry(w,h),{textureWidth:1024,textureHeight:Math.round(1024*h/w),multisample:4,color:0x7f7f7f,clipBias:.002});
+  const w=1.24,h=1.96;this.mirror=new Reflector(new THREE.PlaneGeometry(w,h),{textureWidth:1024,textureHeight:Math.round(1024*h/w),multisample:4,clipBias:.002,shader:{name:'mirror',uniforms:{color:{value:null},tDiffuse:{value:null},textureMatrix:{value:null}},vertexShader:'uniform mat4 textureMatrix;varying vec4 vUv;void main(){vUv=textureMatrix*vec4(position,1.);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform sampler2D tDiffuse;varying vec4 vUv;void main(){gl_FragColor=vec4(texture2DProj(tDiffuse,vUv).rgb*vec3(.955,.97,.965),1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'}});
   const m=this.mirror as any;m.camera.layers.enable(1);m.position.set(0,1.12,1.985);m.rotation.y=Math.PI;this.scene.add(m);
  }
  private buildDoors(){
@@ -188,7 +204,7 @@ export class GownScene{
  seek(i:number,u:number){
   if(this.stage!=='gown'||!this.lens.length)return;i=clamp(i,0,5);const t=clamp(u,0,.999)*this.lens[i];
   if(this.playing?.i!==i){
-   this.cov.value.fill(0);this.hair.visible=true;for(const it of ITEMS){const g=this.g[it];g.play.visible=true;g.worn.visible=false;g.play.layers.set(0);this.shape(it,0)}
+   this.cov.value.fill(0);this.flat.value=0;this.hair.visible=true;for(const it of ITEMS){const g=this.g[it];g.play.visible=true;g.worn.visible=false;g.play.layers.set(0);this.shape(it,0)}
    for(let k=0;k<i;k++)this.put(ITEMS[k]);this.bootU=i>4?1:0;this.worn=i;this.playing={i,t};this.hooks.onWorn(i);this.hooks.onBusy(i)}
   else this.playing.t=t;
   this.look.tx=this.look.ty=0;
@@ -201,7 +217,7 @@ export class GownScene{
  wearAll(){for(const it of ITEMS){this.g[it].play.layers.set(0);this.put(it)}this.worn=6;this.playing=null;this.hooks.onWorn(6);this.hooks.onBusy(null)}
  private put(it:Item){const g=this.g[it];g.play.visible=false;g.worn.visible=true;if(it==='cap')this.hair.visible=false;if(it==='hood')this.g.cap.worn.visible=false;const n=ITEMS.indexOf(it);if(g.cv)this.cover(it,g.frames-1);if(n>=2)[0,1,2,3,4,5].forEach(k=>this.cov.value[k]=1);if(n===4)this.cov.value[6]=this.cov.value[7]=1;if(n===5)this.cov.value[9]=this.cov.value[10]=1}
  private cover(it:Item,f:number){const g=this.g[it];if(!g.cv)return;const a=Math.floor(f)*11,v=this.cov.value;for(let k=0;k<11;k++){let x=g.cv[a+k]/255;if(it==='suit'&&f<g.frames-3)x=Math.min(x,.97);v[k]=x}}
- reset(){this.worn=0;this.playing=null;this.cont=false;this.setRun(true);this.wind.value=0;this.showerT=-1;this.cov.value.fill(0);this.hair.visible=true;for(const it of ITEMS){this.g[it].play.visible=true;this.g[it].worn.visible=false;this.g[it].play.layers.set(0);this.g[it].last=-1;this.shape(it,0)}this.doors.forEach(d=>{d.goal=d.open=0});this.avatar.visible=true;this.avatar.position.set(0,0,0);this.avatar.rotation.y=0;this.setStage('gown');this.eye.set(0,EYE,.1);this.dirY=0;this.dirP=-.08;this.look.tx=this.look.ty=0;this.hooks.onWorn(0);this.hooks.onBusy(null)}
+ reset(){this.worn=0;this.playing=null;this.cont=false;this.setRun(true);this.wind.value=0;this.showerT=-1;this.cov.value.fill(0);this.flat.value=0;this.hair.visible=true;for(const it of ITEMS){this.g[it].play.visible=true;this.g[it].worn.visible=false;this.g[it].play.layers.set(0);this.g[it].last=-1;this.shape(it,0)}this.doors.forEach(d=>{d.goal=d.open=0});this.avatar.visible=true;this.avatar.position.set(0,0,0);this.avatar.rotation.y=0;this.setStage('gown');this.eye.set(0,EYE,.1);this.dirY=0;this.dirP=-.08;this.look.tx=this.look.ty=0;this.hooks.onWorn(0);this.hooks.onBusy(null)}
  private setStage(s:Stage){this.stage=s;this.zoomTo=1;this.stageT=0;this.from.copy(this.cam.position);this.look.tx=0;this.look.ty=0;this.hooks.onStage(s)}
  enterAir(jump=false){if(this.stage!=='gown'||this.playing&&!jump)return;if(this.worn<6)this.wearAll();this.setStage('toAir');if(jump||this.reduced)this.stageT=99}
  enterLine(){if(this.stage==='done')this.setStage('toLine')}
@@ -215,7 +231,7 @@ export class GownScene{
   if(this.playing){const P=this.playing,it=ITEMS[P.i],g=this.g[it],c=this.clips[it],T=(c.frames-1)/c.fps;if(this.run&&!this.held)P.t+=dt;const f=Math.min(this.body(P.i,P.t)*c.fps,g.frames-1);this.shape(it,f);this.cover(it,f);
    /* 머리 위를 지나는 동안은 거울에서만 보여요 */
    g.play.layers.set(it==='cap'&&P.t>1.95||it==='hood'&&P.t>2.1||it==='mask'&&P.t>2?1:0);
-   if(it==='cap')this.hair.visible=P.t<3.05;if(it==='hood')this.g.cap.worn.visible=P.t<=3.6;
+   if(it==='cap'){this.flat.value=smooth(1.5,2.3,P.t);this.hair.visible=P.t<3.05}if(it==='hood')this.g.cap.worn.visible=P.t<=3.6;
    this.hooks.onTime(P.i,Math.min(1,P.t/this.lens[P.i]),P.t);
    if(P.t>=this.lens[P.i]&&this.run&&!this.held){this.put(it);g.play.layers.set(0);this.playing=null;this.worn=P.i+1;this.hooks.onWorn(this.worn);this.hooks.onBusy(null);if(this.worn>5)this.cont=false;this.setRun(this.cont)}}
   if(this.cont&&this.run&&!this.playing&&!this.held&&this.stage==='gown'&&this.worn<6)this.wear(this.worn);
