@@ -3,7 +3,7 @@ import bpy,bmesh,math,numpy as np
 from mathutils import Vector,Matrix
 bpy.ops.wm.read_factory_settings(use_empty=True)
 W='/home/claude/room2/'
-MATS=dict(White=('#e9e9e6',.5,0),White2=('#dfe2e2',.55,0),Silver=('#a7afb2',.34,.55),Steel=('#b9c0c3',.28,.85),Dark=('#34424a',.45,.2),Black=('#1e252b',.5,.1),Navy=('#485d70',.5,.1),Glass=('#263739',.10,.2),Floor=('#bcc3c4',.42,0),Floor2=('#abb5b6',.42,0),Yellow=('#d9a436',.5,0),Blue=('#5b83a8',.6,0),Light=('#ffffff',1,0),Green=('#46ffac',1,0),Sign=('#ffffff',.6,0),Cloth=('#eef0f1',.8,0),Mat=('#86aecb',.7,0))
+MATS=dict(White=('#e9e9e6',.5,0),White2=('#dfe2e2',.55,0),Silver=('#a7afb2',.34,.55),Steel=('#b9c0c3',.28,.85),Dark=('#34424a',.45,.2),Black=('#1e252b',.5,.1),Navy=('#485d70',.5,.1),Glass=('#263739',.10,.2),Floor=('#bcc3c4',.42,0),Floor2=('#abb5b6',.42,0),Yellow=('#d9a436',.5,0),Blue=('#5b83a8',.6,0),Light=('#ffffff',1,0),Green=('#46ffac',1,0),Sign=('#ffffff',.6,0),Cloth=('#eef0f1',.8,0),Mat=('#86aecb',.7,0),SteelA=('#a9adaf',.35,1),Chrome=('#a4a8aa',.2,1),Rubber=('#16191c',.6,0),Filter=('#59616a',.9,0),Red=('#c3271f',.35,0))
 lin=lambda h:[(c/12.92 if c<=.04045 else ((c+.055)/1.055)**2.4) for c in (int(h[i:i+2],16)/255 for i in(1,3,5))]
 def M(n):
   m=bpy.data.materials.get(n)
@@ -141,31 +141,79 @@ cyl((-.55,Y1-.03,2.40),(-.55,Y1-.055,2.40),.15,'Silver',40);cyl((-.55,Y1-.055,2.
 box(-.553,-.547,Y1-.061,Y1-.059,2.40,2.50,'Black',0);box(-.553,-.48,Y1-.061,Y1-.059,2.397,2.403,'Black',0)
 cyl((1.28,-.50,0),(1.28,-.50,.40),.125,'Silver',36,r2=.135);cyl((1.28,-.50,.40),(1.28,-.50,.43),.138,'Steel',36,r2=.10)   # 휴지통
 for z in(1.02,1.10): box(X1-.05,X1,.80,1.45,z,z+.02,'Silver',.004)
-# ================= 에어샤워 부스
+# ================= 에어샤워 부스: 헤어라인 스테인리스 판, 각도를 돌리는 볼 노즐, 흡입 그릴, 매립등
 grp='air'
 A0,A1=-4.06,X0-.05;H=2.20;W2=.62
-floor(A0,A1,DY-W2,DY+W2,perf=lambda i,j:True,s=.41)
+def lathe(c,d,prof,mat,seg=56,g=None):
+  """prof: (반지름, 축 방향 위치) 목록을 d 축으로 돌려 매끈한 회전체"""
+  R=Vector(d).normalized().to_track_quat('Z','Y').to_matrix().to_4x4();T=Matrix.Translation(Vector(c))@R;b=bmesh.new();b.loops.layers.uv.new('UVMap');P=[]
+  for r,z in prof:P.append([b.verts.new(T@Vector((r*math.cos(2*math.pi*i/seg),r*math.sin(2*math.pi*i/seg),z))) for i in range(seg)] if r>1e-5 else [b.verts.new(T@Vector((0,0,z)))])
+  for p,q in zip(P,P[1:]):
+    for i in range(seg):
+      j=(i+1)%seg
+      if len(p)==1:b.faces.new((p[0],q[i],q[j]))
+      elif len(q)==1:b.faces.new((p[i],q[0],p[j]))
+      else:b.faces.new((p[i],q[i],q[j],p[j]))
+  bmesh.ops.recalc_face_normals(b,faces=b.faces);add(b,mat,g)
+def arc(cx,cz,r,a0,a1,n):return [(cx+r*math.cos(math.radians(a0+(a1-a0)*i/n)),cz+r*math.sin(math.radians(a0+(a1-a0)*i/n))) for i in range(n+1)]
+def screw(c,d,r=.0052):lathe(c,d,[(r,-.001),(r,.0008),(r*.8,.0018),(r*.42,.0021),(r*.36,.0008),(0,.0008)],'Chrome',14)
+def nozzle(c,s,tilt):
+  """벽에 붙은 둥근 판 + 볼 소켓 + 안으로 좁아지는 분사구"""
+  n=(0,-s,0);f=[(.060,-.002),(.060,.0016)]+arc(.0575,.0016,.0025,0,90,4)+[(.046,.0046)]+arc(.0440,.0076,.0036,-60,60,4)+[(.0405,.0100),(.0385,.0070),(.0380,.0010)];lathe(c,n,f,'Chrome')
+  for k in range(3):
+    t=math.radians(90+120*k);screw(Vector(c)+Vector((.0525*math.cos(t),-s*.0041,.0525*math.sin(t))),n,.0034)
+  # 볼: 반지름 38mm 공의 앞부분, 가운데로 말려 들어가는 구멍
+  ball=[(.0378*math.cos(math.radians(a)),-.006+.0378*math.sin(math.radians(a))) for a in range(6,58,5)];ro,zo=ball[-1];ball+=arc(ro-.0022,zo+.0002,.0030,40,170,6)
+  rr,zz=ball[-1];ball+=[(rr-.0012,zz-.006),(.0142,zz-.014),(.0128,zz-.024),(.0124,zz-.040)];lathe(c,tilt,ball,'Chrome');lathe(c,tilt,[(.0126,zz-.034),(0,zz-.036)],'Black',24)
+# 바닥: 스테인리스 판과 끈끈이 매트
+box(A0,A1,DY-W2,DY+W2,-.05,0,'SteelA',0);box(A0+.42,A1-.42,DY-.40,DY+.40,0,.003,'Navy',.001);box(A0+.45,A1-.45,DY-.37,DY+.37,.003,.0046,'Mat',.001)
+NZ=[(.28,.52),(.72,.77),(.28,1.02),(.72,1.27),(.28,1.52),(.72,1.77)]
+L=A1-A0;w=(L-.16)/3
 for s in(-1,1):
-  y=DY+s*W2;box(A0,A1,min(y,y+s*.05),max(y,y+s*.05),0,H,'White',.003)
-  # 스테인리스 노즐 판
-  L=(A1-A0);n=3;w=(L-.16)/n
-  for i in range(n):
-    x=A0+.08+i*w;f=y-s*.028;box(x+.008,x+w-.008,min(y,f),max(y,f),.42,2.02,'Steel',.006)
-    for r in range(5):
-      for q in(0,1):
-        c=Vector((x+w*(.28+.44*q),f,.60+r*.30));cyl(c+Vector((0,s*.004,0)),c-Vector((0,s*.010,0)),.052,'Silver',28);cyl(c-Vector((0,s*.008,0)),c-Vector((0,s*.026,0)),.036,'Steel',24,r2=.026);cyl(c-Vector((0,s*.0255,0)),c-Vector((0,s*.0272,0)),.017,'Black',20)
-    for q in range(8): box(x+.02,x+w-.02,min(y-s*.004,y-s*.020),max(y-s*.004,y-s*.020),.10+q*.036,.118+q*.036,'Silver',.002,rot=Matrix.Rotation(s*.5,4,'X'))
-  box(A0,A1,min(y,y-s*.006),max(y,y-s*.006),2.06,2.09,'Navy',.001);box(A0,A1,min(y,y-s*.032),max(y,y-s*.032),.02,.085,'Navy',.003)
-box(A0,A1,DY-W2,DY+W2,H,H+.05,'White',0);box(A0+.12,A1-.12,DY-.30,DY+.30,H-.022,H,'White',.005);box(A0+.17,A1-.17,DY-.055,DY+.055,H-.027,H-.0215,'Light',.001)
+  y=DY+s*W2;f=y-s*.024;side=-s
+  box(A0,A1,min(y,y+s*.05),max(y,y+s*.05),0,H,'SteelA',0)
+  for x0,x1 in((A0,A0+.077),(A1-.077,A1)):box(x0,x1,min(y,f),max(y,f),.0,H,'SteelA',.004)
+  for i in range(3):
+    x=A0+.08+i*w;box(x+.003,x+w-.003,min(y,f),max(y,f),.405,2.095,'SteelA',.0045)
+    for q in(.022,w/2,w-.022):
+      for z in(.425,2.075):screw((x+q,f,z),(0,-s,0))
+    for z in(.95,1.55):
+      for q in(.022,w-.022):screw((x+q,f,z),(0,-s,0))
+    for r,(u,z) in enumerate(NZ):
+      k=i*6+r;j=2*k+(1 if side==1 else 0);d=Vector((math.sin(j*7.1)*.24,side,math.sin(j*3.3)*.16-.10)).normalized();nozzle((x+w*u,f,z),s,d)
+    # 흡입 그릴: 테두리 + 비스듬한 날개 + 안쪽 거름망
+    g0,g1,z0,z1=x+.003,x+w-.003,.085,.395;box(g0,g1,min(y-s*.001,y-s*.003),max(y-s*.001,y-s*.003),z0,z1,'Filter',0)
+    for bx in((g0,g0+.026,z0,z1),(g1-.026,g1,z0,z1),(g0,g1,z0,z0+.022),(g0,g1,z1-.022,z1)):box(bx[0],bx[1],min(y,f),max(y,f),bx[2],bx[3],'SteelA',.003)
+    for q in range(11):zc=z0+.034+q*.0242;box(g0+.024,g1-.024,min(y-s*.004,y-s*.0055),max(y-s*.004,y-s*.0055),zc-.013,zc+.013,'SteelA',.0005,rot=Matrix.Translation((0,-s*.007,0))@Matrix.Rotation(s*.72,4,'X'))
+    for q in(.013,w-.013-.006):
+      for z in(z0+.011,z1-.011):screw((x+.003+q,f,z),(0,-s,0),.004)
+  box(A0,A1,min(y,y-s*.026),max(y,y-s*.026),2.098,2.104,'Rubber',0);box(A0,A1,min(y,f),max(y,f),2.106,H,'SteelA',.003)
+  # 바닥 모서리 둥근 마감
+  cv=[(y-s*.024,.080),(y-s*.026,.05),(y-s*.034,.026),(y-s*.050,.010),(y-s*.075,.001)]
+  for (y0,z0),(y1,z1) in zip(cv,cv[1:]):
+    b=bmesh.new();b.loops.layers.uv.new('UVMap');vs=[b.verts.new(p) for p in((A0,y0,z0),(A1,y0,z0),(A1,y1,z1),(A0,y1,z1))];fc=b.faces.new(vs if s<0 else vs[::-1]);b.normal_update();(fc.normal_flip() if fc.normal.z<0 else None);add(b,'SteelA')
+# 천장: 판 + 매립 평판등 + 천장 노즐
+box(A0,A1,DY-W2,DY+W2,H,H+.05,'White',0)
+for y0,y1 in((DY-W2,DY-.275),(DY+.275,DY+W2)):box(A0+.004,A1-.004,y0+.002,y1-.002,H-.014,H,'White',.004)
+for x0,x1 in((A0,A0+.28),(A1-.28,A1)):box(x0+.004,x1-.002,DY-.273,DY+.273,H-.014,H,'White',.004)
+for bx in((A0+.28,A1-.28,DY-.275,DY-.255),(A0+.28,A1-.28,DY+.255,DY+.275),(A0+.28,A0+.30,DY-.275,DY+.275),(A1-.30,A1-.28,DY-.275,DY+.275)):box(*bx,H-.018,H,'White',.003)
+box(A0+.30,A1-.30,DY-.255,DY+.255,H-.008,H-.004,'Light',0)
 for s in(-1,1):
-  for i in range(5): c=(A0+.30+i*(A1-A0-.6)/4,DY+s*.20,H-.022);cyl(c,(c[0],c[1],H-.045),.034,'Steel',20,r2=.05);cyl((c[0],c[1],H-.0445),(c[0],c[1],H-.0465),.016,'Black',16)
+  for i in range(4):
+    c=(A0+.38+i*(L-.76)/3,DY+s*.44,H-.014);d=Vector((0,-s*.22,-1)).normalized()
+    lathe(c,(0,0,-1),[(.050,-.002),(.050,.0016)]+arc(.0475,.0016,.0025,0,90,3)+[(.040,.0046),(.036,.0080),(.034,.001)],'Chrome',44);ball=[(.0335*math.cos(math.radians(a)),-.006+.0335*math.sin(math.radians(a))) for a in range(6,58,6)];rr,zz=ball[-1];lathe(c,d,ball+[(rr-.003,zz+.0015),(.013,zz-.012),(.0115,zz-.034)],'Chrome',44);lathe(c,d,[(.0118,zz-.030),(0,zz-.031)],'Black',20)
 # 양끝 벽(문 둘레)
 for x,s in((A0,1),(A1,-1)):
   a,b=(x-.05,x) if s>0 else (x,x+.049)
-  for y0,y1 in((DY-W2,DY-DW/2-.06),(DY+DW/2+.06,DY+W2)): box(a,b,y0,y1,0,H,'White',.003)
-  box(a,b,DY-DW/2-.06,DY+DW/2+.06,DH+.06,H,'White',.003)
-frame(A0-.0,1);plane((A0+.056,DY,2.15),(1,0,0),.50,.075,(0,340,512,460))
-box(A0+.05,A0+.075,DY-.60,DY-.55,1.30,1.52,'White',.004);box(A0+.075,A0+.077,DY-.594,DY-.556,1.40,1.51,'Black',0)
+  for y0,y1 in((DY-W2,DY-DW/2-.06),(DY+DW/2+.06,DY+W2)): box(a,b,y0,y1,0,H,'White',.002)
+  box(a,b,DY-DW/2-.06,DY+DW/2+.06,DH+.06,H,'White',.002)
+frame(A0-.0,1)
+for s in(-1,1):  # 출구 쪽 모서리 세로등
+  yy=DY+s*(W2-.024);box(A0+.030,A0+.048,min(yy,yy-s*.004),max(yy,yy-s*.004),.45,2.02,'Light',0)
+for s in(-1,1):  # 문틀 고무
+  box(A0+.036,A0+.046,min(DY+s*(DW/2-.004),DY+s*(DW/2+.008)),max(DY+s*(DW/2-.004),DY+s*(DW/2+.008)),.01,DH,'Rubber',.002)
+# 비상정지 버튼
+c=Vector((A0+.004,DY-.555,1.25));box(A0,A0+.028,DY-.592,DY-.546,1.275,1.285,'Yellow',.004);lathe((A0+.028,DY-.569,1.25),(1,0,0),[(.012,0),(.012,.010),(.017,.012)]+arc(.0145,.0165,.0035,-40,90,4)+[(0,.0202)],'Red',28)
 # ---- 합치기
 OB={}
 for (g,m),l in PARTS.items():

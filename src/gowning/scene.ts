@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {Reflector} from 'three/examples/jsm/objects/Reflector.js';
+import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import {loadPack,type Pack} from './data';
 import {CloseUp,CLIP} from './closeup';
 
@@ -16,7 +17,7 @@ export type Signal='look'|'walk'|'run'|'wear'|'space'|'zoom';
 const NEAR:Record<Item,[number,number]>={cap:[.50,-.01],mask:[.56,-.02],suit:[.26,-.17],hood:[.46,-.03],glove:[.40,-.30],boot:[.42,-.37]};
 /* 장갑은 손만 크게 보여 주는 장면: 다가가기 → 손 클로즈업 → 빠져나오기 */
 const GLOVE={in:.42,out:.55,len:.42+CLIP+.55};
-const DOOR_Z=-.35,EYE=1.64,BLOW=8;
+const DOOR_Z=-.35,EYE=1.64,BLOW=8,AIR_EYE=[-2.82,1.64,-.35].map(v=>v.toFixed(3)),AIR_LIGHT=.62;
 /* 갱의실에서 걸을 수 있는 곳: [x0,x1,z0,z1] 가구는 못 지나가요 (몸 반지름 .2m) */
 const ROOM=[-2.0,2.40,-2.0,1.955],SOLID=[[.27,.98,.28,.68],[-.90,-.78,.10,.62],[-.86,-.20,.33,.39],[1.86,2.40,-.58,1.58],[.54,2.40,-2,-1.54],[1.03,1.97,1.66,2],[1.14,1.42,.36,.64]] as const,BODY=.2;
 const canWalk=(x:number,z:number)=>{if(x<-1.78&&Math.abs(z-DOOR_Z)<.24)return x>-3.2;return x>ROOM[0]+BODY&&x<ROOM[1]-BODY&&z>ROOM[2]+BODY&&z<ROOM[3]-BODY&&!SOLID.some(([a,b,c,d])=>x>a-BODY&&x<b+BODY&&z>c-BODY&&z<d+BODY)};
@@ -72,17 +73,26 @@ export class GownScene{
  async load(){
   const tl=new THREE.TextureLoader(),tex=(n:string,srgb=true)=>tl.loadAsync(this.base+n).then(t=>{t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;t.anisotropy=4;return t});
   const got=[0,0],all=[62e5,105e4],tell=(i:number)=>(g:number,t:number)=>{got[i]=g;all[i]=t;this.hooks.onLoad?.((got[0]+got[1])/(all[0]+all[1]))};
-  const [pack,room,body,head,hair,arm,eye,bn,hn,an,signs,lmR,lmA]=await Promise.all([loadPack(this.base+'gown',tell(0)),loadPack(this.base+'room',tell(1)),tex('body.webp'),tex('head.webp'),tex('hair.webp'),tex('arm.webp'),tex('eye.webp'),tex('body_n.webp',false),tex('head_n.webp',false),tex('arm_n.webp',false),tex('signs.webp'),tex('lm_room.webp',false),tex('lm_air.webp',false)]);
+  const [pack,room,body,head,hair,arm,eye,bn,hn,an,signs,lmR,air]=await Promise.all([loadPack(this.base+'gown',tell(0)),loadPack(this.base+'room',tell(1)),tex('body.webp'),tex('head.webp'),tex('hair.webp'),tex('arm.webp'),tex('eye.webp'),tex('body_n.webp',false),tex('head_n.webp',false),tex('arm_n.webp',false),tex('signs.webp'),tex('lm_room.webp',false),this.cube(['px','nx','py','ny','pz','nz'].map(n=>this.base+'air_'+n+'.webp'))]);
   if(this.dead)return;this.pack=pack;
-  this.buildRoom(room,signs,{room:lmR,air:lmA});this.buildDoors();this.buildFx();
+  this.buildRoom(room,signs,{room:lmR},air);this.buildDoors();this.buildFx();
   /* 당장 안 보이는 것(라인 창, 장갑 클로즈업)은 화면을 띄운 뒤에 받아요 */
   this.buildPortal(tl).catch(()=>{});CloseUp.load(this.base+'glove').then(c=>{if(this.dead)c?.dispose();else{this.close=c;this.resize()}}).catch(()=>{});this.resize();
   this.buildEnv();this.buildBody({body,head,hair,arm,eye,body_n:bn,head_n:hn,arm_n:an});this.buildGarments();this.buildMirror();
   this.lens=ITEMS.map(it=>{const c=this.clips[it];return it==='glove'?GLOVE.len:(c.frames-1)/c.fps+.3});this.setPose(0);this.renderer.compile(this.scene,this.cam);this.prev=performance.now();this.hooks.onReady();this.loop(this.prev);
  }
  /* ---------- 정적 공간: 구운 빛 + 반사만 실시간 */
- private buildRoom(p:Pack,signs:THREE.Texture,lm:Record<string,THREE.Texture>){
+ private cube(u:string[]){return Promise.all(u.map(x=>new THREE.ImageLoader().loadAsync(x))).then(i=>{const t=new THREE.CubeTexture(i as any);t.colorSpace=THREE.NoColorSpace;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=8;t.needsUpdate=true;return t})}
+ /* 에어샤워 안: 눈높이에서 미리 계산한 빛과 반사를 모형 위에 그대로 비춰요. 그 자리에 서면 계산한 그림과 똑같이 보여요 */
+ private panoMat(t:THREE.CubeTexture,mx:number){return new THREE.ShaderMaterial({side:THREE.DoubleSide,uniforms:{tC:{value:t},uM:{value:mx*AIR_LIGHT}},vertexShader:'attribute float aSteel;varying vec3 vP;varying float vS;void main(){vP=position;vS=aSteel;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
+  fragmentShader:`uniform samplerCube tC;uniform float uM;varying vec3 vP;varying float vS;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+   void main(){vec3 c=textureCube(tC,vP-vec3(${AIR_EYE.join(',')})).rgb;c=c*c*uM;
+    /* 가까이서 보이는 가는 결 */
+    if(vS>.5){vec3 g=abs(normalize(cross(dFdx(vP),dFdy(vP))));float l=g.y>.7?vP.z:vP.y,a=g.x>.7?vP.z:vP.x,w=fwidth(l)*1500.;float d=(n(vec2(a*7.,l*1500.))-.5)*smoothstep(1.6,.4,w)+(n(vec2(a*3.,l*520.))-.5)*.8*smoothstep(1.6,.4,w*.35);c*=1.+d*.085;}
+    gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}`})}
+ private buildRoom(p:Pack,signs:THREE.Texture,lm:Record<string,THREE.Texture>,air:THREE.CubeTexture){
   for(const part of p.json.parts as {k:string;g:string;m:string}[]){
+   if(part.g==='pano'){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p.vec(part.k+'.pos'),3));g.setAttribute('aSteel',new THREE.BufferAttribute(p.raw(part.k+'.steel'),1,true));g.setIndex(new THREE.BufferAttribute(p.raw(part.k+'.idx'),1));const m=new THREE.Mesh(g,this.panoMat(air,p.json.scale.pano));m.matrixAutoUpdate=false;this.scene.add(m);continue}
    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(p.vec(part.k+'.pos'),3));geo.setAttribute('normal',new THREE.BufferAttribute(p.raw(part.k+'.nor'),3,true));geo.setAttribute('uv1',new THREE.BufferAttribute(p.raw(part.k+'.lm'),2,true));const irr=p.has(part.k+'.irr');if(irr)geo.setAttribute('aIrr',new THREE.BufferAttribute(p.raw(part.k+'.irr'),3,true));if(p.has(part.k+'.uv'))geo.setAttribute('uv',new THREE.BufferAttribute(p.raw(part.k+'.uv'),2,true));geo.setIndex(new THREE.BufferAttribute(p.raw(part.k+'.idx'),1));
    let mat:THREE.Material;
    if(part.m==='Light')mat=new THREE.MeshBasicMaterial({color:new THREE.Color(1,.99,.97).multiplyScalar(2.6)});
@@ -208,18 +218,22 @@ export class GownScene{
   const m=this.mirror as any;m.camera.layers.enable(1);m.position.set(0,1.12,1.985);m.rotation.y=Math.PI;this.scene.add(m);
  }
  private buildDoors(){
-  const steel=new THREE.MeshStandardMaterial({color:'#b4bcc0',roughness:.35,metalness:.5}),panel=new THREE.MeshStandardMaterial({color:'#e6e8e6',roughness:.5}),glass=new THREE.MeshStandardMaterial({color:'#1d3236',roughness:.05,metalness:0,transparent:true,opacity:.42});
-  const box=(g:THREE.Group,x:number,y:number,z:number,a:number,b:number,c:number,m:THREE.Material)=>{const e=new THREE.Mesh(new THREE.BoxGeometry(a,b,c),m);e.position.set(x,y,z);g.add(e);return e};
-  for(const X of [-2.126,-4.086]){const g=new THREE.Group(),W=.95,H=2.05;for(const s of[-1,1])box(g,0,H/2,s*(W/2-.055),.03,H,.11,panel);box(g,0,H-.06,0,.03,.12,W-.22,panel);box(g,0,.30,0,.03,.60,W-.22,panel);box(g,0,1.265,0,.012,1.33,W-.22,glass);for(const s of[-1,1]){box(g,s*.017,.18,0,.003,.26,W-.06,steel);box(g,s*.035,1.12,.40,.022,.34,.022,steel)}
-   const led=new THREE.MeshBasicMaterial({color:0x46ffac});for(const s of[-1,1])box(g,s*.0165,1.99,0,.002,.018,.30,led);g.position.set(X,.004,DOOR_Z);this.scene.add(g);this.doors.push({leaf:g,led,open:0,goal:0})}
+  const alu=new THREE.MeshStandardMaterial({color:'#c9cecf',roughness:.38,metalness:.25,envMapIntensity:.95}),steel=new THREE.MeshStandardMaterial({color:'#c4c9cb',roughness:.2,metalness:.95,envMapIntensity:1.15}),rubber=new THREE.MeshStandardMaterial({color:'#15181b',roughness:.75}),glass=new THREE.MeshStandardMaterial({color:'#0c1a1c',roughness:.03,metalness:0,transparent:true,opacity:.16,envMapIntensity:1.6}),tint=new THREE.MeshStandardMaterial({color:'#0e1214',roughness:.12});
+  const add=(g:THREE.Group,geo:THREE.BufferGeometry,m:THREE.Material,x:number,y:number,z:number)=>{const e=new THREE.Mesh(geo,m);e.position.set(x,y,z);g.add(e);return e},box=(g:THREE.Group,x:number,y:number,z:number,a:number,b:number,c:number,m:THREE.Material,rr=.004)=>add(g,new RoundedBoxGeometry(a,b,c,2,Math.min(rr,Math.min(a,b,c)*.45)),m,x,y,z);
+  for(const X of [-2.126,-4.086]){const g=new THREE.Group(),W=.95,H=2.05,sW=.092;for(const s of[-1,1])box(g,0,H/2,s*(W/2-sW/2),.034,H,sW,alu);box(g,0,H-.05,0,.034,.10,W-sW*2,alu);box(g,0,.17,0,.034,.34,W-sW*2,alu);
+   const y0=.34,y1=H-.10,zw=W-sW*2;box(g,0,(y0+y1)/2,0,.010,y1-y0,zw,glass,.001);
+   /* 유리 둘레: 검은 테두리와 고무 */
+   for(const s of[-1,1]){box(g,0,(y0+y1)/2,s*(zw/2-.011),.013,y1-y0,.022,tint,.001);box(g,0,(y0+y1)/2,s*(zw/2+.001),.024,y1-y0,.007,rubber,.003);box(g,0,s>0?y1-.011:y0+.011,0,.013,.022,zw,tint,.001);box(g,0,s>0?y1+.001:y0-.001,0,.024,.007,zw,rubber,.003);
+    box(g,s*.0185,.17,0,.003,.25,W-.05,steel,.001);
+    const hx=s*.062,hz=W/2-.045;add(g,new THREE.CylinderGeometry(.0135,.0135,.46,28),steel,hx,1.10,hz);for(const e of[-1,1]){const p=add(g,new THREE.CylinderGeometry(.0085,.0085,.048,18),steel,s*.040,1.10+e*.17,hz);p.rotation.z=Math.PI/2;const c=add(g,new THREE.SphereGeometry(.0135,20,12),steel,hx,1.10+e*.23,hz);c.scale.y=.5;const q=add(g,new THREE.CylinderGeometry(.017,.017,.004,24),steel,s*.019,1.10+e*.17,hz);q.rotation.z=Math.PI/2}}
+   const led=new THREE.MeshBasicMaterial({color:0x46ffac});for(const s of[-1,1])box(g,s*.0180,1.995,0,.002,.014,.24,led as any,.001);g.position.set(X,.004,DOOR_Z);this.scene.add(g);this.doors.push({leaf:g,led,open:0,goal:0})}
  }
- private corners(){const m=new THREE.MeshStandardMaterial({color:'#aeb6ba',roughness:.4,metalness:.3});for(const x of[-4.045,-2.165])for(const s of[-1,1]){const e=new THREE.Mesh(new THREE.BoxGeometry(.075,2.2,.075),m);e.position.set(x,1.1,DOOR_Z+s*.572);this.scene.add(e)}}
  private buildFx(){
-  this.corners();
   /* 노즐 자리마다 한 줄기. 카메라를 보게 돌려 세운 납작한 판에 흐르는 무늬를 넣어요 */
   const g=new THREE.InstancedBufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array([0,-1,0,1,-1,0,1,1,0,0,1,0]),3));g.setIndex([0,1,2,0,2,3]);const O:number[]=[],D:number[]=[],S:number[]=[],W=(1.85-.16)/3;
-  for(let i=0;i<60;i++){const side=i%2?1:-1,c=(i>>1)%6,q=Math.floor(i/12)%5;O.push(-4+.02+Math.floor(c/2)*W+W*(.28+.44*(c%2)),.6+q*.3,DOOR_Z+side*.560);const d=new THREE.Vector3(Math.sin(i*7.1)*.16,Math.sin(i*3.3)*.10-.10,-side).normalize();D.push(d.x,d.y,d.z);S.push((i*.618)%1)}
-  g.setAttribute('aO',new THREE.InstancedBufferAttribute(new Float32Array(O),3));g.setAttribute('aD',new THREE.InstancedBufferAttribute(new Float32Array(D),3));g.setAttribute('aS',new THREE.InstancedBufferAttribute(new Float32Array(S),1));g.instanceCount=60;
+  const NZ=[[.28,.52],[.72,.77],[.28,1.02],[.72,1.27],[.28,1.52],[.72,1.77]];
+  for(let k=0;k<18;k++)for(const q of[0,1]){const i=k*2+q,side=q?1:-1,[u,y]=NZ[k%6],d=new THREE.Vector3(Math.sin(i*7.1)*.24,Math.sin(i*3.3)*.16-.10,-side).normalize();O.push(-3.98+Math.floor(k/6)*W+W*u+d.x*.03,y+d.y*.03,DOOR_Z+side*.572);D.push(d.x,d.y,d.z);S.push((i*.618)%1)}
+  g.setAttribute('aO',new THREE.InstancedBufferAttribute(new Float32Array(O),3));g.setAttribute('aD',new THREE.InstancedBufferAttribute(new Float32Array(D),3));g.setAttribute('aS',new THREE.InstancedBufferAttribute(new Float32Array(S),1));g.instanceCount=36;
   const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:{uT:this.time,uW:this.wind},vertexShader:`attribute vec3 aO,aD;attribute float aS;uniform float uT,uW;varying vec2 vU;varying float vS,vF;
    void main(){float x=position.x,l=(.40+.10*fract(aS*7.))*uW;vec3 p=aO+aD*x*l;vec3 v=normalize(cameraPosition-p);vec3 s=normalize(cross(aD,v));float w=mix(.020,.17,pow(x,.65));p+=s*position.y*w;p.y+=sin(uT*9.+aS*40.+x*3.)*.012*x;vU=vec2(x,position.y);vS=aS;vF=smoothstep(.22,.62,distance(cameraPosition,p));gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
    fragmentShader:`uniform float uT,uW;varying vec2 vU;varying float vS,vF;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
