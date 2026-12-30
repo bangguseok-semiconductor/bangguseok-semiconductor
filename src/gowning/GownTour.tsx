@@ -17,14 +17,14 @@ const GOWN=[
 const isReduced=()=>typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 type P={hidden:boolean;guide:number;onApi:(s:GownScene|null)=>void;onReady:()=>void;onStage:(s:Stage)=>void;onArrive:()=>void;lineReady:()=>boolean;onSkipToLine:()=>void;onWorn?:(n:number)=>void};
 export function GownTour({hidden,guide,onApi,onReady,onStage,onArrive,lineReady,onSkipToLine,onWorn}:P){
- const host=useRef<HTMLDivElement>(null),api=useRef<GownScene|null>(null),tag=useRef<HTMLButtonElement>(null),pip=useRef<HTMLCanvasElement>(null),bar=useRef<HTMLElement>(null),left=useRef<HTMLSpanElement>(null),time=useRef<((i:number,u:number,sec:number)=>void)|null>(null),rate=useRef(1),signal=useRef<((s:Signal,n:number)=>void)|null>(null),act=useRef<()=>void>(()=>{});
+ const host=useRef<HTMLDivElement>(null),api=useRef<GownScene|null>(null),tag=useRef<HTMLButtonElement>(null),pip=useRef<HTMLCanvasElement>(null),load=useRef<HTMLElement>(null),bar=useRef<HTMLElement>(null),left=useRef<HTMLSpanElement>(null),time=useRef<((i:number,u:number,sec:number)=>void)|null>(null),rate=useRef(1),signal=useRef<((s:Signal,n:number)=>void)|null>(null),act=useRef<()=>void>(()=>{});
  const[ready,setReady]=useState(false),[failed,setFailed]=useState(false),[worn,setWorn]=useState(0),[busy,setBusy]=useState<number|null>(null),[stage,setStage]=useState<Stage>('gown'),[running,setRunning]=useState(false),[speed,setSpeed]=useState(1),[retry,setRetry]=useState(0),[hint,setHint]=useState(''),[tips,setTips]=useState(false);
  const on=useRef({onReady,onStage,onArrive,lineReady,onApi,onWorn});on.current={onReady,onStage,onArrive,lineReady,onApi,onWorn};
  useEffect(()=>{let dead=false,s:GownScene|null=null;setFailed(false);
   import('./scene').then(async m=>{if(dead||!host.current)return;
    s=new m.GownScene(host.current,'models/gowning/',{onReady:()=>{setReady(true);on.current.onReady();if(!guideSeen())setTips(true)},onWorn:n=>{setWorn(n);on.current.onWorn?.(n)},onBusy:i=>{setBusy(i);if(i!==null)signal.current?.('wear',1)},onStage:st=>{setStage(st);on.current.onStage(st)},
     onAir:p=>{if(bar.current)bar.current.style.setProperty('--u',String(p));if(left.current)left.current.textContent=p>=1?'완료':`${Math.max(1,Math.ceil((1-p)*8/rate.current))}초`},onArrive:()=>on.current.onArrive(),lineReady:()=>on.current.lineReady(),onHover:()=>{},onRun:setRunning,onTime:(i,u,sec)=>time.current?.(i,u,sec),
-    onLook:n=>signal.current?.('look',n),onWalk:(n,run)=>{signal.current?.('walk',n);if(run)signal.current?.('run',n)},onZoom:()=>signal.current?.('zoom',1),onHint:setHint,
+    onLook:n=>signal.current?.('look',n),onWalk:(n,run)=>{signal.current?.('walk',n);if(run)signal.current?.('run',n)},onZoom:()=>signal.current?.('zoom',1),onHint:setHint,onLoad:u=>load.current?.style.setProperty('--u',String(Math.min(1,u))),
     onTag:(x,y,on,edge)=>{const e=tag.current;if(e){e.toggleAttribute('data-edge',edge!=null);if(edge!=null)e.style.setProperty('--dir',`${edge.toFixed(2)}rad`);e.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;e.dataset.on=String(on);e.parentElement?.style.setProperty('--tx',`${x.toFixed(0)}px`);e.parentElement?.style.setProperty('--ty',`${y.toFixed(0)}px`)}}},isReduced());
    api.current=s;on.current.onApi(s);if((import.meta as any).env?.DEV)(window as any).__gown=s;await s.load()}).catch(e=>{console.error(e);if(!dead)setFailed(true)});
   return()=>{dead=true;s?.dispose();api.current=null;on.current.onApi(null);setReady(false)}},[retry]);
@@ -62,6 +62,6 @@ export function GownTour({hidden,guide,onApi,onReady,onStage,onArrive,lineReady,
   </div>}
   {ready&&!hidden&&gown&&busy===null&&<Stick onMove={(x,y)=>{const a=api.current;if(a){a.stick.x=x;a.stick.y=y}}}/>}
   {tips&&!hidden&&ready&&<Guide signal={signal} onAim={()=>api.current?.faceItems()} onDone={()=>setTips(false)}/>}
-  {!ready&&!hidden&&<div className="gown-load" role="status">{failed?<><b>갱의실을 불러오지 못했어요</b><div><button type="button" className="ov-txt gown-dark" onClick={()=>setRetry(n=>n+1)}>다시 시도</button><button type="button" className="ov-main" onClick={onSkipToLine}>라인으로 바로 가기</button></div></>:'갱의실을 준비하고 있어요'}</div>}
+  {!ready&&!hidden&&<div className="gown-load" role="status">{failed?<><b>갱의실을 불러오지 못했어요</b><div><button type="button" className="ov-txt gown-dark" onClick={()=>setRetry(n=>n+1)}>다시 시도</button><button type="button" className="ov-main" onClick={onSkipToLine}>라인으로 바로 가기</button></div></>:<><span>갱의실을 준비하고 있어요</span><i ref={load} className="gown-bar"><b/></i></>}</div>}
  </section>;
 }

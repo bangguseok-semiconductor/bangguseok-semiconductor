@@ -10,7 +10,7 @@ export type Item=typeof ITEMS[number];
 export type Stage='gown'|'toAir'|'air'|'done'|'toLine'|'express'|'back';
 type Hooks={onReady:()=>void;onWorn:(n:number)=>void;onBusy:(i:number|null)=>void;onStage:(s:Stage)=>void;onAir:(p:number)=>void;onArrive:()=>void;onTag:(x:number,y:number,show:boolean,edge?:number|null)=>void;onHover:(on:boolean)=>void;onTime:(i:number,u:number,sec:number)=>void;onRun:(on:boolean)=>void;
  /* 걷기·둘러보기 양(첫 안내에서 써요), 짧은 알림, 라인으로 넘어가도 되는지 */
- onWalk?:(m:number,run:boolean)=>void;onLook?:(rad:number)=>void;onHint?:(t:string)=>void;lineReady?:()=>boolean;onBack?:()=>void;onZoom?:()=>void};
+ onWalk?:(m:number,run:boolean)=>void;onLook?:(rad:number)=>void;onHint?:(t:string)=>void;lineReady?:()=>boolean;onBack?:()=>void;onZoom?:()=>void;onLoad?:(u:number)=>void};
 export type Signal='look'|'walk'|'run'|'wear'|'space'|'zoom';
 /* 옷마다 살짝 다가갔다가 빠져나와요: [얼마나 다가갈지, 바라볼 높낮이] */
 const NEAR:Record<Item,[number,number]>={cap:[.50,-.01],mask:[.56,-.02],suit:[.26,-.17],hood:[.46,-.03],glove:[.40,-.30],boot:[.42,-.37]};
@@ -69,13 +69,14 @@ export class GownScene{
  private resize(){const w=this.el.clientWidth||1,h=this.el.clientHeight||1;const phone=w<700;this.renderer.setPixelRatio(Math.min(devicePixelRatio||1,2)*this.quality);this.renderer.setSize(w,h,false);this.cam.aspect=w/h;this.baseFov=lineFov(w,h);this.cam.fov=this.baseFov;this.cam.updateProjectionMatrix();this.close?.resize(w*this.renderer.getPixelRatio(),h*this.renderer.getPixelRatio());if(this.portalU)this.portalFit()}
  async load(){
   const tl=new THREE.TextureLoader(),tex=(n:string,srgb=true)=>tl.loadAsync(this.base+n).then(t=>{t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;t.anisotropy=4;return t});
-  const [pack,room,body,head,hair,arm,eye,bn,hn,an,signs,lmR,lmA]=await Promise.all([loadPack(this.base+'gown'),loadPack(this.base+'room'),tex('body.webp'),tex('head.webp'),tex('hair.webp'),tex('arm.webp'),tex('eye.webp'),tex('body_n.webp',false),tex('head_n.webp',false),tex('arm_n.webp',false),tex('signs.webp'),tex('lm_room.webp',false),tex('lm_air.webp',false)]);
+  const got=[0,0],all=[62e5,105e4],tell=(i:number)=>(g:number,t:number)=>{got[i]=g;all[i]=t;this.hooks.onLoad?.((got[0]+got[1])/(all[0]+all[1]))};
+  const [pack,room,body,head,hair,arm,eye,bn,hn,an,signs,lmR,lmA]=await Promise.all([loadPack(this.base+'gown',tell(0)),loadPack(this.base+'room',tell(1)),tex('body.webp'),tex('head.webp'),tex('hair.webp'),tex('arm.webp'),tex('eye.webp'),tex('body_n.webp',false),tex('head_n.webp',false),tex('arm_n.webp',false),tex('signs.webp'),tex('lm_room.webp',false),tex('lm_air.webp',false)]);
   if(this.dead)return;this.pack=pack;
   this.buildRoom(room,signs,{room:lmR,air:lmA});this.buildDoors();this.buildFx();
-  await this.buildPortal(tl);if(this.dead)return;
-  this.close=await CloseUp.load(this.base+'glove').catch(()=>null);if(this.dead){this.close?.dispose();return}this.resize();
+  /* 당장 안 보이는 것(라인 창, 장갑 클로즈업)은 화면을 띄운 뒤에 받아요 */
+  this.buildPortal(tl).catch(()=>{});CloseUp.load(this.base+'glove').then(c=>{if(this.dead)c?.dispose();else{this.close=c;this.resize()}}).catch(()=>{});this.resize();
   this.buildEnv();this.buildBody({body,head,hair,arm,eye,body_n:bn,head_n:hn,arm_n:an});this.buildGarments();this.buildMirror();
-  this.lens=ITEMS.map(it=>{const c=this.clips[it];return it==='glove'&&this.close?GLOVE.len:(c.frames-1)/c.fps+.3});this.setPose(0);this.renderer.compile(this.scene,this.cam);this.prev=performance.now();this.hooks.onReady();this.loop(this.prev);
+  this.lens=ITEMS.map(it=>{const c=this.clips[it];return it==='glove'?GLOVE.len:(c.frames-1)/c.fps+.3});this.setPose(0);this.renderer.compile(this.scene,this.cam);this.prev=performance.now();this.hooks.onReady();this.loop(this.prev);
  }
  /* ---------- 정적 공간: 구운 빛 + 반사만 실시간 */
  private buildRoom(p:Pack,signs:THREE.Texture,lm:Record<string,THREE.Texture>){
@@ -174,7 +175,7 @@ export class GownScene{
  }
  /* 두 동작을 섞어 뼈에 넣기 */
  /* 재생 시간 → 몸동작 시간 (장갑은 클로즈업 길이에 맞춰 빨라져요) */
- private body(i:number,t:number){const c=this.clips[ITEMS[i]];return i===4&&this.close?t*((c.frames-1)/c.fps+.3)/GLOVE.len:t}
+ private body(i:number,t:number){const c=this.clips[ITEMS[i]];return i===4?t*((c.frames-1)/c.fps+.3)/GLOVE.len:t}
  private setPose(dt:number){
   const sample=(c:Clip,f:number,loop:boolean,w:number)=>{
    if(w<=0)return;f=loop?((f%c.frames)+c.frames)%c.frames:clamp(f,0,c.frames-1);const a=Math.floor(f),b=loop?(a+1)%c.frames:Math.min(a+1,c.frames-1),u=f-a,{q,r}=this.pose,v=[0,0,0,0];
@@ -230,7 +231,7 @@ export class GownScene{
   const tall=this.el.clientWidth<this.el.clientHeight*.8,t=await tl.loadAsync(this.base+(tall?'line_tall.webp':'line_wide.webp'));t.colorSpace=THREE.SRGBColorSpace;
   this.portalU={map:{value:t},uTan:{value:new THREE.Vector2()},ar:tall?1000/2360:2520/1080,cw:tall?1000:2520,ch:tall?2360:1080};this.portalFit();
   const m=new THREE.ShaderMaterial({uniforms:this.portalU,vertexShader:'varying vec3 vD;void main(){vec4 w=modelMatrix*vec4(position,1.);vD=w.xyz-cameraPosition;gl_Position=projectionMatrix*viewMatrix*w;}',fragmentShader:'uniform sampler2D map;uniform vec2 uTan;varying vec3 vD;void main(){vec3 d=normalize(vD);float f=max(-d.x,.05);vec2 uv=vec2(-d.z,d.y)/f/uTan*.5+.5;gl_FragColor=texture2D(map,clamp(uv,vec2(.002),vec2(.998)));\n#include <colorspace_fragment>\n}',toneMapped:false,side:THREE.DoubleSide});
-  const p=new THREE.Mesh(new THREE.PlaneGeometry(9,9),m);p.position.set(-5.6,1.5,DOOR_Z);p.rotation.y=Math.PI/2;p.name='portal';this.scene.add(p);
+  if(this.dead)return;const p=new THREE.Mesh(new THREE.PlaneGeometry(9,9),m);p.position.set(-5.6,1.5,DOOR_Z);p.rotation.y=Math.PI/2;p.name='portal';this.scene.add(p);
  }
  private portalFit(){const p=this.portalU,f=THREE.MathUtils.degToRad(lineFov(p.cw,p.ch))/2;p.uTan.value.set(Math.tan(f)*p.ar,Math.tan(f))}
  /* ---------- 조작 */
