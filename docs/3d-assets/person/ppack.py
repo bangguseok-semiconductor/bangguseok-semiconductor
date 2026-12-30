@@ -46,19 +46,48 @@ corner=np.stack([bi[((1-ouv[F[:,k],1])*S).astype(int).clip(0,S-1),(ouv[F[:,k],0]
 far=np.abs(op[F][:,:,0]).mean(1)>.2;skin=isk&far;print('살 삼각형',skin.sum(),'/',len(F),np.abs(op[F[skin]][:,:,0]).min())
 F=F[~skin];use=np.unique(F);mp=-np.ones(len(op),int);mp[use]=np.arange(len(use))
 ax=np.abs(op[:,0]);hem=np.clip((ax-.20)/.05,0,1)*(ouv[:,1]<.60)*(ouv[:,1]>.36)*((ouv[:,0]<.31)|(ouv[:,0]>.68));op=op+on*(hem*.0075)[:,None];print('소매',(hem>.5).sum(),ax[hem>.5].min(),ax[hem>.5].max())
-q16('body.pos',op[use]);put('body.nor',raw('body.nor').reshape(-1,3)[use],np.int8);q16('body.uv',ouv[use]);put('body.si',osi[use],np.uint8);put('body.sw',raw('body.sw').reshape(-1,4)[use],np.uint8);put('body.part',opart[use],np.uint8);put('body.shr',oshr[use],np.int8);put('body.idx',mp[F],np.uint16);groups.append(['body','body',len(F)])
+
+def refine(v,uvf,F,W,P,times=1):
+  # 같은 자리 점을 묶어서 매끈한 곡면으로 나누기(루프 방식)
+  for _ in range(times):
+    key=np.round(v,5);_,w1,inv=np.unique(key,axis=0,return_index=True,return_inverse=True);inv=inv.reshape(-1);X=v[w1];WX=W[w1];PX=P[w1];Fi=inv[F];ok=(Fi[:,0]!=Fi[:,1])&(Fi[:,1]!=Fi[:,2])&(Fi[:,0]!=Fi[:,2]);Fi=Fi[ok];uvf=uvf[ok]
+    e=np.sort(np.concatenate([Fi[:,[0,1]],Fi[:,[1,2]],Fi[:,[2,0]]]),1);opp=np.concatenate([Fi[:,2],Fi[:,0],Fi[:,1]]);ue,ie,ct=np.unique(e,axis=0,return_inverse=True,return_counts=True);ie=ie.reshape(-1);sm=np.zeros((len(ue),3));np.add.at(sm,ie,X[opp]);inn=ct==2
+    mid=(X[ue[:,0]]+X[ue[:,1]])/2;en=np.where(inn[:,None],mid*.75+sm*.125,mid);n=len(X);deg=np.bincount(ue.ravel(),minlength=n);nb=np.zeros((n,3));np.add.at(nb,ue[:,0],X[ue[:,1]]);np.add.at(nb,ue[:,1],X[ue[:,0]]);be=ue[~inn];isb=np.zeros(n,bool);isb[be.ravel()]=True;bn=np.zeros((n,3));np.add.at(bn,be[:,0],X[be[:,1]]);np.add.at(bn,be[:,1],X[be[:,0]]);bc=np.bincount(be.ravel(),minlength=n)
+    beta=np.where(deg==3,3/16,3/(8*np.maximum(deg,1)));xn=X*(1-deg*beta)[:,None]+nb*beta[:,None];xb=X*.75+bn/np.maximum(bc,1)[:,None]*.25;xn=np.where(isb[:,None],np.where((bc==2)[:,None],xb,X),xn)
+    m=len(Fi);E0,E1,E2=n+ie[:m],n+ie[m:2*m],n+ie[2*m:];A_,B_,C_=Fi.T;v=np.vstack([xn,en]);W=np.vstack([WX,(WX[ue[:,0]]+WX[ue[:,1]])/2]);P=np.vstack([PX,(PX[ue[:,0]]+PX[ue[:,1]])/2]);u0,u1,u2=uvf[:,0],uvf[:,1],uvf[:,2];a01,a12,a20=(u0+u1)/2,(u1+u2)/2,(u2+u0)/2
+    F=np.concatenate([np.stack([A_,E0,E2],1),np.stack([E0,B_,E1],1),np.stack([E2,E1,C_],1),np.stack([E0,E1,E2],1)]);uvf=np.concatenate([np.stack([u0,a01,a20],1),np.stack([a01,u1,a12],1),np.stack([a20,a12,u2],1),np.stack([a01,a12,a20],1)])
+  return v,uvf,F,W,P
+bv,buv,bF,bW,bP=refine(op,ouv[F],F,OW,OP,1);print('옷 삼각형',len(F),'→',len(bF))
+import collar
+bz=np.stack([bv[:,0],-bv[:,2],bv[:,1]],1);ch,cr,cl=collar.build(bz,bF);aa,rr=collar.pol(bz);hh=collar.at(aa,ch);rc=collar.at(aa,cr);tk=(bz[:,2]>hh-.010)&(rr<.16)&(rr<rc+.02)
+q=np.clip((bz[:,2]-(hh-.010))/.01,0,1)*tk;nr=rr*(1-q)+(rc-.002)*q;nz_=bz[:,2]*(1-q)+(hh-.008)*q;ds=(bz[:,:2]-collar.C)/np.maximum(rr,1e-6)[:,None];bz=np.where(tk[:,None],np.c_[collar.C+ds*nr[:,None],nz_],bz);bv=YUP(bz)
+rv,rf=collar.ring(ch,cr,cl);print('옷깃 띠',len(rv),'반지름',cr.min(),cr.max());kb=cKDTree(bz);_,ni=kb.query(np.c_[np.full(len(rv),.05),np.full(len(rv),-.10),np.full(len(rv),1.30)]);_,nw=kb.query(rv,6);wt=np.ones(6)/6
+def four(W):  # 목둘레는 네 뼈로만
+  W=W.copy();ix=[bones.index(k) for k in('Spine2','Neck','L Clavicle','R Clavicle')]
+  for j,b_n in enumerate(bones):
+    if j in ix:continue
+    t_=ix[2] if b_n.startswith('L ') and 'Thigh' not in b_n else ix[3] if b_n.startswith('R ') and 'Thigh' not in b_n else ix[1] if b_n=='Head' else ix[0]
+    W[:,t_]+=W[:,j];W[:,j]=0
+  return W
+nA=len(collar.A);WA=bW[kb.query(rv[4*nA:5*nA],10)[1]].mean(1)
+for _ in range(14):WA=(np.roll(WA,1,0)+2*WA+np.roll(WA,-1,0))/4
+WA=(WA+WA[(nA//2-1-np.arange(nA)+0)%nA]*0)
+def ringW(a_deg):  # 각도에 맞는 띠 무게
+    x=((a_deg+90)%360)/5.;i=np.floor(x).astype(int)%nA;f=(x-np.floor(x))[:,None];return WA[i]*(1-f)+WA[(i+1)%nA]*f
+_a,_r=collar.pol(bz);_d=np.hypot(_r-collar.at(_a,cr),bz[:,2]-collar.at(_a,ch));_k=np.where(_r<.17,np.clip(1-(_d-.012)/.05,0,1),0)[:,None];_k=_k*_k*(3-2*_k);WA=four(WA);bW=np.where(_k>0,four(bW)*(1-_k)+ringW(_a)*_k,bW)
+FW=ringW(np.tile(collar.A,len(rv)//nA));FP=bP[nw[:,0]];shf=buv[np.isin(bF,ni[:1]).any(1)][0].mean(0)
+n0=len(bv);bv=np.vstack([bv,YUP(rv)]);bF=np.vstack([bF,rf+n0]);buv=np.concatenate([buv,np.repeat(shf[None,None],len(rf),0).repeat(3,1)]);bW=np.vstack([bW,FW]);bP=np.vstack([bP,FP]);bz=np.stack([bv[:,0],-bv[:,2],bv[:,1]],1)
+group('body','body',bv,bF,buv,W=bW,OPx=bP)
+# 이후 계산(옷깃·소매)도 매끈해진 옷 기준
 H=bones.index('Head');Nk=bones.index('Neck')
 hv,hF,hU=P['head']
 rh=np.array([m==1 for m in R['M']]);RV=R['v'][np.unique(R['F'][rh])];lowz=RV[:,2]<1.56;print('원래 목 끝',RV[:,2].min(),np.abs(RV[lowz][:,0]).max())
 sv=op[use];col=sv[(sv[:,1]>1.44)&(np.abs(sv[:,0])<.14)]
 from bake import closest
-low=np.nonzero(hv[:,2]<1.60)[0];HFR=R['F'][rh];q_=hv[low].copy();d_,bi_,bw_=closest(q_,R['v'],HFR);tg=(R['v'][HFR[bi_]]*bw_[...,None]).sum(1);bl=np.maximum(np.clip((1.575-q_[:,2])/.035,0,1),np.clip((d_-.004)/.006,0,1)*np.clip((1.60-q_[:,2])/.015,0,1))[:,None];hv=hv.copy();hv[low]=q_*(1-bl)+tg*bl
-# 옷깃 아래로 들어간 목은 옷 안쪽으로
-FB=F;SV=np.stack([op[:,0],-op[:,2],op[:,1]],1);pk=np.round(SV,5);_,wl=np.unique(pk,axis=0,return_inverse=True);wl=wl.reshape(-1);ed=np.sort(np.vstack([wl[FB[:,[0,1]]],wl[FB[:,[1,2]]],wl[FB[:,[2,0]]]]),1);ue,ct=np.unique(ed,axis=0,return_counts=True);be=np.unique(ue[ct==1]);first=np.zeros(wl.max()+1,int);first[wl]=np.arange(len(wl));rim=SV[first[be]];rim=rim[(rim[:,2]>1.42)&(np.abs(rim[:,0])<.13)];ctr=np.array([0,.0]);th=np.arctan2(rim[:,1]-ctr[1],rim[:,0]);print('옷깃 점',len(rim),rim[:,2].min(),rim[:,2].max());o_=np.argsort(th);th=th[o_];rz=rim[o_,2]
-hz=np.interp(np.arctan2(hv[:,1]-ctr[1],hv[:,0]),th,rz,period=2*np.pi);un=hv[:,2]<hz+.002
-nf=FB[(SV[FB][:,:,2].mean(1)>1.36)];SN=np.cross(SV[nf[:,1]]-SV[nf[:,0]],SV[nf[:,2]]-SV[nf[:,0]]);SN/=np.linalg.norm(SN,axis=1)[:,None]+1e-12
-m_=np.nonzero(un)[0];d_,bi_,bw_=closest(hv[m_],SV,nf);cp=(SV[nf[bi_]]*bw_[...,None]).sum(1);sd=((hv[m_]-cp)*SN[bi_]).sum(1);dep=np.clip((hz[m_]-hv[m_][:,2])/.02,0,1);print('목이 옷 밖으로 mm',sd.max()*1000);hv[m_]-=SN[bi_]*(np.maximum(sd+.009+.014*dep,0)*np.clip(dep*4+.45,0,1))[:,None]
-v=YUP(hv);group('head','head',v,hF,hU)
+low=np.nonzero(hv[:,2]<1.60)[0];HFR=R['F'][rh];q_=hv[low].copy();d_,bi_,bw_=closest(q_,R['v'],HFR);tg=(R['v'][HFR[bi_]]*bw_[...,None]).sum(1);bl=np.maximum(np.clip((1.575-q_[:,2])/.035,0,1),np.clip((d_-.004)/.006,0,1)*np.clip((1.60-q_[:,2])/.015,0,1))[:,None];qa,qr=collar.pol(q_);bl=bl*np.where(qa<0,np.clip((.070-qr)/.010,0,1),1)[:,None];hv=hv.copy();hv[low]=q_*(1-bl)+tg*bl
+# 옷깃 안으로 들어가는 목
+aa,rr=collar.pol(hv);hh=collar.at(aa,ch);rc=collar.at(aa,cr);dz=hv[:,2]-hh;lim=np.where(dz>0,rc-.0075+dz*np.where(aa>10,.34,1.25)*np.where((aa<=10)|(dz<.055),1,3),rc-.0075+dz*.9);lim=np.maximum(lim,.03);m_=(hv[:,2]<1.60)&(rr>lim)&(dz<.07)&((aa>0)|(dz<.05));kk=np.where(m_,lim/np.maximum(rr,1e-6),1)[:,None];hv[:,:2]=collar.C+(hv[:,:2]-collar.C)*kk;hv[:,2]=np.where(dz<-.03,hh-.03,hv[:,2]);_,wl=np.unique(np.round(hv,5),axis=0,return_inverse=True);wl=wl.reshape(-1);ed=np.sort(np.vstack([wl[hF[:,[0,1]]],wl[hF[:,[1,2]]],wl[hF[:,[2,0]]]]),1);ue,ct=np.unique(ed,axis=0,return_counts=True);bb=np.isin(wl,np.unique(ue[ct==1]))&(hv[:,2]<1.57);aa,rr=collar.pol(hv);hh=collar.at(aa,ch);rc=collar.at(aa,cr);print('목 안으로',m_.sum(),'끝',bb.sum(),hv[bb][:,2].min(),hv[bb][:,2].max());hv[bb,2]=hh[bb]-.022;hv[bb,:2]=collar.C+(hv[bb,:2]-collar.C)*((rc[bb]-.012)/np.maximum(rr[bb],1e-6))[:,None]
+v=YUP(hv);aa,rr=collar.pol(hv);dz=hv[:,2]-collar.at(aa,ch);HWt,_=near(v);kk=np.clip(1-(dz-.002)/.035,0,1)*(hv[:,2]<1.60);kk=(kk*kk*(3-2*kk))[:,None];HWt=np.where(kk>.35,four(HWt),HWt);HWt=HWt*(1-kk)+ringW(aa)*kk;group('head','head',v,hF,hU,W=HWt)
 ones=np.zeros((1,nb));ones[0,H]=1
 ev=np.concatenate([e['v'] for e in P['eyes']]);o=0;ef=[];
 for e in P['eyes']:ef.append(e['F']+o);o+=len(e['v'])
@@ -81,7 +110,10 @@ for a in P['arms']:
   d,i=cKDTree(a['P']).query(a['v'],3);w=1/(d+1e-4);w/=w.sum(1)[:,None];W=(W[i]*w[...,None]).sum(1)
   # 위팔: 기존 옷과 같은 무게로 이어지게
   y=YUP(a['v']);OWn,_=near(y);up=np.clip((.40-np.abs(y[:,0]))/.10,0,1)[:,None];W=W*(1-up)+OWn*up
-  a_=R['J'][f'Bip01 {Sd} UpperArm'];b_=R['J'][f'Bip01 {Sd} Forearm'];L_=np.linalg.norm(b_-a_);u_=(b_-a_)/L_;av=a['v'].copy();tt=(av-a_)@u_/L_
+  a_=R['J'][f'Bip01 {Sd} UpperArm'];b_=R['J'][f'Bip01 {Sd} Forearm'];L_=np.linalg.norm(b_-a_);u_=(b_-a_)/L_;av=a['v'].copy();c_=R['J'][f'Bip01 {Sd} Hand'];
+  for p0,p1,k0,k1,lim in((a_,b_,.86,.86,1),(b_,c_,.86,.93,1)):
+    d=p1-p0;l_=np.linalg.norm(d);d/=l_;q=(av-p0)@d;inn=(q>-.02)&(q<l_+(.0 if p1 is c_ else .02))&(np.linalg.norm(av-p0-q[:,None]*d,axis=1)<.12);f=np.clip(q/l_,0,1);kk=k0+(k1-k0)*f;kk=kk+(1-kk)*np.clip((q-(l_-.05))/.05,0,1)*(p1 is c_);ax_=p0+q[:,None]*d;av=np.where(inn[:,None],ax_+(av-ax_)*kk[:,None],av)
+  tt=(av-a_)@u_/L_
   hf=F[(hem[F]>.02).any(1)];SV=np.stack([op[:,0],-op[:,2],op[:,1]],1);SN=np.cross(SV[hf[:,1]]-SV[hf[:,0]],SV[hf[:,2]]-SV[hf[:,0]]);SN/=np.linalg.norm(SN,axis=1)[:,None]+1e-12
   m_=np.nonzero(tt<HEM+.09)[0];d_,bi_,bw_=closest(av[m_],SV,hf);cp=(SV[hf[bi_]]*bw_[...,None]).sum(1);sd=((av[m_]-cp)*SN[bi_]).sum(1);print('팔이 소매 밖으로 mm',sd.max()*1000);push=np.maximum(sd+.011,0)*np.clip((HEM+.09-tt[m_])/.07,0,1);av[m_]-=SN[bi_]*push[:,None];y=YUP(av);kp=(tt[a['F']]>HEM-.22).any(1);a['F']=a['F'][kp];a['uv']=a['uv'][kp]
   vs.append(y);fs.append(a['F']+o);us.append(a['uv']);ws.append(W);o+=len(y)
@@ -89,7 +121,7 @@ v=np.concatenate(vs);W=np.concatenate(ws)
 group('arm','arm',v,np.concatenate(fs),np.concatenate(us),W=W)
 # 소매 안쪽은 살짝 줄여 옷을 뚫지 않게 (형태 단계에서 처리)
 # 머리카락: 가닥 중심선만 저장하고 화면에서 띠로 펼침
-h=P['hair'];n=len(h['v'])//10;V=h['v'].reshape(n,5,2,3);mid=V.mean(2);wd=np.linalg.norm(V[:,0,1]-V[:,0,0],axis=1);nrm=h['n'].reshape(n,5,2,3).mean(2);nrm/=np.linalg.norm(nrm,axis=2)[...,None];side=V[:,0,1]-V[:,0,0];side/=np.linalg.norm(side,axis=1)[:,None]
+h=P['hair'];_V=h['v'].reshape(-1,10,3);_t=_V[:,-2:].mean(1);_r=_V[:,:2].mean(1);print('머리카락 끝',np.percentile(_t[:,2],[0,2,5,10]),'뒤',(_t[:,1]>.0).mean());kp=~((_t[:,2]<1.612)&(_t[:,1]>-.02));h={k_:v_[np.repeat(kp,10)] for k_,v_ in h.items() if len(v_)==len(kp)*10};n=len(h['v'])//10;V=h['v'].reshape(n,5,2,3);mid=V.mean(2);wd=np.linalg.norm(V[:,0,1]-V[:,0,0],axis=1);nrm=h['n'].reshape(n,5,2,3).mean(2);nrm/=np.linalg.norm(nrm,axis=2)[...,None];side=V[:,0,1]-V[:,0,0];side/=np.linalg.norm(side,axis=1)[:,None]
 q16('hair.mid',YUP(mid));put('hair.nor',np.round(YUP(nrm)*127),np.int8);put('hair.side',np.round(YUP(side)*127),np.int8);put('hair.w',np.round(wd*20000),np.uint8);put('hair.c',np.round(h['c'].reshape(n,5,2)[:,0,0]/.55*100),np.uint8);N['hair']=n
 del N['bodyGroups'];N['groups']=groups
 open(OUT+'gown.bin','wb').write(buf);json.dump(N,open(OUT+'gown.json','w'),separators=(',',':'));print(len(buf),len(gzip.compress(bytes(buf))),'머리카락',n)

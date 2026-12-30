@@ -17,7 +17,7 @@ const GOWN=[
 const isReduced=()=>typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 type P={hidden:boolean;guide:number;onApi:(s:GownScene|null)=>void;onReady:()=>void;onStage:(s:Stage)=>void;onArrive:()=>void;lineReady:()=>boolean;onSkipToLine:()=>void;onWorn?:(n:number)=>void};
 export function GownTour({hidden,guide,onApi,onReady,onStage,onArrive,lineReady,onSkipToLine,onWorn}:P){
- const host=useRef<HTMLDivElement>(null),api=useRef<GownScene|null>(null),tag=useRef<HTMLButtonElement>(null),bar=useRef<HTMLElement>(null),left=useRef<HTMLSpanElement>(null),time=useRef<((i:number,u:number,sec:number)=>void)|null>(null),rate=useRef(1),signal=useRef<((s:Signal,n:number)=>void)|null>(null),act=useRef<()=>void>(()=>{});
+ const host=useRef<HTMLDivElement>(null),api=useRef<GownScene|null>(null),tag=useRef<HTMLButtonElement>(null),pip=useRef<HTMLCanvasElement>(null),bar=useRef<HTMLElement>(null),left=useRef<HTMLSpanElement>(null),time=useRef<((i:number,u:number,sec:number)=>void)|null>(null),rate=useRef(1),signal=useRef<((s:Signal,n:number)=>void)|null>(null),act=useRef<()=>void>(()=>{});
  const[ready,setReady]=useState(false),[failed,setFailed]=useState(false),[worn,setWorn]=useState(0),[busy,setBusy]=useState<number|null>(null),[stage,setStage]=useState<Stage>('gown'),[running,setRunning]=useState(false),[speed,setSpeed]=useState(1),[retry,setRetry]=useState(0),[hint,setHint]=useState(''),[tips,setTips]=useState(false);
  const on=useRef({onReady,onStage,onArrive,lineReady,onApi,onWorn});on.current={onReady,onStage,onArrive,lineReady,onApi,onWorn};
  useEffect(()=>{let dead=false,s:GownScene|null=null;setFailed(false);
@@ -28,6 +28,7 @@ export function GownTour({hidden,guide,onApi,onReady,onStage,onArrive,lineReady,
     onTag:(x,y,on,edge)=>{const e=tag.current;if(e){e.toggleAttribute('data-edge',edge!=null);if(edge!=null)e.style.setProperty('--dir',`${edge.toFixed(2)}rad`);e.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;e.dataset.on=String(on);e.parentElement?.style.setProperty('--tx',`${x.toFixed(0)}px`);e.parentElement?.style.setProperty('--ty',`${y.toFixed(0)}px`)}}},isReduced());
    api.current=s;on.current.onApi(s);if((import.meta as any).env?.DEV)(window as any).__gown=s;await s.load()}).catch(e=>{console.error(e);if(!dead)setFailed(true)});
   return()=>{dead=true;s?.dispose();api.current=null;on.current.onApi(null);setReady(false)}},[retry]);
+ useEffect(()=>{if(api.current)api.current.pip=pip.current},[ready]);
  useEffect(()=>{rate.current=speed;if(api.current)api.current.speed=speed},[speed,ready]);
  useEffect(()=>{if(api.current&&!(window as any).__hold)api.current.paused=hidden},[hidden,ready]);
  useEffect(()=>{if(guide&&stage==='gown'&&!busy)setTips(true)},[guide]);
@@ -43,15 +44,16 @@ export function GownTour({hidden,guide,onApi,onReady,onStage,onArrive,lineReady,
   <div ref={host} className="gown-view" role="img" aria-label="1인칭 갱의실. 거울에 방진복을 입는 모습이 비쳐요."/>
   <button ref={tag} type="button" className="gown-tag" data-on="false" tabIndex={-1} aria-hidden="true" onClick={()=>api.current?.wear(worn)}><i/><em/><span>{GOWN[Math.min(worn,5)].name}</span></button>
   {hint&&!hidden&&<div className="gown-hint" role="status">{hint}</div>}
+  {ready&&<figure className="gown-pip" data-on={stage==='air'||undefined} aria-hidden={stage!=='air'||undefined}><canvas ref={pip}/><figcaption>두 팔을 어깨 위로 들어요</figcaption></figure>}
   {ready&&title&&<div className="ov-foot">
    <div className="ov-head">
     <div className="ov-copy" aria-live="polite"><h1>{title}</h1><p>{text}</p></div>
     <div className="ov-act">
-     {gown&&!all&&<button type="button" className="ov-txt" onClick={()=>api.current?.skipGown()}>건너뛰기</button>}
      {gown&&!all&&busy===null&&!running&&<button type="button" className="ov-main" onClick={()=>api.current?.wear(worn)}>{`${GOWN[cur].name} 착용`}</button>}
-     {air&&<button type="button" className="ov-txt" onClick={()=>api.current?.skipAir()}>건너뛰기</button>}
      {gown&&all&&<button type="button" className="ov-main" onClick={()=>api.current?.enterAir()}>에어샤워로 이동</button>}
      {stage==='done'&&<button type="button" className="ov-main" onClick={()=>api.current?.enterLine()}>라인으로 들어가기</button>}
+     {gown&&!all&&<button type="button" className="ov-txt" onClick={()=>api.current?.skipGown()}>건너뛰기</button>}
+     {air&&<button type="button" className="ov-txt" onClick={()=>api.current?.skipAir()}>건너뛰기</button>}
     </div>
    </div>
    {gown?<PlayBar names={GOWN.map(g=>g.name)} lengths={ready?api.current?.lengths??[]:[]} worn={worn} busy={busy} running={running} speed={speed} time={time}

@@ -46,6 +46,16 @@ const partNote: Record<string, string> = {
   반사경: '반사된 빛을 다음 광학 소자 쪽으로 보냅니다.',
   '투영 렌즈': '패턴을 웨이퍼 위로 축소 투영하는 렌즈의 개념 모형입니다.',
 }
+/* 지금 통이 뭘 하는 중인지 쉬운 말로 */
+const says: Record<string, string> = {
+  '정위치 정지': '장비 바로 위에 멈췄어요.',
+  'FOUP 하강': '웨이퍼 통을 장비 앞 받침대로 내리고 있어요.',
+  '로드 포트 안착': '받침대에 내려놓았어요.',
+  '그리퍼 분리': '집게를 풀고 웨이퍼를 넘겨줘요.',
+  재파지: '공정이 끝난 통을 다시 집어요.',
+  'FOUP 상승': '통을 천장 레일로 끌어 올리고 있어요.',
+  '다음 베이로 이동': '레일을 따라 다음 장비로 가고 있어요.',
+}
 function facing(i: number, action: string): Camera {
   const { x, side, angle } = station(i)
   if (action === 'enter')
@@ -66,6 +76,24 @@ function facing(i: number, action: string): Camera {
     yaw: angle,
     pitch: i === 0 ? -0.136 : action === 'open' ? 0.087 : 0.025,
     zoom: action === 'open' ? 0.946 : 1.04,
+  }
+}
+/* 웨이퍼 통을 따라가는 자리: 통로를 나란히 걸으며 통을 화면 가운데에 둬요 */
+export function chase(run: ReturnType<typeof carrier>, phone = false): Camera {
+  const way = Math.cos(run.angle),
+    x = cap(run.x - way * 1.35, -9, 9),
+    z = -run.z * 0.46,
+    y = 1.62,
+    dx = run.x - x,
+    dz = run.z - z,
+    down = 1 - (run.bottom - 0.96) / 1.76
+  return {
+    ...home(),
+    walk: true,
+    at: [x, y, z],
+    yaw: Math.atan2(-dx, -dz),
+    pitch: -Math.atan2(run.bottom + 0.34 - y, Math.hypot(dx, dz)) - 0.05,
+    zoom: (phone ? 0.95 : 1.12) + 0.26 * down,
   }
 }
 type Props = {
@@ -112,6 +140,26 @@ export function Walk({
   const [active, control] = useState(start === 'sim' ? 8 : -1),
     [tags, toggle] = useState(true)
   const operating = useRef(start === 'sim' ? 8 : -1)
+  /* 운반 따라가기: 켜면 1.8초에 걸쳐 통 옆으로 가서 붙어요 */
+  const [following, setFollowing] = useState(start === 'oht'),
+    follow = useRef<{ t: number; zoom: number; from: Camera } | null>(null)
+  function chaseOn() {
+    halt()
+    if (access >= 0) reveal(-1)
+    highlight('')
+    if (operating.current >= 0) closeProcess()
+    follow.current = { t: 0, zoom: 1, from: camera.current }
+    setFollowing(true)
+    resume()
+  }
+  function chaseOff() {
+    if (!follow.current) return
+    follow.current = null
+    setFollowing(false)
+  }
+  useEffect(() => {
+    if (start === 'oht') chaseOn()
+  }, [])
   const stick = useRef({ x: 0, y: 0 })
   const engine = useRef<ReturnType<typeof gpuWalk> | null>(null)
   const keys = useRef(new Set<string>()),
@@ -119,7 +167,7 @@ export function Walk({
   const root = useRef<HTMLDivElement>(null),
     base = useRef<HTMLCanvasElement>(null),
     foreground = useRef<HTMLCanvasElement>(null),
-    state = useRef<HTMLSpanElement>(null),
+    state = useRef<HTMLParagraphElement>(null),
     plate = useRef<(HTMLButtonElement | null)[]>([])
   const pick = useRef<(x: number, y: number) => string>(() => '')
   const shifts = useRef([0, 0])
@@ -146,6 +194,7 @@ export function Walk({
   const flight = useRef<Flight | null>(null)
   function fly(to: Camera, o: { done?: () => void; len?: number; out?: boolean; must?: boolean } = {}) {
     if (flight.current?.must) return
+    chaseOff()
     const from = camera.current
     if (calm()) {
       camera.current = to
@@ -173,9 +222,14 @@ export function Walk({
     }
   }
   function halt() {
+    chaseOff()
     if (flight.current && !flight.current.must) flight.current = null
   }
   function jump(i: number, action = 'station') {
+    if (action === 'oht') {
+      chaseOn()
+      return
+    }
     focus(i)
     highlight('')
     if (operating.current >= 0 && operating.current < 8 && operating.current !== i) {
@@ -184,7 +238,6 @@ export function Walk({
     }
     /* 단면으로 바꾸는 건 도착해서 멈춘 뒤에 해요 */
     fly(facing(i, action), { done: () => reveal(action === 'open' ? i : -1) })
-    if (action === 'oht') resume()
   }
   function startLine() {
     keys.current.clear()
@@ -210,6 +263,10 @@ export function Walk({
     jump(near, access === near ? 'station' : 'open')
   }
   function zoomBy(k: number) {
+    if (follow.current) {
+      follow.current.zoom = cap(follow.current.zoom * k, 0.65, 2)
+      return
+    }
     const c = flight.current?.to ?? camera.current
     fly({ ...c, zoom: cap(c.zoom * k, 0.65, 2.7) }, { len: 0.28, out: true })
   }
@@ -284,7 +341,7 @@ export function Walk({
         if (k === 'g') startLine()
         if (k === '0') jump(1, 'enter')
         if (k === 'e') openDoor()
-        if (k === 'o') jump(near, 'oht')
+        if (k === 'o') (follow.current ? chaseOff : chaseOn)()
         if (/^[1-8]$/.test(k)) jump(+k - 1)
       }
     }
@@ -363,6 +420,30 @@ export function Walk({
       }
       /* 조명까지 준비된 다음에 그려요. 그동안은 앞 장면이 그대로 남아 있어요 */
       if (gpu && !gpu.lit() && now - born < 4000) return
+      const fo = follow.current
+      if (fo) {
+        fo.t = Math.min(1, fo.t + dt / 1.8)
+        const run = carrier((time.current + tr.current + 1120) % 112),
+          to = chase(run, w < 700),
+          u = calm() ? 1 : fo.t * fo.t * fo.t * (fo.t * (fo.t * 6 - 15) + 10),
+          p = fo.from,
+          now = camera.current
+        let yaw = to.yaw,
+          base = p.yaw
+        while (yaw - now.yaw > Math.PI) yaw -= Math.PI * 2
+        while (now.yaw - yaw > Math.PI) yaw += Math.PI * 2
+        while (base - yaw > Math.PI) base -= Math.PI * 2
+        while (yaw - base > Math.PI) base += Math.PI * 2
+        const l = (a: number, b: number) => a + (b - a) * u
+        camera.current = {
+          ...to,
+          at: [l(p.at[0], to.at[0]), l(p.at[1], to.at[1]), l(p.at[2], to.at[2])],
+          yaw: l(base, yaw),
+          pitch: l(p.pitch, to.pitch),
+          zoom: l(p.zoom, to.zoom * fo.zoom),
+        }
+        focus(run.t > 12 ? (run.step + 1) % 8 : run.step)
+      }
       const f = flight.current
       if (f) {
         f.t = Math.min(1, f.t + dt / f.len)
@@ -430,7 +511,7 @@ export function Walk({
       oldTime = t
       const run = carrier(t)
       if (state.current)
-        state.current.textContent = '웨이퍼 통 운반 · ' + (run.step + 1) + '번 ' + run.status
+        state.current.textContent = says[run.status] ?? run.status
       if (changed) {
         if (inRay && gpu) front.getContext('2d')?.clearRect(0, 0, front.width, front.height)
         ray.move(c, w, h)
@@ -507,7 +588,7 @@ export function Walk({
             used.push({ x, y, w: half })
           }
         }
-        if (!k.size && !flight.current && operating.current < 0 && access < 0 && c !== cam && cam && Math.abs(c.yaw - cam.yaw) > 0.0001) {
+        if (!k.size && !flight.current && !follow.current && operating.current < 0 && access < 0 && c !== cam && cam && Math.abs(c.yaw - cam.yaw) > 0.0001) {
           const candidates = points.filter((p) => p.z > 0.085 && Math.abs(p.x - w / 2) < w * 0.39)
           const best = candidates.sort(
             (a, b) => Math.abs(a.x - w / 2) + 20 / a.z - Math.abs(b.x - w / 2) - 20 / b.z,
@@ -551,6 +632,10 @@ export function Walk({
             pointer.current = { x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY }
           }}
           onWheel={(e) => {
+            if (follow.current) {
+              zoomBy(Math.exp(-e.deltaY * 0.001))
+              return
+            }
             halt()
             const c = camera.current
             camera.current = { ...c, zoom: cap(c.zoom * Math.exp(-e.deltaY * 0.001), 0.65, 2.7) }
@@ -639,20 +724,28 @@ export function Walk({
             <small>
               {near + 1}. {names[near]}
             </small>
-            <h1>{title(near)}</h1>
-            <p>{intro[near]}</p>
+            <h1>{following ? '웨이퍼 통 따라가기' : title(near)}</h1>
+            {following ? <p ref={state} /> : <p>{intro[near]}</p>}
           </div>
           {active < 0 && (
             <div className="ov-act">
-              <button className="ov-txt" onClick={() => jump(near, 'oht')}>
-                운반 보기
-              </button>
-              <button className="ov-txt" aria-pressed={access === near} onClick={openDoor}>
-                내부 보기
-              </button>
-              <button className="ov-main" onClick={() => launch(near)}>
-                공정 보기
-              </button>
+              {following ? (
+                <button className="ov-white" onClick={chaseOff}>
+                  그만 따라가기
+                </button>
+              ) : (
+                <>
+                  <button className="ov-main" onClick={() => launch(near)}>
+                    공정 보기
+                  </button>
+                  <button className="ov-txt" aria-pressed={access === near} onClick={openDoor}>
+                    내부 보기
+                  </button>
+                  <button className="ov-txt" onClick={chaseOn}>
+                    운반 보기
+                  </button>
+                </>
+              )}
             </div>
           )}
         </div>
@@ -679,7 +772,6 @@ export function Walk({
               </button>
             ))}
           </div>
-          <span className="ov-time ov-hide" ref={state} />
           <button className="ov-ic" data-tip={paused ? '운반 다시 시작' : '운반 멈추기'} aria-label={paused ? '운반 다시 시작' : '운반 멈추기'} onClick={() => pause(!paused)}>
             {paused ? <Play size={20} /> : <Pause size={20} />}
           </button>

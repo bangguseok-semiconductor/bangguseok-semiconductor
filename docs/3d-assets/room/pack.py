@@ -64,7 +64,7 @@ for g in('room','air'):
       for _ in range(14):
         z=np.zeros_like(acc);zn=np.zeros(len(co));np.add.at(z,e[:,0],acc[e[:,1]]);np.add.at(z,e[:,1],acc[e[:,0]]);np.add.at(zn,e[:,0],1);np.add.at(zn,e[:,1],1);acc=np.where(zn[:,None]>0,.4*acc+.6*z/np.maximum(zn,1)[:,None],acc)
       put(K+'.irr',np.round(np.clip(np.sqrt(np.clip(acc[vi[L]]/dict(room=2.2,air=1.6)[g],0,1))*255,0,255)),np.uint8)
-    elif m.name in(('Silver','Steel','Dark','Black','Navy','Blue','Yellow') if g=='room' else ('Silver','Black','Navy','Dark')):
+    elif m.name in(('White2','Silver','Steel','Dark','Black','Navy','Blue','Yellow') if g=='room' else ('Silver','Black','Navy','Dark')):
       # 가는 테·손잡이: 면마다 고르게 읽어서 얼룩을 없애기
       lpoly=np.repeat(np.arange(nl),lt)[l];uu=LMu[l];ce=np.zeros((nl,2));np.add.at(ce,np.repeat(np.arange(nl),lt),LMu);ce/=lt[:,None];ac=np.zeros((len(l),3))
       for t_ in(.12,.25,.4,.55,.7):

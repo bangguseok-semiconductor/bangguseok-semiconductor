@@ -38,7 +38,7 @@ export function FabTour({solo,start='gown',lineStart='line',menu,onExit,onLesson
    <div className="ov-side">{view==='line'&&!solo&&<div className="ov-links ov-hide">{([['studio','설비 관찰'],['map','3D 전경'],['learn','공정 학습'],['trouble','이상 진단'],['analysis','데이터 분석'],['tools','설비 사전']] as const).map(([k,l])=><button key={k} type="button" className="ov-txt" onClick={()=>fabHost.nav?.(k)}>{l}</button>)}</div>}
     {view==='gown'&&onExit&&<button type="button" className="ov-txt ov-hide" onClick={onExit}>실습 선택</button>}</div>
    <TourTabs at={at} disabled={going!==null&&view==='line'} onGo={go}/>
-   <div className="ov-side">{view==='gown'&&!solo&&<button type="button" className="ov-txt ov-hide" aria-pressed={!!study} onClick={()=>setStudy(v=>v?'':'info')}>학습 정보</button>}<button type="button" className="ov-txt" onClick={()=>setList(true)}>조작 방법</button>{menu}</div>
+   <div className="ov-side">{view==='gown'&&!solo&&<button type="button" className="ov-txt ov-hide" aria-pressed={!!study} onClick={()=>setStudy(v=>v?'':'info')}>학습 정보</button>}<button type="button" className="ov-white" onClick={()=>setList(true)}>조작 방법</button>{menu}</div>
   </header>}
   {wait&&<div className="gown-hint" role="status">{view==='line'?'갱의실을 불러오고 있어요':'라인을 불러오고 있어요'}</div>}
   {list&&<GuideList line={view==='line'} onClose={()=>setList(false)} onReplay={view==='gown'&&stage==='gown'?()=>{setList(false);setGuide(n=>n+1)}:undefined}/>}
