@@ -1,6 +1,7 @@
 # gown.bin 줄이기: 옷 모양의 작은 성분은 덜 촘촘하게, 뼈 방향은 앞 장면과의 차이만
 import json,numpy as np,gzip,sys
 O='/home/claude/bf/public/models/gowning/';J=json.load(open(O+'gown.json'));B=open(O+'gown.bin','rb').read();A=J['arrays']
+if J.get('delta'):sys.exit('이미 줄인 파일이에요')
 raw=lambda n:np.frombuffer(B,dtype=A[n]['t'],count=A[n]['n'],offset=A[n]['o']).copy()
 ch={};tol=float(sys.argv[1]) if len(sys.argv)>1 else .00035
 for it,g in J['garments'].items():

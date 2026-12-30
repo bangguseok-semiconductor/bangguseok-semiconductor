@@ -33,10 +33,29 @@ export function Guide({signal,onAim,onDone}:{signal:React.RefObject<((s:Signal,n
   <div className="gd-foot"><button type="button" className="ov-txt" onClick={finish}>건너뛰기</button><span>{i+1} / {steps.length}</span><button type="button" className="ov-txt" onClick={next}>{i===steps.length-1?'시작하기':'다음'}</button></div>
  </div>;
 }
-/* 다시 볼 때는 한눈에 */
+/* 조작 방법: 왼쪽은 키보드, 오른쪽은 마우스. 누른 키와 마우스 동작이 그림에서도 그대로 움직여요 */
+type Move='drag'|'wheel'|'click';
+const MOVES:Move[]=['drag','wheel','click'];
+function Mouse({m}:{m:Move}){return <svg className="km-mouse" data-m={m} viewBox="0 0 160 160" fill="none" aria-hidden="true">
+ <g className="km-side"><path d="M26 68 14 80l12 12M134 68l12 12-12 12"/></g>
+ <g className="km-body"><path className="km-left" d="M79 24H74a30 30 0 0 0-30 30v14h35z"/><path className="km-shell" d="M44 68V54a30 30 0 0 1 30-30h12a30 30 0 0 1 30 30v44a36 36 0 0 1-72 0zM44 68h72M80 24v44"/><rect className="km-slot" x="73" y="36" width="14" height="24" rx="7"/><rect className="km-wheel" x="77" y="41" width="6" height="8" rx="3"/></g>
+ <g className="km-scroll"><path d="m74 10 6-6 6 6M74 148l6 6 6-6"/></g>
+ <g className="km-tap"><path d="M34 30 26 22M50 18l-4-10M28 46H17"/></g></svg>}
 export function GuideList({line,onClose,onReplay}:{line:boolean;onClose:()=>void;onReplay?:()=>void}){
- const root=useRef<HTMLDivElement>(null),t=touch();useCaps(root);
- useEffect(()=>{const on=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.stopPropagation();onClose()}};window.addEventListener('keydown',on,true);root.current?.querySelector('button')?.focus();return()=>window.removeEventListener('keydown',on,true)},[]);
- const rows:[ReactNode,string][]=t?[['끌기','둘러보기'],['원판 밀기','걷기, 끝까지 밀면 뛰기'],['두 손가락','확대와 축소'],['누르기',line?'장비로 가기':'옷 입기, 문 열기']]:[['끌기','둘러보기'],[<><Cap k="w" label="W"/><Cap k="a" label="A"/><Cap k="s" label="S"/><Cap k="d" label="D"/></>,'걷기, 방향키도 돼요'],[<Cap k="shift" label="Shift" wide/>,'누른 채로 걸으면 뛰기'],['휠','확대와 축소'],['누르기',line?'장비로 가기':'옷 입기, 문 열기'],[<Cap k=" " label="Space" wide/>,line?'웨이퍼 통 운반 멈추기':'재생과 일시정지'],...(line?[[<><Cap k="1" label="1"/><span>–</span><Cap k="8" label="8"/></>,'그 번호 장비로 가기'] as [ReactNode,string]]:[])];
- return <div ref={root} className="gd gd-list" role="dialog" aria-modal="true" aria-label="조작 방법" onClick={e=>{if(e.target===e.currentTarget)onClose()}}><div className="gd-body"><h2>조작 방법</h2><dl>{rows.map(([a,b])=><div key={b}><dt>{a}</dt><dd>{b}</dd></div>)}</dl></div><div className="gd-foot">{onReplay&&<button type="button" className="ov-txt" onClick={onReplay}>하나씩 다시 보기</button>}<button type="button" className="ov-txt" onClick={onClose}>닫기</button></div></div>;
+ const root=useRef<HTMLDivElement>(null),t=touch(),[m,setM]=useState<Move>('drag'),hold=useRef(0);useCaps(root);
+ useEffect(()=>{const on=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.stopPropagation();onClose()}};window.addEventListener('keydown',on,true);root.current?.querySelector<HTMLElement>('.km-x')?.focus({preventScroll:true});return()=>window.removeEventListener('keydown',on,true)},[]);
+ /* 가만히 두면 차례로 보여 주고, 직접 해 보면 그 동작을 보여 줘요 */
+ useEffect(()=>{const i=setInterval(()=>{if(Date.now()>hold.current)setM(v=>MOVES[(MOVES.indexOf(v)+1)%3])},2600);return()=>clearInterval(i)},[]);
+ const pick=(v:Move,ms=6000)=>{hold.current=Date.now()+ms;setM(v)},down=useRef<{x:number;y:number}|null>(null);
+ const mouse:[Move,string,string][]=[['drag',t?'끌기':'누른 채 끌기','둘러보기'],['wheel',t?'두 손가락 벌리기':'휠 굴리기','확대와 축소'],['click',t?'가볍게 누르기':'누르기',line?'장비 보기':'옷 입기, 문 열기']];
+ const keys:[ReactNode,string][]=[[<><div className="km-wasd"><Cap k="w" label="W"/><Cap k="a" label="A"/><Cap k="s" label="S"/><Cap k="d" label="D"/></div><div className="km-wasd"><Cap k="arrowup" label="↑"/><Cap k="arrowleft" label="←"/><Cap k="arrowdown" label="↓"/><Cap k="arrowright" label="→"/></div></>,'걷기'],[<Cap k="shift" label="Shift" wide/>,'누른 채 걸으면 뛰기'],[<Cap k=" " label="Space" wide/>,line?'웨이퍼 통 운반 멈추기':'재생과 일시정지'],...(line?[[<><Cap k="1" label="1"/><i>–</i><Cap k="8" label="8"/></>,'그 번호 장비로 가기'] as [ReactNode,string]]:[])];
+ return <div ref={root} className="km" role="dialog" aria-modal="true" aria-label="조작 방법" onClick={e=>{if(e.target===e.currentTarget)onClose()}}><div className="km-card" data-touch={t||undefined}>
+  <header><h2>조작 방법</h2><button type="button" className="gown-x km-x" aria-label="닫기" onClick={onClose}><Icon name="x-lg"/></button></header>
+  <div className="km-cols">
+   {!t&&<section><h3>키보드</h3><ul className="km-keys">{keys.map(([a,b])=><li key={b}><span>{a}</span><p>{b}</p></li>)}</ul></section>}
+   <section onWheel={()=>pick('wheel',2600)} onPointerDown={e=>{down.current={x:e.clientX,y:e.clientY};pick('click',2600)}} onPointerMove={e=>{const d=down.current;if(d&&Math.hypot(e.clientX-d.x,e.clientY-d.y)>8)pick('drag',2600)}} onPointerUp={()=>{down.current=null}}><h3>{t?'손가락':'마우스'}</h3><div className="km-stage">{t?<span className="km-hand" data-m={m}><Icon name="hand-index"/>{m==='wheel'&&<Icon name="hand-index"/>}</span>:<Mouse m={m}/>}</div>
+    <ul className="km-moves">{mouse.map(([k,a,b])=><li key={k}><button type="button" aria-pressed={m===k} onPointerEnter={()=>pick(k)} onFocus={()=>pick(k)} onClick={()=>pick(k)}><b>{a}</b><span>{b}</span></button></li>)}{t&&<li className="km-plain"><b>왼쪽 원판 밀기</b><span>걷기, 끝까지 밀면 뛰기</span></li>}</ul></section>
+  </div>
+  {onReplay&&<footer><button type="button" className="km-again" onClick={onReplay}>하나씩 따라 해 보기</button></footer>}
+ </div></div>;
 }

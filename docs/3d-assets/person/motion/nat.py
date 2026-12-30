@@ -49,11 +49,13 @@ def arm(s,G,H,T,p):
     rel=G[fa].T@gh;ax=nz(l0);qv=np.array([rel[2,1]-rel[1,2],rel[0,2]-rel[2,0],rel[1,0]-rel[0,1]]);tw=2*np.arctan2(qv@ax,1+np.trace(rel));G[fa]=G[fa]@rot(ax,np.clip(tw,-1.9,1.9)*.6)
     rel=G[fa].T@gh;an=np.arccos(np.clip((np.trace(rel)-1)/2,-1,1));gh=slerp(G[fa],gh,min(1,.95/max(an,1e-6)))
   G[ha]=gh;cu=float(p.get('curl'+s,.28));f0=nz(HEAD[BI[s+' Finger2']]-HEAD[ha]);a0=nz(HEAD[BI[s+' Finger1']]-HEAD[BI[s+' Finger4']]);gr=np.clip((cu-.28)/.8,0,1)
-  names=[b for b in BN if b.startswith(s+' Finger')]
+  names=[b for b in BN if b.startswith(s+' Finger')];m_t=nz(np.cross(a0,f0))  # 엄지를 검지 쪽으로 모으는 축
   for j,b in enumerate(names):
     i=BI[b];pa=PAR[i];li=(R[3].T if len(b)==9 else R[4+names.index(BN[pa])].T)@R[4+j]
-    if b[8]=='0':gl=rot(a0*k,cu*.25)@rot(f0*k,cu*.3)
-    else:gl=rot(a0*k*-1,-cu*(.95 if len(b)>9 else .8)*(1+.06*int(b[8])))
+    # 손바닥 쪽으로 굽히기: 뿌리·가운데·끝 마디가 서로 다르게, 새끼 쪽일수록 조금 더
+    n_=int(b[8]);jn=0 if len(b)==9 else int(b[9])
+    if n_==0:gl=rot(f0*k,cu*(.50,.62,.70)[jn])@rot(m_t,cu*(.42,.10,0)[jn])
+    else:gl=rot(a0*k*-1,cu*(.66,1.04,.58)[jn]*(1+.07*(n_-1)))
     G[i]=G[pa]@slerp(li,gl,gr);H[i]=H[pa]+G[pa]@(HEAD[i]-HEAD[pa])
 _i=pickle.load(open('/home/claude/v5/mocap.pkl','rb'));IG=_i['m_idle_neutral_01']['G'][1:].astype(float);IP=_i['m_idle_neutral_01']['P'][1:].astype(float)
 # 앞뒤가 이어지게 끝 25프레임을 앞과 섞기
