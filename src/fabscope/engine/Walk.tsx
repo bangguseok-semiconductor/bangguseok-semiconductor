@@ -246,7 +246,7 @@ export function Walk({
       }
       if (!e.repeat) {
         if (k === 'v') setClean((v) => !v)
-        if (k === 'q') qualitySet((q) => (q + 1) % 3)
+        if (k === 'q' && !useGPU) qualitySet((q) => (q + 1) % 3)
         if (k === 'f') launch(near)
         if (k === 'g') startLine()
         if (k === '0') jump(1, 'enter')
@@ -281,7 +281,7 @@ export function Walk({
     }
     let geometry = gpu ? null : bake(world, opts),
       closed = false
-    const ray = optics(precision.current!, world, part, quality, report)
+    const ray = optics(precision.current!, world, part, gpu ? 0 : quality, report)
     let inRay = false
     let last = 0,
       prev = 0,
@@ -349,8 +349,8 @@ export function Walk({
         c = camera.current
       ohtSound(t, c, runAudio.current && access < 0)
       const changed = c !== cam || prevW !== w || prevH !== h
-      if (!changed && t === oldTime && inRay === ray.active()) return
-      if (!changed && inRay === ray.active() && now - prev < (gpu && !inRay ? 16 : 33)) return
+      if (!changed && t === oldTime && inRay === ray.active() && !gpu?.ready()) return
+      if (!changed && inRay === ray.active() && now - prev < 32) return
       prev = now
       prevW = w
       prevH = h
@@ -368,7 +368,7 @@ export function Walk({
       const zLayer = ray.present()
       if (gpu && !zLayer) {
         try {
-          gpu.render(c, carModel(t), w, h)
+          gpu.render(c, carModel(t), w, h, changed)
         } catch {
           accelerate(false)
           return
@@ -454,7 +454,7 @@ export function Walk({
       stable.removeEventListener('webglcontextlost', fallback)
       gpu?.dispose()
     }
-  }, [world, useGPU, quality])
+  }, [world, useGPU, useGPU ? 0 : quality])
   const name = part || get(list[near]).name
   const title = (i: number) => (list[i] === order[i] ? profiles[i].name : get(list[i]).name)
   const details = () => exit(list[near], true, world.parts.includes(part) ? part : '')
@@ -578,6 +578,7 @@ export function Walk({
           </button>
         </div>
         <div className="wOpt">
+          {!useGPU && (
           <button
             className="qToggle"
             title="화질 변경 (Q)  ·  고정 → 고화질 → 초고화질"
@@ -597,6 +598,7 @@ export function Walk({
               title={status}
             />
           </button>
+          )}
           <button
             title={tags ? '공중 버튼 숨기기' : '공중 버튼 표시'}
             aria-pressed={tags}

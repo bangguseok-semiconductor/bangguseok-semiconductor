@@ -5,6 +5,7 @@ import {ConceptPanel} from '../ConceptPanel';
 import {cleanroomConcepts} from '../conceptTopics';
 import {StudyHub} from '../StudyHub';
 import {readLessonNote,writeLessonNote} from '../lessonNoteStore';
+import {PlayBar} from './PlayBar';
 import './gown.css';
 
 /* 팹 둘러보기: 1인칭으로 방진복을 입고 → 에어샤워를 지나 → 8대 공정 라인에 들어가요. */
@@ -19,21 +20,20 @@ const GOWN=[
 const STEPS=['방진복','에어샤워','8대 공정 라인'];
 const isReduced=()=>typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 export function GownTour({onExit,onLine,menu}:{onExit:()=>void;onLine:(arrived:boolean)=>void;menu?:ReactNode}){
- const host=useRef<HTMLDivElement>(null),api=useRef<GownScene|null>(null),tag=useRef<HTMLButtonElement>(null),bar=useRef<HTMLElement>(null),left=useRef<HTMLSpanElement>(null);
- const[ready,setReady]=useState(false),[failed,setFailed]=useState(false),[worn,setWorn]=useState(0),[busy,setBusy]=useState<number|null>(null),[stage,setStage]=useState<Stage>('gown'),[auto,setAuto]=useState(false),[study,setStudy]=useState<''|'info'|'memo'>(''),[note,setNote]=useState(()=>readLessonNote('cleanroom')),[retry,setRetry]=useState(0);
+ const host=useRef<HTMLDivElement>(null),api=useRef<GownScene|null>(null),tag=useRef<HTMLButtonElement>(null),bar=useRef<HTMLElement>(null),left=useRef<HTMLSpanElement>(null),time=useRef<((i:number,u:number,sec:number)=>void)|null>(null),rate=useRef(1);
+ const[ready,setReady]=useState(false),[failed,setFailed]=useState(false),[worn,setWorn]=useState(0),[busy,setBusy]=useState<number|null>(null),[stage,setStage]=useState<Stage>('gown'),[running,setRunning]=useState(false),[speed,setSpeed]=useState(1),[study,setStudy]=useState<''|'info'|'memo'>(''),[note,setNote]=useState(()=>readLessonNote('cleanroom')),[retry,setRetry]=useState(0);
  const arrive=useRef(onLine);arrive.current=onLine;
  useEffect(()=>{let dead=false,s:GownScene|null=null;setFailed(false);
   import('./scene').then(async m=>{if(dead||!host.current)return;
    s=new m.GownScene(host.current,'models/gowning/',{onReady:()=>setReady(true),onWorn:setWorn,onBusy:setBusy,onStage:st=>{setStage(st);if(st==='toAir')void import('../fabscope/FabLine').catch(()=>{})},
-    onAir:p=>{if(bar.current)bar.current.style.transform=`scaleX(${p})`;if(left.current)left.current.textContent=p>=1?'완료':`${Math.max(1,Math.ceil((1-p)*8))}초`},onArrive:()=>arrive.current(true),onHover:()=>{},
+    onAir:p=>{if(bar.current)bar.current.style.transform=`scaleX(${p})`;if(left.current)left.current.textContent=p>=1?'완료':`${Math.max(1,Math.ceil((1-p)*8/rate.current))}초`},onArrive:()=>arrive.current(true),onHover:()=>{},onRun:setRunning,onTime:(i,u,sec)=>time.current?.(i,u,sec),
     onTag:(x,y,on)=>{const e=tag.current;if(e){e.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;e.dataset.on=String(on)}}},isReduced());
    api.current=s;if((import.meta as any).env?.DEV)(window as any).__gown=s;await s.load()}).catch(e=>{console.error(e);if(!dead)setFailed(true)});
   return()=>{dead=true;s?.dispose();api.current=null;setReady(false)}},[retry]);
- /* 한 번에 입기: 하나가 끝나면 다음을 이어 입어요 */
- useEffect(()=>{if(!auto||!ready||busy!==null||stage!=='gown')return;if(worn>5){setAuto(false);return}const id=setTimeout(()=>api.current?.wear(worn),worn>4?800:worn?350:0);return()=>clearTimeout(id)},[auto,busy,worn,ready,stage]);
+ useEffect(()=>{rate.current=speed;if(api.current)api.current.speed=speed},[speed,ready]);
  useEffect(()=>{const on=(e:KeyboardEvent)=>{if(e.key==='Escape')setStudy('')};window.addEventListener('keydown',on);return()=>window.removeEventListener('keydown',on)},[]);
  const step=stage==='gown'?0:stage==='toLine'?2:1,cur=busy??Math.min(worn,5),all=worn>5;
- const goStep=(i:number)=>{const a=api.current;if(!a||i===step)return;setAuto(false);if(i===2)onLine(false);else if(i===1)a.enterAir(true);else a.reset()};
+ const goStep=(i:number)=>{const a=api.current;if(!a||i===step)return;if(i===2)onLine(false);else if(i===1)a.enterAir(true);else a.reset()};
  const title=stage==='gown'?all?'착용 완료':GOWN[cur].name:stage==='toAir'?'에어샤워로 이동':stage==='air'?'에어샤워':stage==='done'?'에어샤워 완료':'라인으로 들어가는 중';
  const text=stage==='gown'?all?'이제 에어샤워에서 옷에 묻은 먼지를 털어요.':GOWN[cur].text:stage==='toAir'?'입구문이 닫혀야 바람이 나와요.':stage==='air'?'두 팔을 들고 천천히 돌아요. 바람이 나오는 동안 두 문은 모두 잠겨 있어요.':stage==='done'?'출구문이 열렸어요. 문 너머가 8대 공정 라인이에요.':'';
  return <section className="gown-tour" aria-label="팹 둘러보기" data-stage={stage}>
@@ -48,12 +48,14 @@ export function GownTour({onExit,onLine,menu}:{onExit:()=>void;onLine:(arrived:b
    <div className="gown-copy" aria-live="polite"><h1>{title}</h1><p>{text}</p>
     {stage==='air'&&<div className="gown-air"><div><i ref={bar as any}/></div><span ref={left}>8초</span></div>}</div>
    <div className="gown-act">
-    {stage==='gown'&&!all&&<><button type="button" className="gown-sub" disabled={!ready} aria-pressed={auto} onClick={()=>setAuto(v=>!v)}>{auto?'멈추기':'이어서 모두 입기'}</button><button type="button" className="btn btn--primary" disabled={!ready||busy!==null} onClick={()=>api.current?.wear(worn)}>{busy!==null?'입는 중':`${GOWN[cur].name} 착용`}</button></>}
-    {stage==='gown'&&all&&<><button type="button" className="gown-sub" onClick={()=>api.current?.reset()}>다시 입기</button><button type="button" className="btn btn--primary" onClick={()=>api.current?.enterAir()}>에어샤워로 이동</button></>}
+    {stage==='gown'&&!all&&<><button type="button" className="gown-sub" disabled={!ready} onClick={()=>api.current?.skipGown()}>건너뛰기</button>{busy===null&&!running&&<button type="button" className="btn btn--primary" disabled={!ready} onClick={()=>api.current?.wear(worn)}>{`${GOWN[cur].name} 착용`}</button>}</>}
+    {(stage==='toAir'||stage==='air')&&<button type="button" className="gown-sub" onClick={()=>api.current?.skipAir()}>건너뛰기</button>}
+    {stage==='gown'&&all&&<><button type="button" className="btn btn--primary" onClick={()=>api.current?.enterAir()}>에어샤워로 이동</button></>}
     {stage==='done'&&<button type="button" className="btn btn--primary" onClick={()=>api.current?.enterLine()}>라인으로 들어가기</button>}
    </div>
   </div>
-  <ol className="gown-items" aria-label="착용 순서" data-hide={stage!=='gown'||undefined}>{GOWN.map((g,i)=>{const st=busy===i?'now':i<worn?'done':i===worn?'next':'wait';return <li key={g.name}><button type="button" data-state={st} aria-current={st==='next'||st==='now'?'step':undefined} disabled={!ready||stage!=='gown'||st!=='next'||busy!==null} onClick={()=>api.current?.wear(i)}><b>{st==='done'?<Icon name="check2"/>:`0${i+1}`}</b><span>{g.name}</span></button></li>})}</ol>
+  <PlayBar names={GOWN.map(g=>g.name)} lengths={ready?api.current?.lengths??[]:[]} worn={worn} busy={busy} running={running} speed={speed} hidden={stage!=='gown'} time={time}
+   onPlay={()=>running?api.current?.pause():api.current?.play()} onSpeed={setSpeed} onSeek={(i,u)=>api.current?.seek(i,u)} onHold={v=>api.current?.hold(v)} onJump={i=>{api.current?.seek(i,0);api.current?.play()}}/>
   {study&&<aside className="gown-study shell-page" aria-label="학습 정보"><div className="gown-study-head"><div role="tablist" aria-label="보기">{([['info','학습 정보'],['memo','메모']] as const).map(([k,l])=><button key={k} type="button" role="tab" aria-selected={study===k} onClick={()=>setStudy(k)}>{l}</button>)}</div><button type="button" className="gown-x" aria-label="닫기" onClick={()=>setStudy('')}><Icon name="x-lg"/></button></div>
    <div className="gown-study-body">{study==='info'?<ConceptPanel topics={cleanroomConcepts}/>:<StudyHub lesson="cleanroom" primary={{label:'팹 둘러보기 메모',value:note.text,updated:note.updated,failed:note.failed,onChange:t=>setNote(writeLessonNote('cleanroom',t))}}/>}</div></aside>}
   {!ready&&<div className="gown-load" role="status">{failed?<><b>갱의실을 불러오지 못했어요</b><div><button type="button" className="gown-sub" onClick={()=>setRetry(n=>n+1)}>다시 시도</button><button type="button" className="btn btn--primary" onClick={()=>onLine(false)}>라인으로 바로 가기</button></div></>:'갱의실을 준비하고 있어요'}</div>}
