@@ -1,3 +1,7 @@
+장갑 클로즈업(glove.mp4 · glove.webm)의 손·팔 모양: MHR (Momentum Human Rig), Copyright (c) Meta Platforms, Inc. and affiliates.
+https://github.com/facebookresearch/MHR · Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
+MHR로 만든 자세를 영상으로 그렸고, 모델 파일 자체는 들어 있지 않아요. 피부 색·주름·손톱, 장갑, 소매, 동작은 직접 만들었어요.
+
 갱의실 1인칭 체험의 사람 모델: Microsoft Rocketbox Avatar Library (Male_Adult_09), https://github.com/microsoft/Microsoft-Rocketbox
 티셔츠 그림과 팔 문신은 지우고, 웹용으로 가볍게 바꿨어요. 방진복 6종·동작·갱의실·에어샤워는 직접 만들었어요.
 
