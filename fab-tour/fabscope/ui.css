@@ -4032,9 +4032,9 @@ header.tHead { padding-left: clamp(18px, 2.35vw, 48px); }
 /* ==== 라인 화면: 3D 위에 글자만, 공정 설명은 화면을 가리지 않는 오른쪽 판 ==== */
 .walkApp { background: #b9c6d1; }
 .walkApp .walkscreen { position: absolute; inset: 0; background: #b9c6d1; }
-.walkApp .wName { position: absolute; left: 0; top: 0; display: none; height: 32px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: #161a1f; font: 600 15px/32px var(--font-sans); letter-spacing: 0; white-space: nowrap; cursor: pointer; z-index: 1; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 4px #fff, 0 0 8px #fffc; transition: background .14s; }
+.walkApp .wName { position: absolute; left: 0; top: 0; display: none; height: 32px; padding: 0 8px; border: 0; border-radius: 8px; background: #fff; color: #161a1f; font: 500 14px/32px var(--font-sans); letter-spacing: 0; white-space: nowrap; cursor: pointer; z-index: 1; box-shadow: 0 0 0 1px #1d222914, 0 4px 12px #1d22291f; transition: background .14s; }
 .walkApp .wName::after { content: ''; position: absolute; left: 50%; top: 100%; width: 8px; height: 8px; margin-left: -6px; border-radius: 50%; border: 2px solid #fff; background: #161a1f; box-shadow: 0 1px 4px #1d222966; }
-.walkApp .wName:hover { background: #fff; text-shadow: none; }
+.walkApp .wName:hover { background: var(--gray-50); }
 .walkApp .wName:active { background: var(--gray-100); }
 .walkApp .wName:focus-visible { outline: 2px solid #161a1f; }
 .walkApp.noTags .wName, .noTags .wName { display: none !important; }
