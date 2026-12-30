@@ -15,7 +15,7 @@ export function LineNav({
 }) {
   return (
     <>
-      <button className="tLogo" onClick={() => lineExit.go()} title={fabHost.solo ? '방진복 입기부터 다시' : '실습 선택으로 나가기'}>
+      <button className="tLogo" onClick={() => go('walk')} title="라인으로 돌아가기">
         <ArrowLeft size={18} />
         <span>8대 공정 라인</span>
       </button>

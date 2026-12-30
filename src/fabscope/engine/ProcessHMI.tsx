@@ -1,10 +1,10 @@
-import { SoundControl, quiet, machineSound } from './sound.tsx'
+import { fabHost } from './host.ts'
+import { quiet, machineSound } from './sound.tsx'
 import { route, frameAt, transferLabels } from './sequence.ts'
 import { RobotCell } from './RobotCell.tsx'
 import { currentNote, currentTitle, Detail, Supplement, lessons } from './Progress.tsx'
 import React, { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react'
 import {
-  BookOpen,
   Box,
   Check,
   ChevronLeft,
@@ -167,11 +167,11 @@ export function ModelCanvas({ f, three, labels }: { f: Frame; three: boolean; la
     </div>
   )
 }
-type Props = { lesson: (bay: number) => void; full: boolean; bay: number; close: () => void; change: (i: number) => void }
+type Props = { lesson: (bay: number) => void; full: boolean; bay: number; close: () => void; change: (i: number) => void; onBay?: (i: number) => void; slide?: boolean }
 function fmtTime(x: number) {
   return two(Math.floor(x / 60)) + ':' + two(Math.floor(x % 60))
 }
-export function ProcessHMI({ lesson, bay, full, close, change }: Props) {
+export function ProcessHMI({ lesson, bay, full, close, change, onBay, slide }: Props) {
   const timeline = useMemo(() => route(full ? -1 : bay), [full, bay])
   const end = timeline.length
   const dialog = useRef<HTMLDialogElement>(null),
@@ -193,6 +193,7 @@ export function ProcessHMI({ lesson, bay, full, close, change }: Props) {
   const info = explain || kind !== 'process' || finished
   const clips = timeline.clips.filter((c) => c.k === k)
   const stepRef = useRef<HTMLDivElement>(null)
+  useEffect(() => onBay?.(k), [k])
   const navRef = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     for (const ref of [navRef, stepRef]) {
@@ -233,7 +234,8 @@ export function ProcessHMI({ lesson, bay, full, close, change }: Props) {
   }
   useLayoutEffect(() => {
     const el = dialog.current!
-    el.showModal()
+    el.show()
+    el.focus()
     return () => el.close()
   }, [])
   useEffect(() => {
@@ -260,6 +262,7 @@ export function ProcessHMI({ lesson, bay, full, close, change }: Props) {
     return () => cancelAnimationFrame(id)
   }, [playing, speed, repeat, three, end])
   function key(e: React.KeyboardEvent) {
+    if (/^Key[WASD]$/.test(e.code) || e.key === 'Shift') return
     e.stopPropagation()
     if (e.key === 'Escape') {
       e.preventDefault()
@@ -294,7 +297,8 @@ export function ProcessHMI({ lesson, bay, full, close, change }: Props) {
   return (
     <dialog
       ref={dialog}
-      className="processHMI"
+      className={'processHMI' + (slide ? ' slide' : '')}
+      tabIndex={-1}
       aria-label={full ? '8대 공정 시뮬레이션' : '공정 동작 HMI'}
       onCancel={(e) => {
         e.preventDefault()
@@ -303,35 +307,21 @@ export function ProcessHMI({ lesson, bay, full, close, change }: Props) {
       onKeyDown={key}
     >
       <div className="phTop">
-        <button title="이전 설비" onClick={() => switchBay(k - 1)}>
-          <ChevronLeft size={21} />
-        </button>
-        <div className="phBay">0{k + 1}</div>
         <div>
           <small>
-            {full ? '8대 공정 시뮬　/　' : ''}
-            {names[k]}　/　{p.en}
+            0{k + 1} {names[k]}
+            {complete ? ' · 끝' : ''}
           </small>
           <h2>{finished ? '웨이퍼에서 패키지까지' : robot ? 'ATM · VTM 로봇 이송' : m.clip.title}</h2>
         </div>
-        <button title="다음 설비" onClick={() => switchBay(k + 1)}>
-          <ChevronRight size={21} />
+        <button title="이전 설비" aria-label="이전 설비" onClick={() => switchBay(k - 1)}>
+          <ChevronLeft size={20} />
         </button>
-        <span className={'phStatus' + (playing ? ' live' : '')}>
-          <i />
-          {complete ? '시연 완료' : playing ? '공정 시연 중' : '일시정지'}
-        </span>
-        <SoundControl />
-        <button className="phRef phLearn" onClick={() => lesson(k)}>
-          <BookOpen size={17} />
-          학습 화면으로
+        <button title="다음 설비" aria-label="다음 설비" onClick={() => switchBay(k + 1)}>
+          <ChevronRight size={20} />
         </button>
-        <button className="phRef" aria-pressed={tab} onClick={() => show(!tab)}>
-          <BookOpen size={17} />
-          {tab ? '돌아가기' : '공개 자료'}
-        </button>
-        <button className="phExit" onClick={close} aria-label="공정 닫기">
-          <X size={22} />
+        <button className="phExit" title="닫기" onClick={close} aria-label="공정 닫기">
+          <X size={20} />
         </button>
       </div>
       {full && (
@@ -606,6 +596,14 @@ export function ProcessHMI({ lesson, bay, full, close, change }: Props) {
             </>
           )}
         </div>
+      </div>
+      <div className="phLinks">
+        {!fabHost.solo && (
+          <button onClick={() => lesson(k)}>학습 화면으로</button>
+        )}
+        <button aria-pressed={tab} onClick={() => show(!tab)}>
+          {tab ? '시연으로 돌아가기' : '공개 자료'}
+        </button>
       </div>
       <div className="phPlayer">
         <button

@@ -501,7 +501,7 @@ export function gpuWalk(canvas: HTMLCanvasElement, model: Model, shuttle: Model,
     ready: () => dirty,
     /** 구운 조명까지 준비됐는지 */
     lit: () => shared.uLit.value,
-    render(c: Camera, shuttleNow: Model, w: number, h: number, moved = true) {
+    render(c: Camera, shuttleNow: Model, w: number, h: number, moved = true, sx = 0, sy = 0) {
       dirty = false
       if (moved) pace(performance.now())
       camera.position.set(...c.at)
@@ -509,6 +509,8 @@ export function gpuWalk(canvas: HTMLCanvasElement, model: Model, shuttle: Model,
       camera.aspect = w / h
       const focal = Math.min(w * 0.905, h * 0.735) * c.zoom
       camera.fov = T.MathUtils.radToDeg(2 * Math.atan(h / (2 * focal)))
+      if (sx || sy) camera.setViewOffset(w, h, sx, sy, w, h)
+      else camera.clearViewOffset()
       camera.updateProjectionMatrix()
       camera.updateMatrixWorld()
       if (gl.getPixelRatio() !== ratio) gl.setPixelRatio(ratio)
@@ -532,6 +534,21 @@ export function gpuWalk(canvas: HTMLCanvasElement, model: Model, shuttle: Model,
       gl.render(below, camera)
       gl.setRenderTarget(null)
       gl.render(main, camera)
+    },
+    /** 고른 부품만 색을 바꿔요. 장면을 다시 만들지 않아서 화면이 끊기지 않아요 */
+    mark(part: string) {
+      pieces.forEach((p, i) => {
+        if (!p.key.startsWith('PART:')) return
+        const color = part && p.key === 'PART:' + part ? 0x12d4e8 : p.color,
+          [f0, rough, flags] = finishOf(color),
+          k = i * TEXELS * 4
+        table[k + 16] = color
+        table[k + 18] = f0
+        table[k + 19] = rough
+        table[k + 44] = flags
+      })
+      solid.needsUpdate = true
+      dirty = true
     },
     pick(x: number, y: number) {
       pointer.setFromCamera(new T.Vector2(x * 2 - 1, 1 - 2 * y), camera)

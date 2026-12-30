@@ -1,0 +1,45 @@
+/* 3D 화면 위에 얹는 글자·아이콘. 방진복·에어샤워·라인이 똑같이 써요(라인은 섀도 루트 안에 넣어 써요).
+   배경 상자 없이 흰 글자만 두고, 상태는 기본 → 올림(상자) → 누름(진한 상자) → 선택(굵게+밑줄) → 못 씀(흐림)으로 구분해요. */
+.ov-top{position:absolute;inset:0 0 auto;z-index:6;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px;padding:12px 24px 56px;background:linear-gradient(#1d2229a8,#1d222966 48%,#1d222900);pointer-events:none;font-family:var(--font-sans)}
+.ov-top>*{pointer-events:auto}.ov-side{display:flex;align-items:center;gap:4px;min-width:0}.ov-side:last-child{justify-self:end}
+.ov-top>nav{position:absolute;left:50vw;top:12px;transform:translateX(-50%)}.ov-top>.ov-side:last-child{grid-column:3}
+.ov-tabs{display:flex;gap:8px;margin:0;padding:0;list-style:none}
+.ov-tab,.ov-txt,.ov-ic{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;margin:0;padding:0 12px;border:0;border-radius:8px;background:none;color:#ffffffd1;font:500 14px/20px var(--font-sans);letter-spacing:0;white-space:nowrap;cursor:pointer;transition:background .14s,color .14s,opacity .14s;-webkit-tap-highlight-color:transparent}
+.ov-tab{font-size:15px}
+.ov-tab:hover,.ov-txt:hover,.ov-ic:hover{background:#ffffff24;color:#fff}
+.ov-tab:active,.ov-txt:active,.ov-ic:active{background:#ffffff47;color:#fff}
+.ov-tab[aria-current],.ov-txt[aria-pressed=true],.ov-txt[aria-current]{color:#fff;font-weight:600}
+.ov-tab[aria-current]::before,.ov-txt[aria-pressed=true]::before,.ov-txt[aria-current]::before{content:'';position:absolute;left:12px;right:12px;bottom:4px;height:2px;border-radius:1px;background:#fff}
+.ov-tab:disabled,.ov-txt:disabled,.ov-ic:disabled{opacity:.4;cursor:default;background:none}
+.ov-tab:focus-visible,.ov-txt:focus-visible,.ov-ic:focus-visible{outline:2px solid #fff;outline-offset:-2px}
+.ov-ic{width:40px;padding:0;color:#fff;flex:none}.ov-ic svg{width:20px;height:20px}.ov-ic[aria-pressed=false]{opacity:.6}
+.ov-ic[data-tip]:hover::after,.ov-ic[data-tip]:focus-visible::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);padding:4px 12px;border-radius:8px;background:#2d323af2;color:#fff;font:500 13px/24px var(--font-sans);white-space:nowrap;pointer-events:none}
+.ov-ic[data-tip][data-edge]:hover::after,.ov-ic[data-tip][data-edge]:focus-visible::after{left:auto;right:0;transform:none}
+.ov-foot{position:absolute;inset:auto 0 0;z-index:3;padding:104px 24px 12px;background:linear-gradient(#1d222900,#1d222980 40%,#1d2229d9);color:#fff;font-family:var(--font-sans);letter-spacing:0;pointer-events:none;transition:padding-right .5s cubic-bezier(.2,.8,.2,1)}
+.ov-foot button,.ov-line{pointer-events:auto}
+.ov-head{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;padding:0 0 12px}
+.ov-copy{max-width:560px;color:#fff}.ov-copy small{display:block;margin:0 0 4px;color:#ffffffcc;font:500 13px/20px var(--font-sans);letter-spacing:0}.ov-copy h1{margin:0 0 4px;color:#fff;font:600 24px/32px var(--font-sans);letter-spacing:-.01em}.ov-copy p{margin:0;color:#ffffffe0;font:400 15px/24px var(--font-sans);word-break:keep-all}
+.ov-act{display:flex;align-items:center;gap:8px;flex:none}
+.ov-main{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;min-width:136px;padding:0 20px;border:0;border-radius:8px;background:var(--orange-500);color:#fff;font:600 15px/20px var(--font-sans);letter-spacing:0;white-space:nowrap;cursor:pointer;transition:background .14s,transform .14s}
+.ov-main:hover{background:var(--orange-600)}.ov-main:active{background:#b85a0d;transform:scale(.98)}.ov-main:disabled{opacity:.5;cursor:default}.ov-main:focus-visible{outline:2px solid #fff;outline-offset:2px}
+/* 얇은 진행선: 올려도 굵어지지 않고, 동그란 손잡이와 이름표만 나와요 */
+.ov-line{display:flex;gap:4px;margin:0;padding:0;list-style:none;touch-action:none;outline:none}
+.ov-seg{position:relative;flex:1 1 0;min-width:0;height:24px;padding:0;border:0;background:none;cursor:pointer}
+.ov-seg::before,.ov-seg>i{content:'';position:absolute;left:0;top:11px;height:2px;border-radius:1px}.ov-seg::before{width:100%;background:#ffffff52;transition:background .14s}.ov-seg:hover::before{background:#ffffff8f}.ov-seg>i{width:calc(var(--u,0)*100%);background:#fff}
+.ov-seg>b{position:absolute;left:calc(var(--u,0)*100%);top:6px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:#fff;transform:scale(0);transition:transform .14s}
+.ov-line:hover [data-now]>b,.ov-line[data-drag] [data-now]>b,.ov-line:focus-visible [data-now]>b{transform:scale(1)}
+.ov-seg[data-tip]:hover::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 0px);left:50%;transform:translateX(-50%);padding:4px 12px;border-radius:8px;background:#2d323af2;color:#fff;font:500 13px/24px var(--font-sans);white-space:nowrap;pointer-events:none;z-index:1}
+.ov-row{display:flex;align-items:center;gap:4px;min-height:40px;margin:0 -8px}
+.ov-time{padding:0 12px 0 4px;color:#fff;font:400 13px/20px var(--font-sans);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ov-names{display:flex;gap:0;min-width:0;margin:0 auto 0 0;overflow-x:auto;scrollbar-width:none}.ov-names::-webkit-scrollbar{display:none}.ov-names .ov-txt{color:#ffffffa8;flex:none}.ov-names .ov-txt[data-done]{color:#ffffffd1}.ov-names .ov-txt[aria-current]{color:#fff}
+.ov-speed{min-width:44px;padding:0 8px;font-variant-numeric:tabular-nums}
+.ov-stick{position:absolute;left:24px;bottom:208px;z-index:5;width:112px;height:112px;border-radius:50%;border:2px solid #ffffff8f;background:#1d222933;touch-action:none;display:none}.ov-stick i{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;background:#ffffffd9}
+@media (pointer:coarse){.ov-stick{display:block}}
+@media(max-width:900px){.ov-hide{display:none!important}}
+@media(max-width:700px){
+ .ov-top>nav{position:static;transform:none}
+ .ov-top{padding:8px 8px 40px;gap:4px;grid-template-columns:auto 1fr auto}.ov-tabs{justify-content:center;gap:0}.ov-tab{padding:0 10px;font-size:14px}.ov-tab[aria-current]::before{left:10px;right:10px}
+ .ov-foot{padding:72px 16px 8px}.ov-head{flex-direction:column;align-items:stretch;gap:12px;padding-bottom:8px}.ov-copy h1{font-size:20px;line-height:28px}.ov-copy p{font-size:14px;line-height:20px;min-height:40px}.ov-act{justify-content:flex-end}.ov-act .ov-main{flex:1}
+ .ov-row{flex-wrap:wrap}.ov-names{order:-1;flex:1 0 100%}.ov-names .ov-txt{padding:0 10px;font-size:13px}.ov-time{margin-right:auto}.ov-stick{left:16px;bottom:304px}
+}
+@media(prefers-reduced-motion:reduce){.ov-foot,.ov-main{transition:none}}

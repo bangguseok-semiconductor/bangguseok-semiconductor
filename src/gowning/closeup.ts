@@ -23,7 +23,7 @@ export class CloseUp{
   const v=document.createElement('video'),mp4=!!v.canPlayType('video/mp4; codecs="avc1.640028"');
   const res=await fetch(src+(mp4?'.mp4':'.webm'));if(!res.ok)throw Error('손 장면');const url=URL.createObjectURL(new Blob([await res.arrayBuffer()],{type:mp4?'video/mp4':'video/webm'}));
   v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.setAttribute('muted','');v.preload='auto';v.src=url;
-  await new Promise<void>((ok,no)=>{const t=setTimeout(()=>no(Error('손 장면')),8000);v.onloadeddata=()=>{clearTimeout(t);ok()};v.onerror=()=>{clearTimeout(t);no(Error('손 장면'))};v.load()}).catch(e=>{URL.revokeObjectURL(url);throw e});
+  await new Promise<void>((ok,no)=>{const t=setTimeout(()=>no(Error('손 장면')),20000);v.onloadeddata=()=>{clearTimeout(t);ok()};v.onerror=()=>{clearTimeout(t);no(Error('손 장면'))};v.load()}).catch(e=>{URL.revokeObjectURL(url);throw e});
   const map=new THREE.VideoTexture(v);map.colorSpace=THREE.NoColorSpace;map.generateMipmaps=false;map.minFilter=map.magFilter=THREE.LinearFilter;
   return new CloseUp(v,url,map);
  }

@@ -1,6 +1,6 @@
 import { Tour } from './Tour.tsx'
 import React, { useState as state, useRef, useMemo, useEffect } from 'react'
-import { findDialog, realTarget } from './host.ts'
+import { fabHost, findDialog, realTarget } from './host.ts'
 import {
   Activity,
   AlertTriangle,
@@ -278,7 +278,7 @@ export function App({ start, onExit, onLesson, onDiagnosis }: AppProps) {
     function loop(now: number) {
       const dt = Math.min(0.2, (now - pt) * 0.001)
       pt = now
-      if (!paused && !findDialog('dialog.processHMI[open]')) time.current += dt * speed
+      if (!paused && !fabHost.asleep) time.current += dt * speed
       if (whole !== Math.floor(time.current)) {
         whole = Math.floor(time.current)
         clock(whole)
@@ -290,7 +290,7 @@ export function App({ start, onExit, onLesson, onDiagnosis }: AppProps) {
   }, [paused, speed])
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if ((tour && !sheet) || findDialog('dialog.processHMI')) return
+      if (fabHost.asleep || (tour && !sheet)) return
       if (
         e.key !== 'Escape' &&
         (realTarget(e) instanceof HTMLSelectElement || realTarget(e) instanceof HTMLInputElement)
@@ -299,7 +299,7 @@ export function App({ start, onExit, onLesson, onDiagnosis }: AppProps) {
       if (e.key === 'Escape') {
         if (sheet) open(0)
         else if (mobile) pop(0)
-        else if (walk) roam('')
+        else if (walk) return
         else if (cam.walk) selectMode(0)
         else if (wide) expand(false)
         else if (v.detail) select(v.id, false, false, '', v.floor === 1)
@@ -313,6 +313,18 @@ export function App({ start, onExit, onLesson, onDiagnosis }: AppProps) {
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   })
+  fabHost.nav = (id) => {
+    if (id === 'studio') {
+      roam('')
+      showTour(true)
+    } else if (id === 'map') {
+      roam('')
+      select('PECVD-300')
+      setCam(home())
+    } else if (id === 'learn') learnBay(Math.max(0, eq.step))
+    else open({ trouble: 2, analysis: 3, tools: 4 }[id as 'tools'])
+  }
+  useEffect(() => fabHost.onWalkView?.(!!walk), [walk])
   const rows = metrics(eq.step, v.floor)
   if (bad && !rows.includes(faults[fault][2])) rows.unshift(faults[fault][2])
   const fmt = (n: number) => ('0' + Math.floor(n)).slice(-2)

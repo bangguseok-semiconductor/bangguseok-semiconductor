@@ -227,6 +227,32 @@ export function SoundControl() {
     </div>
   )
 }
+/** 아이콘만 있는 소리 단추 */
+export function SoundButton() {
+  const [, update] = useState(0)
+  useEffect(() => {
+    const f = () => update((x) => x + 1)
+    listeners.add(f)
+    return () => {
+      listeners.delete(f)
+    }
+  }, [])
+  const live = enabled && !!volume && mixer?.ctx.state === 'running'
+  return (
+    <button
+      type="button"
+      className="ov-ic"
+      data-tip={error ? '소리 권한 확인' : live ? '음소거' : '소리 켜기'}
+      aria-label={live ? '음소거' : '소리 켜기'}
+      onClick={toggleSound}
+      onPointerDown={(e) => {
+        if (!mixer) e.stopPropagation()
+      }}
+    >
+      {live ? <Volume2 size={20} /> : <VolumeX size={20} />}
+    </button>
+  )
+}
 export const quiet = () => mixer?.mix({})
 export function ohtSound(t: number, c: Camera, running: boolean) {
   if (!mixer) return
