@@ -23,6 +23,8 @@ export type Equip = {
 export type EquipActs = {
   back: () => void
   play: () => void
+  /** 부품을 벌려 놓은 모습으로 */
+  explode: () => void
   part: (name: string) => void
   detach: (name: string) => void
   assemble: () => void

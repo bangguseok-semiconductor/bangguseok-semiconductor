@@ -27,7 +27,13 @@
 .ov-foot button,.ov-line{pointer-events:auto}
 .ov-head{display:flex;flex-direction:column;align-items:flex-start;gap:16px;padding:0 0 16px}
 .ov-copy{max-width:560px;color:#fff}.ov-copy small{display:block;margin:0 0 4px;color:#ffffffcc;font:500 13px/20px var(--font-sans);letter-spacing:0}.ov-copy h1{margin:0 0 4px;color:#fff;font:600 24px/32px var(--font-sans);letter-spacing:-.01em}.ov-copy p{margin:0;color:#ffffffe0;font:400 15px/24px var(--font-sans);word-break:keep-all}
-.ov-act{display:flex;align-items:center;gap:8px;flex:none;min-height:44px}.ov-act .ov-txt{height:44px;color:#fff}
+.ov-act{display:flex;align-items:center;gap:8px;flex:none;min-height:44px}
+/* 배우기 버튼: 이름 아래에 무엇을 배우는지 한 줄 */
+.ov-pick{display:block;width:168px;padding:0;border:0;background:none;color:#fff;font-family:var(--font-sans);letter-spacing:0;text-align:center;cursor:pointer}
+.ov-pick b{display:block;height:44px;border-radius:8px;background:#ffffff29;font:600 15px/44px var(--font-sans);white-space:nowrap;transition:background .14s,transform .14s}.ov-pick span{display:block;margin-top:8px;color:#ffffffe0;font:400 13px/20px var(--font-sans);word-break:keep-all;text-wrap:balance}
+.ov-pick:hover b{background:#ffffff42}.ov-pick:active b{background:#ffffff5c;transform:scale(.98)}.ov-pick:hover span{color:#fff}
+.ov-pick[data-main] b{background:var(--orange-500)}.ov-pick[data-main]:hover b{background:var(--orange-600)}.ov-pick[data-main]:active b{background:#b85a0d}
+.ov-pick:focus-visible{outline:none}.ov-pick:focus-visible b{outline:2px solid #fff;outline-offset:2px}
 .ov-main{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;min-width:136px;padding:0 20px;border:0;border-radius:8px;background:var(--orange-500);color:#fff;font:600 15px/20px var(--font-sans);letter-spacing:0;white-space:nowrap;cursor:pointer;transition:background .14s,transform .14s}
 .ov-main:hover{background:var(--orange-600)}.ov-main:active{background:#b85a0d;transform:scale(.98)}.ov-main:disabled{opacity:.5;cursor:default}.ov-main:focus-visible{outline:2px solid #fff;outline-offset:2px}
 /* 얇은 진행선: 올려도 굵어지지 않고, 동그란 손잡이와 이름표만 나와요 */
@@ -53,7 +59,7 @@
 @media(max-width:900px){.ov-hide{display:none!important}}
 @media(max-width:700px){
  .ov-top{padding:8px 8px 40px;gap:8px;grid-template-columns:auto 1fr auto}.ov-white{padding:0 12px}
- .ov-foot{padding:96px 16px 8px;background:linear-gradient(#1d222900,#1d22298f 112px,#1d2229b8)}.ov-head{flex-direction:column;align-items:stretch;gap:12px;padding-bottom:8px}.ov-copy h1{font-size:20px;line-height:28px}.ov-copy p{font-size:14px;line-height:20px;min-height:40px}.ov-act .ov-main{flex:1}
+ .ov-foot{padding:96px 16px 8px;background:linear-gradient(#1d222900,#1d22298f 112px,#1d2229b8)}.ov-head{flex-direction:column;align-items:stretch;gap:12px;padding-bottom:8px}.ov-copy h1{font-size:20px;line-height:28px}.ov-copy p{font-size:14px;line-height:20px;min-height:40px}.ov-act{align-items:flex-start}.ov-pick{flex:1 1 0;width:auto;min-width:0}.ov-pick b{font-size:14px}.ov-pick span{font-size:12px;line-height:16px}
  .ov-row{flex-wrap:wrap}.ov-names{order:-1;flex:1 0 100%}.ov-names .ov-txt{padding:0 10px;font-size:13px}.ov-time{margin-right:auto}.ov-stick{left:16px;bottom:324px}
 }
 @media(max-width:700px){.ov-foot[data-plain]{padding:80px 16px 16px;background:linear-gradient(#1d222900,#1d22298f 96px,#1d2229b8)}.ov-story{top:12px;padding:12px 20px 16px}.ov-story h1{font-size:18px;line-height:24px}.ov-story p{font-size:14px;line-height:20px;min-height:40px}}

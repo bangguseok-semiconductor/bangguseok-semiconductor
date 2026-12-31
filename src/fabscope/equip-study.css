@@ -11,7 +11,7 @@
 .equip-id{padding:0 0 var(--sp-4);border-bottom:1px solid var(--c-line)}
 .equip-id b{display:block;color:var(--c-ink);font-size:var(--fs-heading);font-weight:var(--fw-bold);line-height:1.4}.equip-id span{color:var(--c-ink-2);font-size:var(--fs-ui)}
 .shell-page .equip-id p{margin:var(--sp-2) 0 0!important;font-size:var(--fs-ui);line-height:1.65}
-.equip-gap{display:grid;gap:var(--sp-2);padding:var(--sp-4) 0 0;color:var(--c-ink-2);font-size:var(--fs-ui)}
+.equip-gap{display:grid;gap:var(--sp-2);width:100%;margin-bottom:4px;color:var(--c-ink-2);font-size:var(--fs-ui)}
 .equip-parts ul{margin:var(--sp-3) 0 0;padding:0;list-style:none}
 .equip-parts li>button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:36px;padding:8px 12px;border:0;border-radius:var(--r-sm);background:transparent;color:var(--c-ink-2);font:inherit;font-size:var(--fs-ui);text-align:left;cursor:pointer}
 .equip-parts li>button:hover{background:var(--c-hover);color:var(--c-ink)}.equip-parts li>button[aria-pressed=true]{background:var(--c-selected);color:var(--c-ink);font-weight:var(--fw-semibold)}
@@ -25,3 +25,16 @@
 .shell-page.equip-study .shell-left .equip-id p{margin:var(--sp-2) 0 0!important}
 /* 작은 그림에서는 글자가 읽히지 않아 그림만 남겨요. 설명은 바로 아래 글에 있어요 */
 .equip-fig svg text{display:none}
+
+/* 부품 알아보기: 번호 순서대로. 지금 보는 부품만 설명이 펼쳐지고, 다음 버튼은 늘 같은 자리에 있어요 */
+.equip-cap{display:flex;align-items:baseline;justify-content:space-between;padding-top:var(--sp-4)}.shell-page.equip-study .shell-left .equip-cap h2{margin:0!important;color:var(--c-ink);font-size:var(--fs-ui)!important;font-weight:var(--fw-semibold)!important;line-height:20px!important}.equip-cap span{color:var(--c-muted);font-size:var(--fs-ui);font-variant-numeric:tabular-nums}
+.shell-page .equip-parts .equip-cap+ul{margin-top:8px}
+.equip-parts li>button>span{flex:1;min-width:0}.equip-parts li>button>i{display:grid;place-items:center;flex:none;width:20px;height:20px;border-radius:50%;background:var(--c-hover);color:var(--c-ink-2);font-size:12px;font-style:normal;font-weight:var(--fw-semibold);line-height:20px}
+.equip-parts li[data-on]>button>i{background:var(--c-ink);color:var(--c-surface)}
+.equip-parts li:has(>button>i) .equip-part{padding-left:40px}
+.equip-rest{margin-top:8px}.equip-rest summary{height:36px;padding:0 12px;border-radius:var(--r-sm);color:var(--c-ink-2);font-size:var(--fs-ui);line-height:36px;cursor:pointer}.equip-rest summary:hover{background:var(--c-hover)}.equip-parts .equip-rest ul{margin-top:0}
+.equip-parts{padding-bottom:var(--sp-4)}
+.shell-page.equip-study .shell-left:has(.equip-next):not(:has(.lesson-nav-menu)){display:flex!important;flex-direction:column}.shell-left:has(.equip-next)>*{flex:none}
+.equip-next{position:sticky;bottom:calc(var(--sp-6)*-1);z-index:1;margin:auto calc(var(--sp-4)*-1) calc(var(--sp-6)*-1);padding:12px var(--sp-4) 16px;border-top:1px solid var(--c-line);background:var(--c-surface)}
+.shell-page.equip-study .shell-left .equip-next p{margin:0 0 8px!important;color:var(--c-ink);font-size:var(--fs-ui)}.equip-next button{width:100%}
+.equip-parts li{scroll-margin:16px 0 88px}

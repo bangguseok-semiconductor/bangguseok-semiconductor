@@ -182,7 +182,7 @@ export function Guide({ k, close, change, free, slide }: { k: number; close: () 
   useLayoutEffect(() => {
     const el = dialog.current!
     el.show()
-    el.focus()
+    el.focus({ preventScroll: true })
     return () => el.close()
   }, [])
   useEffect(() => () => quiet(), [])

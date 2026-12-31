@@ -48,6 +48,40 @@ export function Preview({ id }: { id: string }) {
   return <canvas width={540} height={356} ref={ref} />
 }
 /** 지금 보이는 부품마다 이름표 자리(보이는 넓이의 가운데). 서로 겹치면 넓은 부품만 남겨요 */
+/** 고른 부품 하나의 이름표: 가장 크게 보이는 덩어리 바로 위에 놓아서 부품을 가리지 않아요 */
+function chosenPin(r: ReturnType<typeof draw>, d: number, name: string) {
+  const s = 3,
+    w = Math.floor(r.w / s),
+    h = Math.floor(r.h / s),
+    on = new Uint8Array(w * h)
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (r.keys[r.hit[y * s * r.w + x * s]] === name) on[y * w + x] = 1
+  let best = { n: 0, x: 0, top: 0 }
+  for (let i = 0; i < on.length; i++) {
+    if (on[i] !== 1) continue
+    let n = 0,
+      sx = 0,
+      top = h
+    const heap = [i]
+    on[i] = 2
+    while (heap.length) {
+      const j = heap.pop()!,
+        x = j % w,
+        y = (j / w) | 0
+      n++
+      sx += x
+      if (y < top) top = y
+      /* 가는 고리나 관도 한 덩어리로 보게 조금 떨어진 곳까지 이어요 */
+      for (let b = Math.max(0, y - 4); b <= Math.min(h - 1, y + 4); b++)
+        for (let a = Math.max(0, x - 4); a <= Math.min(w - 1, x + 4); a++)
+          if (on[b * w + a] === 1) {
+            on[b * w + a] = 2
+            heap.push(b * w + a)
+          }
+    }
+    if (n > best.n) best = { n, x: sx / n, top }
+  }
+  return best.n ? [{ id: name, text: name, x: (best.x * s) / d, y: Math.max(20, (best.top * s) / d - 22) }] : []
+}
 function partPins(r: ReturnType<typeof draw>, d: number) {
   const sum = new Map<number, [number, number, number]>()
   for (let y = 0; y < r.h; y += 3)
@@ -125,7 +159,8 @@ export function Stage({ v, model: m, labels, time, onPick, camera: cam, setCamer
       const now = posed()
       const r = (raster.current = draw(c.getContext('2d')!, now?.live ?? m, v, view(), now?.raw ?? raw))
       if (v.detail) {
-        place(labels ? partPins(r, d) : [])
+        /* 이름표를 꺼 두어도 고른 부품의 이름은 보여 줘요 */
+        place(labels ? partPins(r, d) : v.part ? chosenPin(r, d, v.part) : [])
         return
       }
       const ps = m.anchors
@@ -274,7 +309,9 @@ export function Stage({ v, model: m, labels, time, onPick, camera: cam, setCamer
       if (
         (v.cut || v.xray || v.exploded > 0) &&
         (['cvd', 'pvd', 'etch'].includes(kind) || v.id === 'PEALD-300') &&
-        !v.removed.includes('웨이퍼')
+        !v.removed.includes('웨이퍼') &&
+        /* 방이 여러 개인 장비는 가운데가 로봇 자리라서 플라즈마를 그리지 않아요 */
+        !m.parts.includes('진공 이송실')
       ) {
         const y = 1.43 + v.exploded * 0.56
         const [x0, y0] = point([0, y, 0])
@@ -374,7 +411,7 @@ export function Stage({ v, model: m, labels, time, onPick, camera: cam, setCamer
         <canvas ref={moving} className="anim" width={Math.round(W * 1.3)} height={Math.round(H * 1.3)} />
       )}
       <canvas ref={active} className="anim" width={W * 2} height={H * 2} />
-      {labels &&
+      {(labels || (v.detail && v.part)) &&
         !cam.walk &&
         pills.map((a) =>
           v.detail ? (

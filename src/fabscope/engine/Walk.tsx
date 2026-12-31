@@ -1,4 +1,5 @@
 import { partNote } from './partNote.ts'
+import { keyParts, learnWhat, partRole } from './partRole.ts'
 import { fabHost, findDialog, realTarget } from './host.ts'
 import { SoundButton, useRoom, ohtSound, quiet } from './sound.tsx'
 import { optics, lighting } from './optical.ts'
@@ -354,8 +355,16 @@ export function Walk({
     operating.current = -1
     control(-1)
   }
-  function openDoor() {
-    jump(near, access === near ? 'station' : 'open')
+  /* 장비 배우기: 장비 앞으로 다가가면서 부품을 벌려 놓은 화면으로 넘어가요 */
+  const opening = useRef(0)
+  useEffect(() => () => clearTimeout(opening.current), [])
+  function study(name = '') {
+    if (opening.current) return
+    keys.current.clear()
+    const go = () => exit(list[near], true, name)
+    if (calm()) return go()
+    fly(facing(near, 'open'), { len: 0.6 })
+    opening.current = window.setTimeout(go, 620)
   }
   function zoomBy(k: number) {
     if (follow.current) {
@@ -438,7 +447,7 @@ export function Walk({
         if (k === 'f') launch(near)
         if (k === 'g') startLine()
         if (k === '0') jump(1, 'enter')
-        if (k === 'e') openDoor()
+        if (k === 'e') study()
         if (k === 'o') (follow.current ? leaveChase : chaseOn)()
         if (/^[1-8]$/.test(k)) jump(+k - 1)
       }
@@ -524,7 +533,8 @@ export function Walk({
       frame = requestAnimationFrame(loop)
       const dt = Math.min(0.095, (now - last) / 1000)
       last = now
-      const { clientWidth: w, clientHeight: h } = root.current!
+      if (!root.current) return
+      const { clientWidth: w, clientHeight: h } = root.current
       if (!w || !h) return
       if (fabHost.asleep && fabHost.ready) {
         quiet()
@@ -773,7 +783,6 @@ export function Walk({
   }, [near, following])
   const name = part || get(list[near]).name
   const title = (i: number) => (list[i] === order[i] ? profiles[i].name : get(list[i]).name)
-  const details = () => exit(list[near], true, world.parts.includes(part) ? part : '')
   const full = active === 8
   /* 옆 판은 처음 열릴 때만 미끄러져 들어와요 */
   const shown = useRef(false)
@@ -864,21 +873,9 @@ export function Walk({
             </button>
             <small>{names[near]}</small>
             <h3>{name}</h3>
-            <p>{part ? partNote[part] || '설비 상세에서 부품을 돌리고 떼어 볼 수 있어요.' : '부품을 누르거나 아래에서 골라 보세요.'}</p>
-            {access === near && (
-              <select
-                aria-label="구성 부품 선택"
-                value={world.parts.includes(part) ? part : ''}
-                onChange={(e) => highlight(e.target.value)}
-              >
-                <option value="">부품 선택</option>
-                {world.parts.map((n) => (
-                  <option key={n}>{n}</option>
-                ))}
-              </select>
-            )}
-            <button className="wDetail" onClick={details}>
-              설비 상세와 분해도
+            <p>{partRole(near, part) || partNote[part] || '장비 배우기에서 이 부품을 돌려 보고 떼어 볼 수 있어요.'}</p>
+            <button className="wDetail" onClick={() => study(world.parts.includes(part) ? part : '')}>
+              이 장비의 부품 모두 배우기
             </button>
           </div>
         )}
@@ -930,14 +927,18 @@ export function Walk({
             </div>
             {active < 0 && (
               <div className="ov-act">
-                <button className="ov-main" onClick={() => launch(near)}>
-                  공정 보기
+                {/* 누르기 전에 무엇을 배우는지 알 수 있게 이름 아래에 한 줄씩 적어요 */}
+                <button className="ov-pick" data-main="" onClick={() => launch(near)}>
+                  <b>공정 배우기</b>
+                  <span>{learnWhat[near]}</span>
                 </button>
-                <button className="ov-txt" aria-pressed={access === near} onClick={openDoor}>
-                  내부 보기
+                <button className="ov-pick" onClick={() => study()}>
+                  <b>장비 배우기</b>
+                  <span>{list[near] === order[near] ? `부품 ${keyParts[near].length}개가 하는 일` : '부품이 하는 일'}</span>
                 </button>
-                <button className="ov-txt" onClick={chaseOn}>
-                  운반 보기
+                <button className="ov-pick" onClick={chaseOn}>
+                  <b>운반 보기</b>
+                  <span>웨이퍼 통이 오가는 길</span>
                 </button>
               </div>
             )}

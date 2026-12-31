@@ -252,7 +252,7 @@ function FreeView({ lesson, bay, full, close, change, onBay, slide, learn }: Pro
   useLayoutEffect(() => {
     const el = dialog.current!
     el.show()
-    el.focus()
+    el.focus({ preventScroll: true })
     return () => el.close()
   }, [])
   useEffect(() => {

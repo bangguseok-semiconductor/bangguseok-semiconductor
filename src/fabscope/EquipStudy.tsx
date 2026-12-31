@@ -16,13 +16,16 @@ import {profiles} from './engine/process.ts';
 import {fabHost,type Equip} from './engine/host.ts';
 import {bayLessons} from './fabLessons';
 import {looks} from './engine/journey.ts';
+import {keyParts,partRole} from './engine/partRole.ts';
 import {equipLesson} from './equipSteps';
 
-/* 장비 하나를 보면서 바로 공부하는 화면. 가운데 3D 장비와 위아래 도구 막대는 라인 엔진이 그리고,
-   여기서는 양옆 패널만 얹어요. 왼쪽: 공정 단계 · 구성 부품, 오른쪽: 메모 · AI.
-   웨이퍼가 통에서 나와 → 공정을 거쳐 → 다시 통에 담기는 흐름을 왼쪽 그림과 가운데 장비가 같은 시계로 보여 줘요. */
+/* 장비 배우기: 장비 하나를 부품으로 벌려 놓고, 핵심 부품을 하나씩 눌러 하는 일을 배우는 화면. 가운데 3D 장비와 위아래 도구 막대는 라인 엔진이 그리고,
+   여기서는 양옆 패널만 얹어요. 왼쪽: 부품 알아보기 · 작동 순서, 오른쪽: 메모 · AI.
+   작동 순서에서는 웨이퍼가 통에서 나와 → 공정을 거쳐 → 다시 통에 담기는 흐름을 왼쪽 그림과 가운데 장비가 같은 시계로 보여 줘요. */
 const reduced=()=>typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const BACK='라인으로 돌아가기';
+/* 이번에 눌러 본 부품. 다른 장비에 다녀와도 남아 있어요 */
+const looked=new Map<string,Set<string>>();
 
 /* 통과 장비 사이를 오가는 웨이퍼 한 장 */
 function PodFigure({k,out,p}:{k:number;out:boolean;p:number}){
@@ -44,14 +47,14 @@ function Notes({id,name,profile,onQuiz}:{id:string;name:string;profile:ReactNode
 
 export default function EquipStudy({equip:e,profile,menu,hidden,onQuiz}:{equip:Equip;profile:ReactNode;menu?:ReactNode;hidden?:boolean;onQuiz?:(bay:number)=>void}){
  const lesson=useMemo(()=>equipLesson(e.step),[e.step]),shell=useLessonShell(),page=useRef<HTMLElement>(null);
- const[tab,setTab]=useState<'steps'|'parts'>(e.part?'parts':'steps'),[at,setAt]=useState(0),[playing,setPlaying]=useState(false);
+ const[tab,setTab]=useState<'steps'|'parts'>('parts'),[at,setAt]=useState(0),[playing,setPlaying]=useState(false);
  const clock=useRef(0),act=fabHost.equip!,shown=lesson?tab:'parts';
  const last=lesson?lesson.steps.length-1:0,found=lesson?lesson.steps.findIndex(s=>at<s.start+s.length):0,step=found<0?last:found,cur=lesson?.steps[step];
  const p=cur?Math.min(1,Math.max(0,(at-cur.start)/cur.length)):0,done=!!lesson&&at>=lesson.length-.02;
  const seek=useCallback((t:number)=>{clock.current=t;setAt(t)},[]);
- /* 들어오면 통에서 꺼내는 장면부터 끝까지 한 번 이어서 보여 줘요. 움직임을 줄인 기기에서는 멈춘 그림으로 */
- useEffect(()=>{setTab(e.part?'parts':'steps');const first=lesson?.steps.find(s=>s.kind==='in');if(!first){setPlaying(false);return}
-  if(reduced()||!e.acts){seek(first.start+first.length*(reduced()?.5:0));setPlaying(false)}else{seek(first.start);setPlaying(true)}},[e.id,lesson]);
+ /* 처음에는 벌려 놓은 부품부터. 작동 순서를 보다가 다른 공정으로 바꾸면 통에서 꺼내는 장면부터 끝까지 이어서 보여 줘요. 움직임을 줄인 기기에서는 멈춘 그림으로 */
+ useEffect(()=>{if(e.part||tab==='parts'){setTab('parts');setPlaying(false);return}const first=lesson?.steps.find(s=>s.kind==='in');if(!first){setPlaying(false);return}
+  if(reduced()||!e.acts){seek(first.start+first.length*(reduced()?.5:0));setPlaying(false)}else{seek(first.start);setPlaying(true);fabHost.flow=first.flow(0);act.play()}},[e.id,lesson]);
  const moment=useMemo(()=>lesson&&cur?.scene?frameAt(lesson.timeline,cur.scene(p)):null,[lesson,cur,p]);
  useLayoutEffect(()=>{fabHost.flow=e.acts&&cur?cur.flow(p):null},[cur,p,e.acts]);
  useEffect(()=>()=>{fabHost.flow=null},[]);
@@ -62,13 +65,20 @@ export default function EquipStudy({equip:e,profile,menu,hidden,onQuiz}:{equip:E
  useEffect(()=>{if(!playing||!lesson||hidden)return;let prev=performance.now(),raf=0;const end=e.acts?lesson.length-.02:lesson.steps[step].start+lesson.steps[step].length-.02;
   const tick=(now:number)=>{if(now-prev>=30){const dt=document.hidden?0:Math.min(.2,(now-prev)/1000);prev=now;clock.current=Math.min(end,clock.current+dt);setAt(clock.current);if(clock.current>=end){setPlaying(false);return}}raf=requestAnimationFrame(tick)};
   raf=requestAnimationFrame(tick);return()=>cancelAnimationFrame(raf)},[playing,lesson,hidden,e.acts,e.acts?0:step]);
- /* 3D 뷰 · X-Ray · 분해도로 바꾸면 웨이퍼 흐름은 그 자리에서 멈춰요 */
- const was=useRef(e.playing);
- useEffect(()=>{if(was.current&&!e.playing)setPlaying(false);was.current=e.playing},[e.playing]);
+ /* 겉모습 · 투시 · 분해로 바꾸면 웨이퍼 흐름은 그 자리에서 멈춰요 */
+ const was=useRef(e);
+ useEffect(()=>{if(was.current.id===e.id&&was.current.playing&&!e.playing)setPlaying(false);was.current=e},[e.id,e.playing]);
  /* 3D에서 부품을 누르면 왼쪽이 구성 부품으로 바뀌어요 */
  useEffect(()=>{if(e.part){setTab('parts');setPlaying(false)}},[e.part]);
- const list=useRef<HTMLUListElement>(null);
- useEffect(()=>{if(e.part&&shown==='parts')list.current?.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'})},[e.part,shown]);
+ const list=useRef<HTMLDivElement>(null);
+ useEffect(()=>{if(e.part&&shown==='parts')list.current?.querySelector('[aria-pressed=true]')?.parentElement?.scrollIntoView({block:'nearest'})},[e.part,shown]);
+ /* 핵심 부품을 차례로 보고, 나머지는 아래에 접어 둬요 */
+ const core=useMemo(()=>lesson&&e.acts?keyParts[lesson.k].filter(n=>e.parts.includes(n)):[],[lesson,e.acts,e.parts]),rest=useMemo(()=>e.parts.filter(n=>!core.includes(n)),[e.parts,core]);
+ if(!looked.has(e.id))looked.set(e.id,new Set());const seen=looked.get(e.id)!;if(e.part)seen.add(e.part);
+ const count=core.filter(n=>seen.has(n)).length,here=core.indexOf(e.part),next=here>=0&&here<core.length-1?core[here+1]:core.find(n=>!seen.has(n)),all=core.length>0&&count===core.length&&!(here>=0&&here<core.length-1);
+ const toParts=()=>{setTab('parts');setPlaying(false);if(tab!=='parts')act.explode()},toSteps=()=>{if(tab==='steps')return;setTab('steps');start(lesson!.steps.findIndex(s=>s.kind==='in'))};
+ const row=(n:string,i:number)=>{const on=e.part===n,off=e.removed.includes(n),text=(lesson&&e.acts?partRole(lesson.k,n):'')||e.note;return <li key={n} data-on={on||undefined}><button type="button" aria-pressed={on} onClick={()=>act.part(on?'':n)}>{i>0&&<i aria-label={seen.has(n)?`${i}번, 봤어요`:`${i}번`}>{seen.has(n)&&!on?<Icon name="check-lg" size={12}/>:i}</i>}<span>{n}</span>{off&&<small>떼어 냄</small>}</button>
+  {on&&<div className="equip-part">{text&&<p aria-live="polite">{text}</p>}<button type="button" className="equip-link" onClick={()=>act.detach(n)}>{off?'다시 붙이기':'떼어 보기'}</button></div>}</li>};
 
  /* 가운데 장비와 도구 막대가 패널에 가리지 않게, 남는 자리를 라인 엔진에 알려요 */
  const {left,right}=shell.collapsed;
@@ -88,9 +98,9 @@ export default function EquipStudy({equip:e,profile,menu,hidden,onQuiz}:{equip:E
    <section id="shell-panel-left" className="glb-guide shell-left">
     <div className="workbench-panel-title"><PanelToggle side="left"/><button className="shell-back" data-tip={BACK} data-tip-pos="bottom" onClick={()=>act.back()}><Icon name="chevron-left"/><span className="sr-only">{BACK}</span></button>
      {lesson?<><LessonTitle key={id} id={id} fallback={title}/><LessonNav current={id as NavLesson} area="8대 공정" onSwitch={n=>{const k=(bayLessons as readonly string[]).indexOf(n);if(k>=0)act.process(k)}}/></>:<h1 className="lesson-title">{title}</h1>}</div>
-    {lesson&&<div className="glb-tabbar"><div className="glb-tabs2" role="tablist" aria-label="보기"><button type="button" role="tab" aria-selected={tab==='steps'} onClick={()=>setTab('steps')}>공정 단계</button><button type="button" role="tab" aria-selected={tab==='parts'} onClick={()=>setTab('parts')}>구성 부품</button></div></div>}
+    {lesson&&<div className="glb-tabbar"><div className="glb-tabs2" role="tablist" aria-label="보기"><button type="button" role="tab" aria-selected={tab==='parts'} onClick={toParts}>부품 알아보기</button><button type="button" role="tab" aria-selected={tab==='steps'} onClick={toSteps}>작동 순서</button></div></div>}
     {shown==='steps'&&lesson&&cur?<>
-     <ol className="guide-items glb-steps" aria-label="공정 단계">{lesson.steps.map((s,i)=><li key={s.start}><button type="button" className={i===step?'active':''} aria-current={i===step?'step':undefined} onClick={()=>start(i)}><span>{String(i+1).padStart(2,'0')}</span>{s.title}</button></li>)}</ol>
+     <ol className="guide-items glb-steps" aria-label="작동 순서">{lesson.steps.map((s,i)=><li key={s.start}><button type="button" className={i===step?'active':''} aria-current={i===step?'step':undefined} onClick={()=>start(i)}><span>{String(i+1).padStart(2,'0')}</span>{s.title}</button></li>)}</ol>
      <article className="glb-stage-copy" aria-live="polite">
       <h2>{cur.title}</h2>
       <div className="equip-fig">{!moment?<PodFigure k={lesson.k} out={cur.kind==='out'} p={p}/>:moment.kind==='process'?<ModelCanvas key={lesson.k} f={moment.f} three={false} labels={false}/>:<Supplement m={moment} end={false}/>}
@@ -102,17 +112,20 @@ export default function EquipStudy({equip:e,profile,menu,hidden,onQuiz}:{equip:E
      <details className="glb-about"><summary>이 학습에 대해</summary><p>{lesson.intro}</p>
       <p className="glb-note">교육용 가상 장비예요. 움직임과 시간은 이해를 돕기 위한 모의 값이라 실제 장비 운전에는 쓸 수 없어요.</p>
       {src&&<><p className="glb-note"><b>참고한 공개 자료의 조건</b><br/>{src.evidence}<br/>{src.caveat}</p><ul className="glb-refs"><li><a href={src.url} target="_blank" rel="noreferrer">{src.source}<Icon name="box-arrow-up-right" className="trail"/></a></li></ul></>}</details>
-    </>:<div className="equip-parts" role={lesson?'tabpanel':undefined}>
-     <div className="equip-id"><b>{e.id}</b>{lesson&&<span>{e.name}</span>}<p>{e.desc}</p></div>
-     {e.exploded>0&&<label className="equip-gap">분해 간격<input type="range" min={.1} max={1.3} step={.1} value={e.exploded} onChange={x=>act.spread(+x.target.value)}/></label>}
-     <ul ref={list} aria-label="구성 부품">{e.parts.map(n=>{const on=e.part===n,off=e.removed.includes(n);return <li key={n}><button type="button" aria-pressed={on} onClick={()=>act.part(on?'':n)}>{n}{off&&<small>떼어 냄</small>}</button>
-      {on&&<div className="equip-part">{e.note&&<p>{e.note}</p>}<button type="button" className="equip-link" onClick={()=>act.detach(n)}>{off?'다시 붙이기':'떼어 보기'}</button></div>}</li>})}</ul>
-     <div className="equip-links">{e.removed.length>1&&<button type="button" className="equip-link" onClick={()=>act.assemble()}>모두 다시 붙이기</button>}
+    </>:<><div className="equip-parts" role={lesson?'tabpanel':undefined} ref={list}>
+     <div className="equip-id"><b>{e.name}</b><p>{core.length?'부품이 보이게 벌려 놓았어요. 번호대로 눌러 무슨 일을 하는지 알아보세요.':e.desc}</p></div>
+     {core.length>0?<><div className="equip-cap"><h2>핵심 부품</h2><span>{count} / {core.length}</span></div>
+      <ul aria-label="핵심 부품">{core.map((n,i)=>row(n,i+1))}</ul>
+      {rest.length>0&&<details className="equip-rest" key={rest.includes(e.part)?'on':'off'} open={rest.includes(e.part)}><summary>그 밖의 부품 {rest.length}개</summary><ul aria-label="그 밖의 부품">{rest.map(n=>row(n,0))}</ul></details>}</>
+      :<ul aria-label="구성 부품">{rest.map(n=>row(n,0))}</ul>}
+     <div className="equip-links">{e.exploded>0&&<label className="equip-gap">부품 사이 벌리기<input type="range" min={.1} max={1.3} step={.1} value={e.exploded} onChange={x=>act.spread(+x.target.value)}/></label>}
+      {e.removed.length>1&&<button type="button" className="equip-link" onClick={()=>act.assemble()}>모두 다시 붙이기</button>}
       {e.cycle!==null&&<button type="button" className="equip-link" onClick={()=>act.cycle()}>{e.cycle?'움직임 멈추기':'움직이는 모습 보기'}</button>}
       {e.step===8&&<button type="button" className="equip-link" onClick={()=>act.read()}>세정 · 계측 알아보기</button>}
       {e.alert&&<button type="button" className="equip-link" onClick={()=>act.diagnose()}>{e.alert} 진단하기</button>}
       <button type="button" className="equip-link" onClick={()=>act.list()}>다른 장비 보기</button></div>
-    </div>}
+    </div>
+    {core.length>0&&<div className="equip-next">{all&&<p>핵심 부품을 모두 봤어요.</p>}<button type="button" className="btn btn--primary" onClick={()=>all?toSteps():act.part(next!)}>{all?'움직이는 순서 보기':count?`다음: ${next}`:'첫 부품부터 보기'}</button></div>}</>}
    </section>
    <Notes key={id} id={id} name={title} profile={profile} onQuiz={lesson&&onQuiz?()=>onQuiz(lesson.k):undefined}/>
   </div>
