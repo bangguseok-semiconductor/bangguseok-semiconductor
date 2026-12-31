@@ -32,12 +32,17 @@ export type Shape = {
   color: number
   key: string
   finish?: number
+  /** 무늬가 쓰는 값(검사를 마친 칸 수 + 1) */
+  data?: number
   shine: boolean
   /** 라인에서 몇 번째 장비의 조각인지(1~8). 겉면을 걷어 낼 때 써요 */
   bay?: number
 }
+/** 부피가 있는 빛: 0 플라즈마 · 1 투명한 석영관 · 2 흐르는 기체 · 3 빛줄기. h는 높이의 반 */
+export type Glow = { kind: 0 | 1 | 2 | 3; at: V; r: number; h: number; color: number; power: number; lamp?: number }
 export type Model = {
   pieces: Shape[]
+  glow?: Glow[]
   emission?: { center: V; radius: number; half: number; intensity: number }
   anchors: Anchor[]
   parts: string[]
@@ -1818,12 +1823,15 @@ export function make(v: View): Model {
         b(u, yy, 0.962, 1.55, 0.393, 0.063, steel)
         mark(u, yy, 0.997, 1.524, 0.37, 9 + i)
         // Service conduits and the overhead connections on the rear of the tool.
+        const rear = pieces.length
         for (let j = 0; j < 4; j++) {
           const k = 0.92 + j * 0.121
           cy(k, 3.49, -1.39, 0.041, 3.61, j === 3 ? 0xe8eae8 : silver)
           for (const y of [2.67, 3.78, 4.06, 4.88]) cy(k, y, -1.39, 0.051, 0.061, j === 3 ? blue : steel)
         }
         for (const y of [3.6, 4.686]) b(1.1, y, -1.387, 0.544, 0.048, 0.146, steel)
+        /* 겉면을 걷을 때 뒤쪽 배관도 함께 치워서 속이 가려지지 않아요 */
+        for (let a = rear; a < pieces.length; a++) pieces[a].bay = i + 1
       }
       portion(start, x, 0.0, z, angle)
       if (!fp)

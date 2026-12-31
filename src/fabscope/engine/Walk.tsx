@@ -30,15 +30,15 @@ const intro = [
 ]
 const cap = (n: number, min: number, max: number) => Math.max(min, Math.min(n, max))
 /* 운반 설명: 통이 오고 → 꺼내 넣고 → 안에서 공정 → 다시 담고 → 다음 공정으로. 장면마다 제목 하나와 설명 하나만 보여 줘요 */
-const REST = 5.5
-const stay = (k: number) => {
+export const REST = 5.5
+export const stay = (k: number) => {
   const go = k === 0 ? 3 : k === 3 || k === 4 ? 9.5 : k === 1 ? 9 : 7,
     work = k === 0 || k === 6 ? 14 : 12,
     back = k === 7 ? 4 : k === 3 || k === 4 ? 9.5 : k === 1 ? 9 : 7
   return { go, work, back, all: go + work + back }
 }
 /** 통을 내려놓은 뒤 머문 시간(h) → 웨이퍼 여정의 지금 순간 */
-function flowAt(k: number, h: number): Flow {
+export function flowAt(k: number, h: number): Flow {
   const { go, work, back } = stay(k)
   if (h < go) return { k, stage: 'in', p: h / go }
   if (h < go + work) {
@@ -71,21 +71,21 @@ const story = (step: number, beat: number): Say =>
 type Look = [number, number, number, number, number, number]
 const doorway: Look = [1.3, 2.45, 3.9, 0, 1.1, 0.95]
 const inside: Look[] = [
-  [0.75, 2.2, 3.3, -0.45, 1.75, -0.3],
-  [0.75, 2.15, 2.9, -0.4, 1.7, -0.45],
-  [-0.25, 2.15, 2.0, -0.5, 1.25, -0.4],
-  [0.42, 1.95, 0.35, 0.02, 1.33, -1.7],
-  [0.5, 1.9, 0.35, 0.62, 1.33, -1.7],
-  [0.75, 2.35, 2.5, 0.25, 1.2, -0.2],
-  [0.55, 2.0, 2.4, 0.05, 1.55, -0.1],
-  [0.3, 2.35, 2.7, -0.05, 1.2, 0.2],
+  [0.4, 2.3, 2.55, -0.47, 1.62, -0.4],
+  [0.35, 2.35, 2.2, -0.42, 1.95, -0.45],
+  [0.0, 2.1, 1.7, -0.42, 1.32, -0.5],
+  [0.34, 1.98, -0.12, 0.0, 1.38, -1.78],
+  [0.22, 1.96, -0.1, 0.6, 1.38, -1.76],
+  [0.55, 2.25, 1.95, 0.1, 1.24, -0.25],
+  [0.72, 1.86, 1.62, 0.1, 1.83, -0.12],
+  [0.25, 2.2, 2.0, -0.04, 1.32, 0.14],
 ]
 const smooth = (x: number, a: number, b: number) => {
   const u = cap((x - a) / (b - a), 0, 1)
   return u * u * u * (u * (u * 6 - 15) + 10)
 }
 /** 통을 따라가던 눈이 웨이퍼를 따라 장비 안으로 들어갔다가 다시 나와요 */
-function witness(k: number, h: number, c: Camera, phone: boolean): Camera {
+export function witness(k: number, h: number, c: Camera, phone: boolean): Camera {
   const { go, work, all } = stay(k),
     near = smooth(h, 0, 2) * (1 - smooth(h, all - 1.8, all)),
     deep = smooth(h, go - 1.6, go + 0.9) * (1 - smooth(h, go + work - 0.8, go + work + 1.4))
@@ -474,11 +474,17 @@ export function Walk({
       /* 걷어 낸 장비의 속과 웨이퍼, 열린 통을 그 자리에 놓아요 */
       const s = station(h.flow.k),
         put = new T.Matrix4().makeRotationY(s.angle).setPosition(s.x, 0, s.z)
-      for (const p of journey(h.flow, true).pieces) {
+      const scene = journey(h.flow, true)
+      for (const p of scene.pieces) {
         if (!follow.current && p.key === 'FOUP') continue
         const own = /^(FOUP|웨이퍼)$/.test(p.key)
         m.pieces.push({ ...p, mat: p.mat.clone().premultiply(put), bay: own ? 0 : 99 })
       }
+      if (follow.current)
+        m.glow = scene.glow?.map((g) => {
+          const at = new T.Vector3(...g.at).applyMatrix4(put)
+          return { ...g, at: [at.x, at.y, at.z], power: g.power * (h.cut < 0.4 ? 1 : 0) }
+        })
       return m
     }
     if (useGPU) {

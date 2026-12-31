@@ -6,17 +6,22 @@ import { lighting } from './optical.ts'
 import { fingerprint } from './surfaces.ts'
 import type { Model, Shape, View } from './mesh.ts'
 import type { Camera } from './render.ts'
+import { station } from './line.ts'
 
 const TEXELS = 12,
   PER_ROW = 170,
-  NODE_ROW = 512
-const METAL = [3488319, 3754076, 6450291, 7437698, 8425882, 9016730, 10837036, 10989490, 11975614, 14781257]
+  NODE_ROW = 512,
+  CAR_ROWS = 24
+const METAL = [3488319, 3754076, 6450291, 7437698, 8425882, 9016730, 10837036, 10989490, 11975614, 14781257, 0xd0a85c, 0xdcb870]
 const GLASS = [2504505, 2571844, 4348516, 6767393, 9917709]
 const POD = [7951132, 9786893, 10975287, 11231506, 13206571, 13735468]
+const HOT = [0xff8b37, 0xff773d, 0xfb9257, 0xff7326, 0xffb45e, 0x8c6bed, 0xffd98f, 0x7fd4ff]
 /** 재질 표: [반사율, 거칠기, 표시] — 표시 1 금속 · 2 유리 · 4 웨이퍼 통(FOUP) · 8 스스로 빛남 */
 function finishOf(c: number): [number, number, number] {
   if (c === 16580607 || c === 13755370) return [0, 0.5, 8]
   if (c === 978824 || c === 4652972) return [0.018, 0.17, 8]
+  /* 뜨겁게 달아오른 부품: 스스로 빛나요 */
+  if (HOT.includes(c)) return [0.02, 0.6, 16]
   if (METAL.includes(c)) return c === 9016730 ? [0.433, 0.14, 1] : [c === 3488319 ? 0.148 : 0.273, 0.29, 1]
   if (GLASS.includes(c)) return [c === 9917709 ? 0.097 : 0.128, 0.105, 2]
   if (POD.includes(c)) return [0.077, 0.153, 4]
@@ -54,6 +59,7 @@ function writePiece(out: Float32Array, at: number, p: Shape, part: string, rects
   for (let i = 0; i < 24; i++) out[k + 20 + i] = rects ? rects[i] : 0
   out[k + 44] = flags
   out[k + 45] = p.bay || 0
+  out[k + 46] = p.data || 0
 }
 function extent(p: Shape) {
   const m = p.mat.elements,
@@ -168,6 +174,48 @@ uniform sampler2DArray uPrints;
 uniform vec3 uEye; uniform vec2 uSize; uniform float uPix, uPlane; uniform bool uMirror, uLit, uPrinted; uniform int uTrace;
 #define sat(x) clamp(x, 0.0, 1.0)
 struct Hit { vec3 n; vec3 rgb; float f0, rough, ao; bool glow; };
+uniform bool uFree; uniform float uFacing; uniform vec3 uClear; uniform vec4 uLamp; uniform vec3 uLampColor;
+
+/* 스튜디오처럼 부드러운 둘레 빛. 움직이는 장비 속은 광선을 쏘지 않고 이 빛만 비춰서 자글거리지 않아요 */
+vec3 studio(vec3 r, float rough){
+  float y = r.y;
+  vec3 c = y > 0.0 ? mix(vec3(168, 175, 181), vec3(226, 231, 234), smoothstep(.05, .8, y)) : mix(vec3(150, 157, 163), vec3(92, 99, 107), sat(-y * 1.7));
+  float side = dot(normalize(r.xz + 1e-5), vec2(.52, .854)), w = .1 + rough * .55;
+  c += vec3(66, 68, 70) * smoothstep(1.0 - w * 1.6, 1.0, side) * (1.0 - abs(y) * .6);
+  c -= vec3(58, 56, 53) * smoothstep(1.0 - w * 2.6, 1.0, -side) * (1.0 - abs(y) * .5);
+  c += vec3(40, 41, 42) * smoothstep(1.0 - w, 1.0, dot(r.xz, vec2(-.93, .36)) / max(length(r.xz), 1e-4)) * (1.0 - abs(y));
+  return c;
+}
+float line(float v, float w, float e){ return 1.0 - smoothstep(w - e, w + e, abs(v)); }
+/* 웨이퍼 겉: 공정을 거칠수록 막의 색과 칩 무늬가 생겨요. q는 -1~1, e는 한 화소의 크기 */
+vec3 wafer(int kind, vec2 q, float e, float look, float done, out float shine){
+  float rr = length(q); shine = 1.0;
+  vec3 film = kind == 0 ? vec3(176, 184, 190) : kind == 1 ? vec3(92, 122, 196) : kind == 2 ? vec3(196, 118, 136) : kind == 3 ? vec3(74, 116, 150) : kind == 4 ? vec3(138, 118, 206) : kind == 5 ? vec3(206, 132, 72) : vec3(120, 136, 158);
+  /* 얇은 막은 보는 각도에 따라 색이 조금씩 흘러요 */
+  vec3 tint = .5 + .5 * cos(6.283 * (look * 1.15 + rr * .22 + vec3(0, .33, .67)));
+  vec3 c = film * (kind == 0 ? vec3(1) : mix(vec3(1), .68 + .62 * tint, .42));
+  if (kind == 0) return c;
+  if (kind >= 2) {
+    const float N = 5.5;
+    vec2 g = q * N, id = floor(g), f = fract(g); float ee = e * N;
+    vec2 far = max(abs(id), abs(id + 1.0)) / N; bool whole = length(far) < .965;
+    float street = max(line(min(f.x, 1.0 - f.x), .035, ee * .7), line(min(f.y, 1.0 - f.y), .035, ee * .7));
+    float fine = sat(1.0 - ee * 4.0);
+    if (whole) {
+      vec2 a = abs(f - vec2(.33, .62)) - vec2(.17, .2), b = abs(f - vec2(.72, .66)) - vec2(.13, .18), o = abs(f - vec2(.5, .24)) - vec2(.34, .11);
+      float A = 1.0 - smoothstep(-ee, ee, max(a.x, a.y)), B = 1.0 - smoothstep(-ee, ee, max(b.x, b.y)), O = 1.0 - smoothstep(-ee, ee, max(o.x, o.y));
+      c = mix(c, c * 1.2 + 8.0, A * .8); c = mix(c, c * .74, B * .8); c = mix(c, c * .86 + vec3(22, 16, 2), O * .8);
+      float s = .5 + .5 * sin(f.y * 90.0); c *= 1.0 + (s - .5) * .22 * O * sat(1.0 - ee * 30.0);
+      if (kind == 6 && done >= 0.0) {
+        vec2 z = floor((q + 1.0) * 1.5); float n = z.y * 3.0 + z.x;
+        if (n < done) c = mix(c, abs(id.x - 1.0) + abs(id.y + 2.0) < .5 || abs(id.x + 3.0) + abs(id.y - 1.0) < .5 ? vec3(226, 84, 66) : vec3(54, 186, 138), .72);
+      }
+    } else c *= .93;
+    c = mix(c, kind == 7 ? vec3(38, 44, 52) : vec3(206, 212, 216), street * (kind == 7 ? .95 : .62) * mix(.45, 1.0, fine));
+  }
+  return c;
+}
+
 vec4 grab(sampler2D t, int id, int k){ return texelFetch(t, ivec2((id % ${PER_ROW}) * ${TEXELS} + k, id / ${PER_ROW}), 0); }
 float baked(sampler2D t, int id, int face, vec3 l, vec3 h){
   vec4 r = grab(t, id, 5 + face);
@@ -181,6 +229,12 @@ float dots(vec2 p, float k){ p = fract(p * k) - .5; return dot(p, p); }
 Hit shade(sampler2D t, int id, vec3 P, vec3 d, float e, bool second, vec3 gx, vec3 gy){
   vec4 A = grab(t, id, 0), X = grab(t, id, 1), Y = grab(t, id, 2), Z = grab(t, id, 3), M = grab(t, id, 4);
   int type = int(A.w + .5), c = int(M.x), ta = int(M.y + .5), flags = int(grab(t, id, 11).x + .5);
+  if ((flags & 16) != 0) {
+    vec3 hot = vec3(float(c >> 16), float((c >> 8) & 255), float(c & 255));
+    Hit G; G.n = -d; G.f0 = .02; G.rough = .6; G.ao = 1.0; G.glow = true;
+    vec3 w = P - A.xyz; float face = type == 1 ? sat(-dot(normalize(w - Y.xyz * dot(w, Y.xyz) + 1e-6), d)) : second ? .7 : abs(dot(normalize(cross(gx, gy) + 1e-12), d));
+    G.rgb = hot * (.62 + .46 * face) + vec3(46, 34, 20) * face * face; return G;
+  }
   bool metal = (flags & 1) != 0, glass = (flags & 2) != 0, pod = (flags & 4) != 0;
   vec3 q = P - A.xyz, l = vec3(dot(q, X.xyz), dot(q, Y.xyz), dot(q, Z.xyz)), h = vec3(X.w, Y.w, Z.w), g = h - abs(l);
   float small = min(min(h.x, h.y), h.z);
@@ -190,12 +244,12 @@ Hit shade(sampler2D t, int id, vec3 P, vec3 d, float e, bool second, vec3 gx, ve
     ia = g.x < g.y ? 0 : 1; if (g.z < g[ia]) ia = 2;
     n[ia] = l[ia] >= 0.0 ? 1.0 : -1.0;
     float b = tile ? .00125 : min(small * .46, pod ? .036 : (small > .14 ? .013 : .0055));
-    if (b > .0002 && !second) { vec3 m = max(b - g, 0.0) * sign(l); if (dot(m, m) > 0.0) n = normalize(m); }
+    if (b > .0002 && !second) { vec3 m = max(b - g, 0.0) * sign(l); if (dot(m, m) > 0.0) n = normalize(mix(n, normalize(m), sat(b / max(e, 1e-6) * .7 - .3))); }
   } else if (type == 1) {
     float r = length(l.xz); vec3 side = vec3(l.x, 0, l.z) / max(r, 1e-9), top = vec3(0, l.y > 0.0 ? 1.0 : -1.0, 0);
     float o = abs(r - h.x), b = min(.005, small * .28); bool cap = g.y < o;
     ia = cap ? 1 : (abs(l.x) > abs(l.z) ? 0 : 2); n = cap ? top : side;
-    if (g.y < b && o < b) n = normalize(side * (b - o) + top * (b - g.y) + 1e-9);
+    if (g.y < b && o < b && !second) n = normalize(mix(n, normalize(side * (b - o) + top * (b - g.y) + 1e-9), sat(b / max(e, 1e-6) * .7 - .3)));
   } else { vec2 r = l.xy / max(length(l.xy), 1e-9); n = normalize(vec3(l.xy - r * (h.x - h.z), l.z)); ia = 2; }
   vec3 N = X.xyz * n.x + Y.xyz * n.y + Z.xyz * n.z; if (dot(d, N) > 0.0) N = -N;
   Hit H; H.n = N; H.f0 = M.z; H.rough = M.w; H.ao = 1.0; H.glow = false;
@@ -204,11 +258,35 @@ Hit shade(sampler2D t, int id, vec3 P, vec3 d, float e, bool second, vec3 gx, ve
   if (c == 978824 || c == 4652972) { H.rgb = vec3(93, 355, 216); return H; }
   bool lm = uLit && grab(t, id, 5).w > 0.0;
   float x;
-  if (!lm) x = N.y * .131 + .85;
+  if (!lm) x = uFree ? N.y * .12 + N.x * .035 + (N.z * uFacing) * .05 + .845 : N.y * .131 + .85;
   else if (type == 0) x = baked(t, id, ia * 2 + (l[ia] < 0.0 ? 1 : 0), l, h);
   else x = n.x * n.x * baked(t, id, n.x < 0.0 ? 1 : 0, l, h) + n.y * n.y * baked(t, id, n.y < 0.0 ? 3 : 2, l, h) + n.z * n.z * baked(t, id, n.z < 0.0 ? 5 : 4, l, h);
+  /* 겉면을 걷은 동안에는 닫힌 장비가 바닥에 남긴 그늘도 지워요 */
+  if (lm && tile && uClear.z > 0.0) { vec2 k = abs(P.xz - uClear.xy); x = mix(x, max(x, .84), uClear.z * smoothstep(2.9, 2.5, k.x) * smoothstep(3.1, 2.7, k.y)); }
   vec3 col = vec3(float(c >> 16), float((c >> 8) & 255), float(c & 255)); H.ao = x;
-  if (ia == 2 && ta > 0 && uPrinted) {
+  float side = type == 1 && ia != 1 ? 0.0 : 1.0;
+  if (type == 1 && ta >= 40) {
+    vec2 u = l.xz / h.x; float px = e / h.x / max(.12, abs(dot(d, N)));
+    if (ta < 50 && ia == 1) {
+      float shine, look = 1.0 - abs(dot(d, N)); col = wafer(ta - 40, u, px, look, grab(t, id, 11).z - 1.0, shine);
+      float rr = length(u); col *= 1.0 - .3 * smoothstep(.972 - px, .972 + px, rr);
+      col = mix(col, vec3(40), 1.0 - smoothstep(.026 - px, .026 + px, length(u - vec2(0, .985))));
+      H.rgb = col * x; H.f0 = ta == 40 ? .3 : .17; H.rough = .2; return H;
+    }
+    if (ta == 60 && ia == 1) {
+      /* 연마 패드: 동심원 홈과 격자 홈 */
+      float r1 = length(u), k = r1 * 26.0, ek = px * 26.0;
+      float a = line(abs(fract(k) - .5), .13, ek) * sat(1.3 - ek * 2.0);
+      vec2 g = abs(fract(u * 4.0) - .5); float b = max(line(g.x, .018, px * 4.0), line(g.y, .018, px * 4.0));
+      col *= 1.0 - .24 * a - .22 * b; col *= .94 + .08 * sin(r1 * 9.0);
+    }
+    if (ta == 61 && ia != 1) {
+      /* 세정 브러시: 오돌토돌한 돌기 */
+      float an = atan(l.z, l.x) * 7.0 / 6.283 * 2.0, yy = l.y / h.x * 2.4; vec2 g = fract(vec2(an + floor(yy) * .5, yy)) - .5;
+      float ee = px * 2.4, m = 1.0 - smoothstep(.3 - ee, .34 + ee, length(g)); col *= .8 + .24 * m;
+    }
+  }
+  if (ia == 2 && ta > 0 && ta < 40 && uPrinted) {
     vec2 uv = vec2(l.x / (2.0 * h.x) + .5, .5 - l.y / (2.0 * h.y));
     vec3 s;
     if (second) s = textureLod(uPrints, vec3(uv, float(ta - 1)), log2(max(1.0, e / (2.0 * h.x) * 512.0))).rgb;
@@ -306,21 +384,118 @@ void main(){
     float dn = dot(d, H.n), a = sat(1.0 - min(1.0, -dn)), fres = a * a * a * a * a * (1.0 - H.f0) * (1.0 - .61 * H.rough);
     bool floorHit = vP.y < .018 && H.n.y > .8;
     vec3 r = d - 2.0 * dn * H.n, m;
-    if (floorHit || (uTrace > 0 && H.f0 > .05) || (uTrace > 1 && a > .48)) {
+    vec4 S = grab(uSelf, vId, 0);
+    if (uFree) {
+      vec3 q = vP - S.xyz; m = studio(normalize(r * 2.2 + q * .55), H.rough) * mix(1.0, H.ao, .7);
+      /* 선반으로 깎은 원판: 빛이 부채꼴로 번져요 */
+      if (H.f0 > .1 && S.w > .5 && S.w < 1.5) {
+        vec4 Y = grab(uSelf, vId, 2); vec3 flatq = q - Y.xyz * dot(q, Y.xyz);
+        if (abs(dot(H.n, Y.xyz)) > .8) { vec3 u = normalize(flatq + 1e-6), w = normalize(d - Y.xyz * dot(d, Y.xyz) + 1e-6); float k = abs(dot(u, normalize(cross(w, Y.xyz) + w * .55))); m += (pow(k, 14.0) * 74.0 - 16.0) * vec3(1, 1, 1.02); }
+      }
+    } else if (floorHit || (uTrace > 0 && H.f0 > .05 && S.w < .5) || (uTrace > 1 && a > .48 && S.w < .5)) {
       if (floorHit) { m = texture(uFloor, gl_FragCoord.xy / uSize).rgb; m = m * m * 640.0; m *= mix(vec3(1), vec3(.69), step(291.0, m.r)); }
       else {
         int id; vec3 o = vP + H.n * 4e-4; float s = march(o, r, uTraceSkip(), id);
         if (id < 0) m = vec3(194, 200, 205);
-        else { m = shade(uPieces, id, o + r * s, r, uPix * (t + s), true, vec3(0), vec3(0)).rgb; if (m.r > 291.0) m *= .92; }
+        else { m = shade(uPieces, id, o + r * s, r, uPix * (t + s), true, vec3(0), vec3(0)).rgb; if (m.r > 291.0) m *= .92; m = mix(m, studio(r, H.rough), sat(s * H.rough * .9)); }
       }
       m = mix(m, H.ao * vec3(157, 168, 177), sat(H.rough * 1.97 - .025));
-    } else m = (sat(r.y * .5 + .5) * vec3(115, 110, 102) + vec3(98, 110, 123)) * H.ao;
-    if (r.y > .04) m += H.ao * min(1.0, r.y * 3.0) * sat(1.0 - abs(fract((vP.z + (5.21 - vP.y) * r.z / r.y - .866) * .5 + .5) - .5) / (H.rough * .44 + .06)) * vec3(84, 86, 87);
+    } else m = H.f0 > .1 ? studio(r, H.rough) * mix(1.0, H.ao, .75) : (sat(r.y * .5 + .5) * vec3(115, 110, 102) + vec3(98, 110, 123)) * H.ao;
+    if (r.y > .04 && !(uFree && H.f0 > .1)) m += H.ao * min(1.0, r.y * 3.0) * sat(1.0 - abs(fract((vP.z + (5.21 - vP.y) * r.z / r.y - .866) * .5 + .5) - .5) / (H.rough * .44 + .06)) * vec3(84, 86, 87);
     float F = fres + H.f0; if (H.f0 < .05) F *= .64; if (floorHit) F *= .574;
     if (H.f0 > .21) m *= vec3(.97, .991, 1.01);
     v = sqrt(max(mix(v * v, m * m, sat(F)), 0.0));
+    /* 플라즈마나 달아오른 히터가 둘레를 물들여요 */
+    if (uFree && uLamp.w > 0.0) { vec3 L = uLamp.xyz - vP; float q = dot(L, L); v += uLampColor * uLamp.w * (.35 + .65 * sat(dot(H.n, L) / sqrt(q + 1e-5))) / (1.0 + q * 16.0); }
   }
   outColor = vec4(grade(v), 1);
+}`
+
+/* 플라즈마 · 기체 · 빛줄기처럼 부피가 있는 빛, 그리고 석영관 같은 투명한 통 */
+const FX_VERT = /* glsl */ `
+precision highp float; in vec3 position; uniform mat4 viewMatrix, projectionMatrix; uniform vec3 uAt, uHalf; out vec3 vP;
+void main(){ vP = uAt + position * uHalf * vec3(2.0); gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }`
+const FX_FRAG = /* glsl */ `
+precision highp float; in vec3 vP; out vec4 outColor; uniform vec3 uEye, uAt, uHalf, uTint; uniform float uPower, uTime; uniform int uKind;
+#define sat(x) clamp(x, 0.0, 1.0)
+void main(){
+  vec3 o = (uEye - uAt) / uHalf, d = normalize(vP - uEye), D = d / uHalf;
+  float a = dot(D.xz, D.xz), b = dot(o.xz, D.xz), q = b * b - a * (dot(o.xz, o.xz) - 1.0);
+  if (q <= 0.0) discard;
+  q = sqrt(q); float inv = 1.0 / (abs(D.y) < 1e-6 ? 1e-6 : D.y), y0 = (-1.0 - o.y) * inv, y1 = (1.0 - o.y) * inv;
+  float t0 = (-b - q) / a, t1 = (q - b) / a, n = max(max(t0, min(y0, y1)), 0.0), f = min(t1, max(y0, y1));
+  if (uKind == 1) {
+    /* 석영: 앞뒤 벽의 가장자리만 살짝 보여요 */
+    float v = 0.0;
+    for (int i = 0; i < 2; i++) { float t = i == 0 ? t0 : t1; vec3 p = o + D * t; if (abs(p.y) > 1.0 || t < 0.0) continue; float c = abs(dot(normalize(vec3(p.x, 0, p.z)), d)); float e = pow(1.0 - c, 3.0); v += .055 + e * .6 + smoothstep(.965, 1.0, abs(p.y)) * .25 + smoothstep(.03, .0, abs(dot(normalize(p.xz), vec2(.76, .65)) - .97)) * .16 * float(1 - i); }
+    if (v <= 0.0) discard; v = min(v, .82) * uPower; outColor = vec4(uTint * v, v); return;
+  }
+  if (f <= n) discard;
+  float acc = 0.0, core = 0.0, step = (f - n) / 14.0;
+  for (int i = 0; i < 14; i++) {
+    vec3 p = o + D * (n + step * (float(i) + .5)); float r = length(p.xz), y = p.y;
+    float w;
+    if (uKind == 2) w = smoothstep(1.0, .2, r) * (.55 + .45 * sin(p.y * 9.0 + uTime * 7.0 + p.x * 3.0));
+    else if (uKind == 3) w = smoothstep(1.0, .55, r) * (.8 + .2 * p.y);
+    else w = smoothstep(1.0, .55, r) * pow(max(0.0, 1.0 - y * y), .55) * (.86 + .14 * sin(p.x * 6.0 + uTime * 2.1) * sin(p.z * 7.0 - uTime * 1.7));
+    acc += w; core += w * (1.0 - r * r);
+  }
+  float len = length(d * step); acc *= len * 9.0; core *= len * 9.0;
+  float k = 1.0 - exp(-acc * uPower), c2 = 1.0 - exp(-core * uPower * .8);
+  outColor = vec4(uTint * k + vec3(.3, .26, .3) * c2 * k, k * .55);
+}`
+/* 부품끼리 만나는 곳의 그늘과, 위에서 내려오는 빛이 가려진 그림자 */
+const QUAD = /* glsl */ `precision highp float; in vec3 position; void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }`
+const SHADE = /* glsl */ `
+precision highp float; precision highp sampler2D; out vec4 outColor;
+uniform sampler2D uDepth, uTop; uniform mat4 uInv, uView, uTopView; uniform vec2 uFull; uniform vec4 uBay; uniform float uFocal; uniform vec3 uEye;
+#define sat(x) clamp(x, 0.0, 1.0)
+vec3 world(vec2 uv){ float z = textureLod(uDepth, uv, 0.0).r; vec4 p = uInv * vec4(vec3(uv, z) * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
+void main(){
+  vec2 px = 1.0 / uFull, uv = (floor(gl_FragCoord.xy) * 2.0 + .5) * px;
+  float z0 = textureLod(uDepth, uv, 0.0).r; if (z0 >= .99999) { outColor = vec4(1); return; }
+  vec3 P = world(uv), l = P - world(uv - vec2(px.x, 0)), r = world(uv + vec2(px.x, 0)) - P, b = P - world(uv - vec2(0, px.y)), t = world(uv + vec2(0, px.y)) - P;
+  vec3 X = dot(l, l) < dot(r, r) ? l : r, Y = dot(b, b) < dot(t, t) ? b : t, N = normalize(cross(X, Y)); if (dot(N, uEye - P) < 0.0) N = -N;
+  float dist = length(P - uEye);
+  ivec2 c = ivec2(gl_FragCoord.xy) & 3; int m2 = c.x ^ c.y; float turn = float(((m2 & 1) << 3) | ((c.y & 1) << 2) | (m2 & 2) | ((c.y & 2) >> 1)) / 16.0;
+  const float R = .34; float sum = 0.0, reach = min(R * uFocal / dist, uFull.y * .22);
+  for (int i = 0; i < 16; i++) {
+    float a = (float(i) + turn) / 16.0, th = a * 6.2832 * 5.0 + turn * 6.2832, m = a * a * .9 + a * .1;
+    vec2 at = uv + vec2(cos(th), sin(th)) * m * reach * px; if (at.x < 0.0 || at.y < 0.0 || at.x > 1.0 || at.y > 1.0) continue;
+    vec3 v = world((floor(at * uFull) + .5) * px) - P; float vv = dot(v, v), vn = dot(v, N);
+    float f = max(R * R - vv, 0.0); sum += f * f * f * max((vn - .006 - dist * .0012) / (vv + .0012), 0.0) / (R * R * R * R * R * R);
+  }
+  float ao = max(0.0, 1.0 - sum * .043);
+  vec2 k = abs(P.xz - uBay.xy); float inBay = smoothstep(uBay.z + .5, uBay.z, k.x) * smoothstep(uBay.w + .7, uBay.w, k.y);
+  float dark = 0.0;
+  if (inBay > 0.0 && P.y < 2.7) {
+    float n = 0.0;
+    for (int i = 0; i < 12; i++) {
+      float a = (float(i) + turn) / 12.0, th = a * 6.2832 * 3.0 + turn * 6.2832; vec2 o = vec2(cos(th), sin(th)) * sqrt(a);
+      for (int j = 0; j < 2; j++) {
+        vec3 Q = P + vec3(o.x, 0, o.y) * (j == 0 ? .05 : .17); vec4 g = uTopView * vec4(Q, 1); vec2 w = g.xy * .5 + .5;
+        float top = textureLod(uTop, w, 0.0).r, gap = ((g.z * .5 + .5) - top) * 2.62;
+        n += gap > .022 ? (j == 0 ? 1.0 / (1.0 + gap * 3.0) : .85 / (1.0 + gap * .9)) : 0.0;
+      }
+    }
+    dark = n / 24.0 * (.25 + .75 * max(N.y, 0.0));
+  }
+  outColor = vec4(mix(mix(1.0, ao, .22), ao, inBay), 1.0 - dark * inBay, 0, 1);
+}`
+const MIX = /* glsl */ `
+precision highp float; precision highp sampler2D; out vec4 outColor; uniform sampler2D uColor, uShade, uDepth; uniform float uAmount; uniform vec2 uNearFar;
+float far(float z){ return uNearFar.x * uNearFar.y / (uNearFar.y - z * (uNearFar.y - uNearFar.x)); }
+void main(){
+  ivec2 q = ivec2(gl_FragCoord.xy); vec3 c = texelFetch(uColor, q, 0).rgb; ivec2 h = q / 2, last = textureSize(uShade, 0) - 1;
+  float z = far(texelFetch(uDepth, q, 0).r), w = 1e-4; vec2 s = vec2(1e-4);
+  ivec2 big = textureSize(uDepth, 0) - 1; ivec2 base = h - 2 + (q & 1);
+  for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) {
+    ivec2 p = clamp(base + ivec2(x, y), ivec2(0), last); float k = far(texelFetch(uDepth, min(p * 2, big), 0).r), g = max(0.0, 1.0 - abs(k - z) / (z * .05 + .01));
+    s += texelFetch(uShade, p, 0).rg * g; w += g;
+  }
+  s /= w; float a = mix(1.0, s.x, uAmount), d = mix(1.0, s.y, uAmount * .86), v = a * d;
+  /* 그늘은 검정이 아니라 차가운 회색으로 */
+  outColor = vec4(c * mix(vec3(.2, .225, .26), vec3(1), v), 1);
 }`
 
 export function gpuWalk(canvas: HTMLCanvasElement, model: Model, v: View) {
@@ -341,6 +516,7 @@ export function gpuWalk(canvas: HTMLCanvasElement, model: Model, v: View) {
   gl.info.autoReset = false
   const phone = Math.min(innerWidth, innerHeight) < 600
   // 화면 배율은 처음 한 번 정하고, 움직인다고 낮추지 않아요
+  let soft = true
   let ratio = phone ? Math.min(devicePixelRatio || 1, 2) : Math.min(2, Math.max(devicePixelRatio || 1, 1.5)),
     trace = phone ? 1 : 2
   const { order, nodes } = tree(model.pieces)
@@ -353,9 +529,9 @@ export function gpuWalk(canvas: HTMLCanvasElement, model: Model, v: View) {
     nodeData = new Float32Array(NODE_ROW * nodeRows * 4)
   nodes.forEach((n, i) => nodeData.set(n, i * 16))
   const branch = floats(NODE_ROW, nodeRows, nodeData)
-  const CAR = PER_ROW * 12
-  const carTable = new Float32Array(PER_ROW * TEXELS * 12 * 4),
-    carTex = floats(PER_ROW * TEXELS, 12, carTable)
+  const CAR = PER_ROW * CAR_ROWS
+  const carTable = new Float32Array(PER_ROW * TEXELS * CAR_ROWS * 4),
+    carTex = floats(PER_ROW * TEXELS, CAR_ROWS, carTable)
   const blank = new T.DataTexture(new Uint8Array([0]), 1, 1, T.RedFormat)
   blank.needsUpdate = true
   const noPrints = new T.DataArrayTexture(new Uint8Array(4), 1, 1, 1)
@@ -375,6 +551,10 @@ export function gpuWalk(canvas: HTMLCanvasElement, model: Model, v: View) {
     uTrace: { value: trace },
     uOpen: { value: 0 },
     uCut: { value: 9 },
+    uFacing: { value: 1 },
+    uClear: { value: new T.Vector3() },
+    uLamp: { value: new T.Vector4() },
+    uLampColor: { value: new T.Vector3() },
   }
   const material = (self: T.Texture, mirrored: boolean) =>
     new T.RawShaderMaterial({
@@ -388,6 +568,7 @@ export function gpuWalk(canvas: HTMLCanvasElement, model: Model, v: View) {
         uSelf: { value: self },
         uFloor: { value: mirrored ? blank : mirror.texture },
         uMirror: { value: mirrored },
+        uFree: { value: self !== solid },
       },
     })
   const depthOnly = (self: T.Texture) =>
@@ -406,8 +587,8 @@ void main(){ if (peeled(uSelf)) discard; c = vec4(0); }`,
   main.matrixWorldAutoUpdate = below.matrixWorldAutoUpdate = false
   const shapes = [
     new T.BoxGeometry(),
-    new T.CylinderGeometry(1, 1, 1, 32),
-    new T.TorusGeometry(1, 0.046, 8, 48),
+    new T.CylinderGeometry(1, 1, 1, phone ? 32 : 56),
+    new T.TorusGeometry(1, 0.046, phone ? 8 : 12, phone ? 48 : 80),
   ]
   type Group = { mesh: T.InstancedMesh; ids: T.InstancedBufferAttribute; keys: string[] }
   const trash: { dispose: () => void }[] = []
@@ -459,7 +640,47 @@ void main(){ if (peeled(uSelf)) discard; c = vec4(0); }`,
   const tally = (list: Shape[], spare = 0) => [0, 1, 2].map((k) => list.filter((p) => kind(p) === k).length + spare)
   const fixed = groups(tally(pieces), solid)
   fill(fixed, pieces)
-  const car = v.oht ? groups([1300, 900, 60], carTex) : []
+  const car = v.oht ? groups([2300, 1900, 240], carTex) : []
+  /* 속을 연 장비에만 쓰는 그늘 · 그림자 · 부피가 있는 빛 */
+  for (const g of car) g.mesh.layers.enable(1)
+  const heights = new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: VERT, fragmentShader: 'precision highp float; out vec4 c; void main(){ c = vec4(1); }', uniforms: { uPlane: shared.uPlane, uMirror: { value: false } } })
+  const TOP = 2.72,
+    above = new T.OrthographicCamera(-2.7, 2.7, 2.9, -2.9, 0.1, TOP)
+  above.layers.set(1)
+  above.up.set(0, 0, -1)
+  const topDepth = new T.DepthTexture(4, 4, T.UnsignedIntType)
+  const roof = new T.WebGLRenderTarget(phone ? 512 : 1024, phone ? 512 : 1024, { depthTexture: topDepth, generateMipmaps: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter })
+  const viewDepth = new T.DepthTexture(4, 4, T.UnsignedIntType)
+  const canvasPass = new T.WebGLRenderTarget(4, 4, { samples: phone ? 2 : 4, depthTexture: viewDepth, generateMipmaps: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter })
+  const shadePass = new T.WebGLRenderTarget(4, 4, { depthBuffer: false, generateMipmaps: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter })
+  const flat = new T.Camera(),
+    paper = new T.PlaneGeometry(2, 2)
+  const pass = (fragmentShader: string, uniforms: Record<string, T.IUniform>) => {
+    const m = new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: QUAD, fragmentShader, uniforms, depthTest: false, depthWrite: false }),
+      mesh = new T.Mesh(paper, m),
+      scene = new T.Scene()
+    mesh.frustumCulled = false
+    scene.add(mesh)
+    trash.push(m)
+    return { scene, u: uniforms }
+  }
+  const shadeStep = pass(SHADE, { uDepth: { value: viewDepth }, uTop: { value: topDepth }, uInv: { value: new T.Matrix4() }, uView: { value: new T.Matrix4() }, uTopView: { value: new T.Matrix4() }, uFull: { value: new T.Vector2() }, uBay: { value: new T.Vector4(0, 0, 2.3, 2.4) }, uFocal: { value: 1 }, uEye: shared.uEye })
+  const mixStep = pass(MIX, { uColor: { value: canvasPass.texture }, uShade: { value: shadePass.texture }, uDepth: { value: viewDepth }, uAmount: { value: 1 }, uNearFar: { value: new T.Vector2(0.066, 42) } })
+  const airGeo = new T.BoxGeometry(),
+    air = Array.from({ length: 6 }, () => {
+      const m = new T.RawShaderMaterial({
+        glslVersion: T.GLSL3, vertexShader: FX_VERT, fragmentShader: FX_FRAG, transparent: true, depthWrite: false,
+        blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor,
+        uniforms: { uEye: shared.uEye, uAt: { value: new T.Vector3() }, uHalf: { value: new T.Vector3(1, 1, 1) }, uTint: { value: new T.Vector3() }, uPower: { value: 1 }, uTime: { value: 0 }, uKind: { value: 0 } },
+      })
+      const mesh = new T.Mesh(airGeo, m)
+      mesh.frustumCulled = mesh.matrixAutoUpdate = false
+      mesh.visible = false
+      main.add(mesh)
+      trash.push(m)
+      return { mesh, u: m.uniforms }
+    })
+  trash.push(heights, paper, airGeo, roof, canvasPass, shadePass, topDepth, viewDepth)
   let closed = false
   lighting()
     .then((data) => {
@@ -509,6 +730,7 @@ void main(){ if (peeled(uSelf)) discard; c = vec4(0); }`,
     if (slow > 60) {
       if (trace > 1) trace = 1
       else if (ratio > 1.25) ratio = 1.25
+      else if (soft && shared.uOpen.value) soft = false
       else if (trace) trace = 0
       else ratio = Math.max(1, ratio - 0.25)
     }
@@ -554,10 +776,62 @@ void main(){ if (peeled(uSelf)) discard; c = vec4(0); }`,
         carTex.needsUpdate = true
         fill(car, list)
       }
+      const glow = shuttleNow.glow ?? []
+      shared.uLamp.value.w = 0
+      air.forEach(({ mesh, u }, i) => {
+        const g = glow[i]
+        mesh.visible = !!g
+        if (!g) return
+        u.uAt.value.set(...g.at)
+        u.uHalf.value.set(g.r, g.h, g.r)
+        u.uTint.value.set((g.color >> 16) / 255, ((g.color >> 8) & 255) / 255, (g.color & 255) / 255)
+        u.uPower.value = g.power
+        u.uKind.value = g.kind
+        u.uTime.value = (performance.now() / 1000) % 600
+        mesh.renderOrder = g.kind === 1 ? 3 : 2
+        if (g.lamp) {
+          shared.uLamp.value.set(g.at[0], g.at[1], g.at[2], g.lamp)
+          shared.uLampColor.value.copy(u.uTint.value).multiplyScalar(255)
+        }
+      })
+      const bay = shared.uOpen.value,
+        amount = bay ? Math.min(1, Math.max(0, (3.4 - shared.uCut.value) / 2)) : 0
+      shared.uFacing.value = bay > 4 ? -1 : 1
+      if (bay) shared.uClear.value.set(station(bay - 1).x, station(bay - 1).z, amount)
+      else shared.uClear.value.z = 0
       gl.setRenderTarget(mirror)
       gl.render(below, camera)
-      gl.setRenderTarget(null)
+      if (amount <= 0 || !soft) {
+        gl.setRenderTarget(null)
+        gl.render(main, camera)
+        return
+      }
+      const s = station(bay - 1)
+      above.position.set(s.x, TOP, s.z)
+      above.lookAt(s.x, 0, s.z)
+      above.updateMatrixWorld()
+      main.overrideMaterial = heights
+      gl.setRenderTarget(roof)
+      gl.clear()
+      gl.render(main, above)
+      main.overrideMaterial = null
+      if (canvasPass.width !== W || canvasPass.height !== H) {
+        canvasPass.setSize(W, H)
+        shadePass.setSize(Math.ceil(W / 2), Math.ceil(H / 2))
+      }
+      gl.setRenderTarget(canvasPass)
       gl.render(main, camera)
+      const u = shadeStep.u
+      u.uInv.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).invert()
+      u.uTopView.value.multiplyMatrices(above.projectionMatrix, above.matrixWorldInverse)
+      u.uFull.value.set(W, H)
+      u.uFocal.value = focal * ratio
+      u.uBay.value.set(s.x, s.z, 2.3, 2.7)
+      gl.setRenderTarget(shadePass)
+      gl.render(shadeStep.scene, flat)
+      mixStep.u.uAmount.value = amount
+      gl.setRenderTarget(null)
+      gl.render(mixStep.scene, flat)
     },
     /** 고른 부품만 색을 바꿔요. 장면을 다시 만들지 않아서 화면이 끊기지 않아요 */
     mark(part: string) {
