@@ -208,7 +208,7 @@ export function Guide({ k, close, change, free, slide }: { k: number; close: () 
   return (
     <dialog
       ref={dialog}
-      className={'processHMI guide' + (slide ? ' slide' : '')}
+      className={'processHMI gdPanel' + (slide ? ' slide' : '')}
       tabIndex={-1}
       aria-label={names[k] + ' 따라 배우기'}
       onCancel={(e) => {
