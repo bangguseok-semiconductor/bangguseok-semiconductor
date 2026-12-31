@@ -15,11 +15,11 @@ import {Icon} from '../Icon';
 
 /* 방진복 → 에어샤워 → 8대 공정을 한 화면으로 이어요. 두 3D 화면을 같이 띄워 두고, 문을 지나는 순간 바꿔서 끊기지 않아요. */
 const FabLine=lazy(()=>import('../fabscope/FabLine'));
-type P={solo?:boolean;start?:'gown'|'line';lineStart?:LineStart;menu?:ReactNode;onExit?:()=>void;onLesson?:(bay:number)=>void;onDiagnosis?:(code:string,name:string)=>void};
-export function FabTour({solo,start='gown',lineStart='line',menu,onExit,onLesson,onDiagnosis}:P){
+type P={solo?:boolean;/** 학습 화면이 위에 떠 있는 동안 쉬어요. 보던 자리는 그대로 남아요 */away?:boolean;start?:'gown'|'line';lineStart?:LineStart;menu?:ReactNode;onExit?:()=>void;onLesson?:(bay:number)=>void;onDiagnosis?:(code:string,name:string)=>void};
+export function FabTour({solo,away=false,start='gown',lineStart='line',menu,onExit,onLesson,onDiagnosis}:P){
  const[view,setView]=useState(start),[gownOn,setGownOn]=useState(start==='gown'),[lineOn,setLineOn]=useState(start==='line'),[stage,setStage]=useState<Stage>('gown'),[going,setGoing]=useState<number|null>(null),[guide,setGuide]=useState(0),[list,setList]=useState(false),[walkView,setWalkView]=useState(true),[panel,setPanel]=useState(false),[follow,setFollow]=useState(false),[wait,setWait]=useState(false),[study,setStudy]=useState<''|'info'|'memo'>(''),[note,setNote]=useState(()=>readLessonNote('cleanroom'));
  const scene=useRef<GownScene|null>(null),gownReady=useRef(false),back=useRef<'gown'|'air'|null>(null),lineRef=useRef(lineOn);lineRef.current=lineOn;
- fabHost.solo=!!solo;fabHost.asleep=view!=='line';fabHost.onWalkView=setWalkView;fabHost.onPanel=setPanel;fabHost.onFollow=setFollow;
+ fabHost.solo=!!solo;fabHost.asleep=view!=='line'||away;fabHost.onWalkView=setWalkView;fabHost.onPanel=setPanel;fabHost.onFollow=setFollow;
  useEffect(()=>()=>{fabHost.asleep=false;fabHost.ready=false;fabHost.onWalkView=fabHost.onPanel=fabHost.onFollow=undefined;fabHost.solo=false},[]);
  const needLine=()=>{if(!lineRef.current){lineRef.current=true;setLineOn(true)}};
  /* 갱의실이 뜨고 나면 라인을 뒤에서 미리 준비해요. 휴대폰은 다 입은 뒤에 */
@@ -30,9 +30,9 @@ export function FabTour({solo,start='gown',lineStart='line',menu,onExit,onLesson
   if(!a)return;if(i===2){needLine();setGoing(2);a.toLine()}else if(i===1)a.enterAir();else a.comeBack('gown',true)};
  const at=going??(view==='line'||stage==='toLine'||stage==='express'?2:stage==='gown'||stage==='back'&&scene.current?.backGoal==='gown'?0:1);
  const tabs=view==='gown'||walkView&&!follow;
- return <div className="fab-tour" data-panel={panel&&view==='line'||undefined}>
-  {lineOn&&<div className="fab-layer" style={view==='line'?undefined:{visibility:'hidden'}} aria-hidden={view!=='line'||undefined}><Suspense fallback={view==='line'?<div className="gown-load" role="status">라인을 준비하고 있어요</div>:null}><FabLine start={lineStart} onExit={onExit??(()=>go(0))} onLesson={onLesson??(()=>{})} onDiagnosis={onDiagnosis??(()=>{})}/></Suspense></div>}
-  {gownOn&&<GownTour hidden={view!=='gown'} guide={guide} onApi={a=>{scene.current=a;if(!a)gownReady.current=false}} onReady={()=>{gownReady.current=true;if(view==='line'&&scene.current)scene.current.paused=true;preload();toGown()}} onStage={s=>{setStage(s);if(s!=='gown'&&s!=='back')needLine()}} onWorn={n=>{if(n>5)needLine()}}
+ return <div className="fab-tour" data-panel={panel&&view==='line'||undefined} style={away?{visibility:'hidden'}:undefined}>
+  {lineOn&&<div className="fab-layer" style={view==='line'&&!away?undefined:{visibility:'hidden'}} aria-hidden={view!=='line'||away||undefined}><Suspense fallback={view==='line'?<div className="gown-load" role="status">라인을 준비하고 있어요</div>:null}><FabLine start={lineStart} onExit={onExit??(()=>go(0))} onLesson={onLesson??(()=>{})} onDiagnosis={onDiagnosis??(()=>{})}/></Suspense></div>}
+  {gownOn&&<GownTour hidden={view!=='gown'||away} guide={guide} onApi={a=>{scene.current=a;if(!a)gownReady.current=false}} onReady={()=>{gownReady.current=true;if(view==='line'&&scene.current)scene.current.paused=true;preload();toGown()}} onStage={s=>{setStage(s);if(s!=='gown'&&s!=='back')needLine()}} onWorn={n=>{if(n>5)needLine()}}
    lineReady={()=>{needLine();const ok=!!fabHost.ready;setWait(!ok);return ok}} onArrive={()=>{setWait(false);setGoing(null);setView('line');if(scene.current)scene.current.paused=true;fabHost.asleep=false;fabHost.enter?.()}} onSkipToLine={()=>{needLine();setView('line')}}/>}
   {tabs&&<header className="ov-top">
    <div className="ov-side">{view==='line'&&!solo&&<div className="ov-links ov-hide">{([['studio','설비 관찰'],['map','3D 전경'],['learn','공정 학습'],['trouble','이상 진단'],['analysis','데이터 분석'],['tools','설비 사전']] as const).map(([k,l])=><button key={k} type="button" className="ov-txt" onClick={()=>fabHost.nav?.(k)}>{l}</button>)}</div>}

@@ -1,0 +1,2 @@
+.solo-study{position:relative;z-index:1;min-height:100%;background:var(--c-canvas);color:var(--c-ink)}
+.solo-study::before{content:'';position:fixed;inset:0;z-index:-1;background:var(--c-canvas)}
