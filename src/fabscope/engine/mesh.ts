@@ -9,6 +9,10 @@ export type View = {
   cycle?: number
   /** 왼쪽에서 고른 공정 단계를 이 장비가 직접 움직여 보여 주는 중 */
   play?: boolean
+  /** 속을 연 장비 앞에 로드 포트를 남겨 둬요(웨이퍼 여정용) */
+  port?: boolean
+  /** 반송차에서 통만 빼고 그려요. 통은 여정 쪽에서 열어 보여 줘요 */
+  podless?: boolean
   floor: number
   id: string
   detail: boolean
@@ -29,6 +33,8 @@ export type Shape = {
   key: string
   finish?: number
   shine: boolean
+  /** 라인에서 몇 번째 장비의 조각인지(1~8). 겉면을 걷어 낼 때 써요 */
+  bay?: number
 }
 export type Model = {
   pieces: Shape[]
@@ -502,7 +508,11 @@ export function make(v: View): Model {
       part('대기 이송부 EFEM', [0, 0, 0.52])
       skid(x, z, w, 0.954, 0.796, Math.max(2, a.length))
       b(x, 0.921, z, w - 0.18, 0.078, 0.18, iron)
-      arm(x, 1.214, z + 0.151)
+      if (!v.port) arm(x, 1.214, z + 0.151)
+      else {
+        part('로드 포트', [0, 0, 0.6])
+        for (const p of a) port(p, p === -0.87)
+      }
       if (!open) {
         part('EFEM 외장', [0, 0, 1], true)
         b(x, 1.311, 1.814, w, 1.035, 0.087, shell)
@@ -1033,7 +1043,8 @@ export function make(v: View): Model {
         hmi(1.481, 1.161)
       }
     }
-    if ((i === 0 || i === 7) && !local && !open) port(0, false, true)
+    if ((i === 0 || i === 7) && v.port) part('로드 포트', [0, 0, 0.6])
+    if ((i === 0 || i === 7) && (v.port || (!local && !open))) port(0, false, true)
     return true
   }
 
@@ -1659,7 +1670,7 @@ export function make(v: View): Model {
       b(0, claw + 0.073, s * 0.227, 0.245, 0.032, 0.014, cyan)
     }
     key = 'FOUP'
-    pod(0, bottom, 0)
+    if (!v.podless) pod(0, bottom, 0)
     portion(start, x, 0, z, -angle)
   }
   if (v.car !== undefined) {
@@ -1787,6 +1798,7 @@ export function make(v: View): Model {
       inAccess = v.access === i
       if (inAccess) interior(t)
       else exterior(t)
+      for (let a = start; a < pieces.length; a++) pieces[a].bay = i + 1
       if (!order.includes(t.id) && !inAccess) {
         key = 'LP:' + i
         b(0, 0.459, 2.36, 0.57, 0.874, 0.45, grey)

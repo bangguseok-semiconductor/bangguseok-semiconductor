@@ -10,7 +10,7 @@ export default function LineBackdrop({moving,onReady}:{moving:boolean;onReady:()
  const canvas=useRef<HTMLCanvasElement>(null),run=useRef(moving),done=useRef(onReady);run.current=moving;done.current=onReady;
  useEffect(()=>{const c=canvas.current!;let raf=0,dead=false,gpu:ReturnType<typeof gpuWalk>|undefined,t=0,last=0,shown=0,w0=0,h0=0;
   const car=(s:number)=>make({...VIEW,car:s});
-  try{gpu=gpuWalk(c,make(VIEW),car(0),VIEW)}catch{return}
+  try{gpu=gpuWalk(c,make(VIEW),VIEW)}catch{return}
   const lost=()=>{dead=true;c.style.visibility='hidden'};c.addEventListener('webglcontextlost',lost);
   const loop=(now:number)=>{if(dead)return;raf=requestAnimationFrame(loop);const gap=now-last;if(gap<30||document.hidden)return;last=now;const w=c.clientWidth,h=c.clientHeight;if(!w||!h)return;
    const fresh=gpu!.lit(),still=!run.current&&shown>3&&w===w0&&h===h0;if(!fresh||still)return;

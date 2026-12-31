@@ -10,19 +10,31 @@ import {useLessonShell,setShellPanels,PanelToggle,ShellChips} from '../LessonShe
 import {Icon} from '../Icon';
 import {LessonNav,type NavLesson} from '../lessonNav';
 import {ModelCanvas} from './engine/ProcessHMI.tsx';
-import {RobotCell} from './engine/RobotCell.tsx';
 import {Supplement} from './engine/Progress.tsx';
 import {frameAt} from './engine/sequence.ts';
 import {profiles} from './engine/process.ts';
 import {fabHost,type Equip} from './engine/host.ts';
 import {bayLessons} from './fabLessons';
+import {looks} from './engine/journey.ts';
 import {equipLesson} from './equipSteps';
 
 /* 장비 하나를 보면서 바로 공부하는 화면. 가운데 3D 장비와 위아래 도구 막대는 라인 엔진이 그리고,
    여기서는 양옆 패널만 얹어요. 왼쪽: 공정 단계 · 구성 부품, 오른쪽: 메모 · AI.
-   단계를 누르면 왼쪽 그림과 가운데 장비가 같은 시계로 그 단계만 한 번 움직이고 멈춰요. */
+   웨이퍼가 통에서 나와 → 공정을 거쳐 → 다시 통에 담기는 흐름을 왼쪽 그림과 가운데 장비가 같은 시계로 보여 줘요. */
 const reduced=()=>typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const BACK='라인으로 돌아가기';
+
+/* 통과 장비 사이를 오가는 웨이퍼 한 장 */
+function PodFigure({k,out,p}:{k:number;out:boolean;p:number}){
+ const u=Math.min(1,Math.max(0,out?p/.74:(p-.22)/.78)),e=u*u*(3-2*u),go=out?1-e:e,empty=k===0&&!out,lift=out?Math.max(0,(p-.74)/.26):Math.max(0,1-p/.22),full=`#${(looks[Math.max(0,out?k:k-1)]).toString(16).padStart(6,'0')}`;
+ return <div className="phCanvas"><svg className="equip-pod" viewBox="0 0 300 180" role="img" aria-label={out?'장비에서 통으로 돌아가는 웨이퍼':'통에서 장비로 들어가는 웨이퍼'}>
+  <path d="M0 148H300" stroke="#ffffff2e"/><rect x="172" y="44" width="104" height="104" rx="6" fill="#2f363e" stroke="#ffffff3d"/><rect x="172" y="92" width="22" height="10" fill="#14181c"/>
+  <g transform={`translate(0 ${-lift*96})`}><rect x="26" y="66" width="74" height="70" rx="4" fill="#d1962c33" stroke="#d1962c"/><path d="M52 66V58H74V66" fill="none" stroke="#d1962c" strokeWidth="3"/>
+   {!(k===7&&out)&&[0,1,2,4,5].map(i=>!empty&&<rect key={i} x="34" y={76+i*10.5} width="58" height="3" rx="1.5" fill={full} opacity={k===0&&out?Math.min(1,Math.max(0,u*7-i)):1}/>)}</g>
+  <path d="M40 148V140H86V148" fill="#59626b"/>
+  {!empty&&!(k===7&&out)&&<rect x={34+go*165} y={107.5-13*Math.sin(Math.PI*Math.min(1,go*1.02))*.4-go*12-(go<.02?lift*96:0)} width="58" height="4" rx="2" fill={full} stroke="#f0852d" strokeWidth="1.5"/>}
+ </svg></div>;
+}
 
 function Notes({id,name,profile,onQuiz}:{id:string;name:string;profile:ReactNode;onQuiz?:()=>void}){
  const[note,setNote]=useState(()=>readLessonNote(id));
@@ -32,21 +44,27 @@ function Notes({id,name,profile,onQuiz}:{id:string;name:string;profile:ReactNode
 
 export default function EquipStudy({equip:e,profile,menu,hidden,onQuiz}:{equip:Equip;profile:ReactNode;menu?:ReactNode;hidden?:boolean;onQuiz?:(bay:number)=>void}){
  const lesson=useMemo(()=>equipLesson(e.step),[e.step]),shell=useLessonShell(),page=useRef<HTMLElement>(null);
- const[tab,setTab]=useState<'steps'|'parts'>('steps'),[step,setStep]=useState(0),[at,setAt]=useState(0),[playing,setPlaying]=useState(false);
- const clock=useRef(0),act=fabHost.equip!,cur=lesson?.steps[step],shown=lesson?tab:'parts';
- /* 처음에는 움직이지 않고 첫 단계의 마지막 모습만 보여 줘요 */
- const rest=useCallback((s?:{start:number;length:number})=>{clock.current=s?s.start+s.length*.7:0;setAt(clock.current)},[]);
- useEffect(()=>{setStep(0);setPlaying(false);setTab('steps');rest(lesson?.steps[0])},[e.id,lesson]);
- const moment=useMemo(()=>lesson?frameAt(lesson.timeline,at):null,[lesson,at]);
- useLayoutEffect(()=>{fabHost.frame=e.acts&&moment?.kind==='process'?moment.f:null},[moment,e.acts]);
- useEffect(()=>()=>{fabHost.frame=null},[]);
- const start=(i:number)=>{if(!lesson)return;const s=lesson.steps[i];setStep(i);
-  if(reduced())rest(s);else{clock.current=s.start;setAt(s.start);setPlaying(true)}
-  if(e.acts&&s.main){fabHost.frame=frameAt(lesson.timeline,clock.current).f;act.play()}};
- const toggle=()=>{if(playing)setPlaying(false);else if(cur&&at>=cur.start+cur.length-.05||!e.playing)start(step);else setPlaying(true)};
- useEffect(()=>{if(!playing||!cur||hidden)return;let prev=performance.now(),raf=0;const end=cur.start+cur.length-.02;
-  const tick=(now:number)=>{if(now-prev>=33){const dt=document.hidden?0:Math.min(.2,(now-prev)/1000);prev=now;clock.current=Math.min(end,clock.current+dt);setAt(clock.current);if(clock.current>=end){setPlaying(false);return}}raf=requestAnimationFrame(tick)};
-  raf=requestAnimationFrame(tick);return()=>cancelAnimationFrame(raf)},[playing,cur,hidden]);
+ const[tab,setTab]=useState<'steps'|'parts'>(e.part?'parts':'steps'),[at,setAt]=useState(0),[playing,setPlaying]=useState(false);
+ const clock=useRef(0),act=fabHost.equip!,shown=lesson?tab:'parts';
+ const last=lesson?lesson.steps.length-1:0,found=lesson?lesson.steps.findIndex(s=>at<s.start+s.length):0,step=found<0?last:found,cur=lesson?.steps[step];
+ const p=cur?Math.min(1,Math.max(0,(at-cur.start)/cur.length)):0,done=!!lesson&&at>=lesson.length-.02;
+ const seek=useCallback((t:number)=>{clock.current=t;setAt(t)},[]);
+ /* 들어오면 통에서 꺼내는 장면부터 끝까지 한 번 이어서 보여 줘요. 움직임을 줄인 기기에서는 멈춘 그림으로 */
+ useEffect(()=>{setTab(e.part?'parts':'steps');const first=lesson?.steps.find(s=>s.kind==='in');if(!first){setPlaying(false);return}
+  if(reduced()||!e.acts){seek(first.start+first.length*(reduced()?.5:0));setPlaying(false)}else{seek(first.start);setPlaying(true)}},[e.id,lesson]);
+ const moment=useMemo(()=>lesson&&cur?.scene?frameAt(lesson.timeline,cur.scene(p)):null,[lesson,cur,p]);
+ useLayoutEffect(()=>{fabHost.flow=e.acts&&cur?cur.flow(p):null},[cur,p,e.acts]);
+ useEffect(()=>()=>{fabHost.flow=null},[]);
+ const start=(i:number)=>{if(!lesson)return;const s=lesson.steps[i];if(e.part)act.part('');
+  if(reduced())seek(s.start+s.length*.6);else{seek(s.start+.001);setPlaying(true)}
+  if(e.acts&&!e.playing){fabHost.flow=s.flow(0);act.play()}};
+ const toggle=()=>{if(playing)setPlaying(false);else if(done)start(lesson!.steps.findIndex(s=>s.kind==='in'));else{if(e.acts&&!e.playing)act.play();setPlaying(true)}};
+ useEffect(()=>{if(!playing||!lesson||hidden)return;let prev=performance.now(),raf=0;const end=e.acts?lesson.length-.02:lesson.steps[step].start+lesson.steps[step].length-.02;
+  const tick=(now:number)=>{if(now-prev>=30){const dt=document.hidden?0:Math.min(.2,(now-prev)/1000);prev=now;clock.current=Math.min(end,clock.current+dt);setAt(clock.current);if(clock.current>=end){setPlaying(false);return}}raf=requestAnimationFrame(tick)};
+  raf=requestAnimationFrame(tick);return()=>cancelAnimationFrame(raf)},[playing,lesson,hidden,e.acts,e.acts?0:step]);
+ /* 3D 뷰 · X-Ray · 분해도로 바꾸면 웨이퍼 흐름은 그 자리에서 멈춰요 */
+ const was=useRef(e.playing);
+ useEffect(()=>{if(was.current&&!e.playing)setPlaying(false);was.current=e.playing},[e.playing]);
  /* 3D에서 부품을 누르면 왼쪽이 구성 부품으로 바뀌어요 */
  useEffect(()=>{if(e.part){setTab('parts');setPlaying(false)}},[e.part]);
  const list=useRef<HTMLUListElement>(null);
@@ -61,7 +79,7 @@ export default function EquipStudy({equip:e,profile,menu,hidden,onQuiz}:{equip:E
   const later=setTimeout(place,340);return()=>{clearTimeout(later);ob.disconnect();window.removeEventListener('resize',place)}},[left,right,shell.collapsed.sheet,shell.collapsed.wl,shell.collapsed.wr,e.id]);
  useEffect(()=>{fabHost.toggleWide=()=>setShellPanels(!(left&&right));fabHost.setWide?.(left&&right);return()=>{fabHost.toggleWide=undefined}},[left,right]);
 
- const id=lesson?.id??'cleanroom',title=lesson?.title??e.name,p=lesson&&profiles[lesson.k];
+ const id=lesson?.id??'cleanroom',title=lesson?.title??e.name,src=lesson&&profiles[lesson.k];
  return <main ref={page} className="glb-page lesson-workbench shell-page equip-study" {...shell.attrs} hidden={hidden}>
   <ShellChips leftId={lesson?id:undefined} left={title} right="메모 · AI"/>
   <button type="button" className="phone-back" aria-label={BACK} onClick={()=>act.back()}><Icon name="chevron-left" size={20}/></button>
@@ -71,19 +89,19 @@ export default function EquipStudy({equip:e,profile,menu,hidden,onQuiz}:{equip:E
     <div className="workbench-panel-title"><PanelToggle side="left"/><button className="shell-back" data-tip={BACK} data-tip-pos="bottom" onClick={()=>act.back()}><Icon name="chevron-left"/><span className="sr-only">{BACK}</span></button>
      {lesson?<><LessonTitle key={id} id={id} fallback={title}/><LessonNav current={id as NavLesson} area="8대 공정" onSwitch={n=>{const k=(bayLessons as readonly string[]).indexOf(n);if(k>=0)act.process(k)}}/></>:<h1 className="lesson-title">{title}</h1>}</div>
     {lesson&&<div className="glb-tabbar"><div className="glb-tabs2" role="tablist" aria-label="보기"><button type="button" role="tab" aria-selected={tab==='steps'} onClick={()=>setTab('steps')}>공정 단계</button><button type="button" role="tab" aria-selected={tab==='parts'} onClick={()=>setTab('parts')}>구성 부품</button></div></div>}
-    {shown==='steps'&&lesson&&cur&&moment?<>
+    {shown==='steps'&&lesson&&cur?<>
      <ol className="guide-items glb-steps" aria-label="공정 단계">{lesson.steps.map((s,i)=><li key={s.start}><button type="button" className={i===step?'active':''} aria-current={i===step?'step':undefined} onClick={()=>start(i)}><span>{String(i+1).padStart(2,'0')}</span>{s.title}</button></li>)}</ol>
      <article className="glb-stage-copy" aria-live="polite">
       <h2>{cur.title}</h2>
-      <div className="equip-fig">{moment.robot?<RobotCell s={moment.robot} k={lesson.k}/>:moment.kind==='process'?<ModelCanvas key={lesson.k} f={moment.f} three={false} labels={false}/>:<Supplement m={moment} end={false}/>}
-       <button type="button" className="equip-play" aria-label={playing?'멈추기':'이 단계 다시 보기'} onClick={toggle}><Icon name={playing?'pause-fill':'play-fill'} size={16}/></button></div>
+      <div className="equip-fig">{!moment?<PodFigure k={lesson.k} out={cur.kind==='out'} p={p}/>:moment.kind==='process'?<ModelCanvas key={lesson.k} f={moment.f} three={false} labels={false}/>:<Supplement m={moment} end={false}/>}
+       <button type="button" className="equip-play" aria-label={playing?'멈추기':done?'처음부터 다시 보기':'이어서 보기'} onClick={toggle}><Icon name={playing?'pause-fill':'play-fill'} size={16}/></button></div>
       <p>{cur.body}</p>
       {cur.key&&<p className="glb-key"><b>핵심</b>{cur.key}</p>}
       <dl className="glb-terms">{lesson.terms.map(([t,d])=><div key={t}><dt>{t}</dt><dd>{d}</dd></div>)}</dl>
      </article>
      <details className="glb-about"><summary>이 학습에 대해</summary><p>{lesson.intro}</p>
       <p className="glb-note">교육용 가상 장비예요. 움직임과 시간은 이해를 돕기 위한 모의 값이라 실제 장비 운전에는 쓸 수 없어요.</p>
-      {p&&<><p className="glb-note"><b>참고한 공개 자료의 조건</b><br/>{p.evidence}<br/>{p.caveat}</p><ul className="glb-refs"><li><a href={p.url} target="_blank" rel="noreferrer">{p.source}<Icon name="box-arrow-up-right" className="trail"/></a></li></ul></>}</details>
+      {src&&<><p className="glb-note"><b>참고한 공개 자료의 조건</b><br/>{src.evidence}<br/>{src.caveat}</p><ul className="glb-refs"><li><a href={src.url} target="_blank" rel="noreferrer">{src.source}<Icon name="box-arrow-up-right" className="trail"/></a></li></ul></>}</details>
     </>:<div className="equip-parts" role={lesson?'tabpanel':undefined}>
      <div className="equip-id"><b>{e.id}</b>{lesson&&<span>{e.name}</span>}<p>{e.desc}</p></div>
      {e.exploded>0&&<label className="equip-gap">분해 간격<input type="range" min={.1} max={1.3} step={.1} value={e.exploded} onChange={x=>act.spread(+x.target.value)}/></label>}

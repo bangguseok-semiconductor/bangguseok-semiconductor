@@ -3,9 +3,9 @@ import { motion, phases, vacuumKinds } from './motion.ts'
 import { Canvas } from '@react-three/fiber'
 import { make, type V, type View, type Model } from './mesh.ts'
 import { get, utilities } from './data.ts'
-import { actuate } from './actuators.ts'
+import { journey, gaze } from './journey.ts'
 import { fabHost } from './host.ts'
-import { bake, draw, gpuGeometry, home, along, type Camera } from './render.ts'
+import { bake, draw, gpuGeometry, home, along, frameProjection, type Camera } from './render.ts'
 const gpu = !!document.createElement('canvas').getContext('webgl2')
 export function Preview({ id }: { id: string }) {
   const v: View = {
@@ -84,19 +84,30 @@ export function Stage({ v, model: m, labels, time, onPick, camera: cam, setCamer
     active = useRef<HTMLCanvasElement>(null)
   const drag = useRef<{ x: number; y: number; cam: Camera; pan: boolean; moved: boolean } | null>(null)
   const [size, resize] = useState([0, 0])
+  const [W, H] = size
   const [pills, place] = useState<{ x: number; y: number; id: string; text: string }[]>([])
-  /* 공정 단계 재생: 장비 모형을 지금 순간의 모습으로 바꿔 그려요 */
+  /* 웨이퍼 여정 재생: 통과 로봇 팔, 웨이퍼까지 지금 순간의 모습으로 그려요 */
   const posed = () => {
-    const f = v.play ? fabHost.frame : null
+    const f = v.play ? fabHost.flow : null
     if (!f) return null
-    const live = actuate(m, f, false)
+    const live = journey(f)
+    if (v.removed.length) live.pieces = live.pieces.filter((s) => !v.removed.includes(s.key))
     return { live, raw: bake(live, v) }
+  }
+  /* 웨이퍼를 따라 천천히 다가가는 눈. 사람이 돌리고 키운 만큼은 그 위에 그대로 더해져요 */
+  const eye = useRef({ g: 0, x: 0, y: 1.5, z: 0.4, zoom: 1 })
+  if (!v.play) eye.current.g = 0
+  const view = (): Camera => {
+    const e = eye.current
+    if (!v.play || !W || !H || e.g <= 0) return cam
+    const c = { ...cam, dx: 0, dy: 0, zoom: cam.zoom * (1 + (e.zoom - 1) * e.g) },
+      [X, Y] = frameProjection(m, v, c, W, H).project(e.x, e.y, e.z)
+    return { ...c, dx: cam.dx + (0.5 - X / W) * e.g, dy: cam.dy + (0.5 - Y / H) * e.g }
   }
   const raster = useRef<ReturnType<typeof draw> | null>(null),
     raw = useMemo(() => bake(m, v), [m])
   const moving = useRef<HTMLCanvasElement>(null)
   const [hover, show] = useState('')
-  const [W, H] = size
   useLayoutEffect(() => {
     const ob = new ResizeObserver(([e]) =>
       resize([Math.floor(e.contentRect.width), Math.floor(e.contentRect.height)]),
@@ -112,7 +123,7 @@ export function Stage({ v, model: m, labels, time, onPick, camera: cam, setCamer
       c.width = Math.floor(W * d)
       c.height = Math.floor(H * d)
       const now = posed()
-      const r = (raster.current = draw(c.getContext('2d')!, now?.live ?? m, v, cam, now?.raw ?? raw))
+      const r = (raster.current = draw(c.getContext('2d')!, now?.live ?? m, v, view(), now?.raw ?? raw))
       if (v.detail) {
         place(labels ? partPins(r, d) : [])
         return
@@ -146,7 +157,9 @@ export function Stage({ v, model: m, labels, time, onPick, camera: cam, setCamer
       carStamp = -1000,
       shown: unknown = null,
       sharp = true,
-      quality = 2
+      quality = 2,
+      eyeStamp = performance.now()
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
     const ctx = active.current!.getContext('2d')!,
       kind = get(v.id).kind
     function animate(now: number) {
@@ -163,8 +176,18 @@ export function Stage({ v, model: m, labels, time, onPick, camera: cam, setCamer
         raster.current = draw(c.getContext('2d')!, m, v, cam, motion(v, raw, phase))
         animStamp = now
       }
-      if (W && H && v.play && fabHost.frame && !drag.current) {
-        const still = shown === fabHost.frame
+      if (W && H && v.play && fabHost.flow && !drag.current) {
+        const e = eye.current,
+          want = gaze(fabHost.flow),
+          pull = calm ? 1 : 1 - Math.exp(-Math.max(0, Math.min(0.1, (now - eyeStamp) / 1000)) * 1.9)
+        eyeStamp = Math.max(now, eyeStamp)
+        const gap = Math.abs(1 - e.g) + Math.abs(want.zoom - e.zoom) + Math.abs(want.at[0] - e.x) + Math.abs(want.at[1] - e.y) + Math.abs(want.at[2] - e.z)
+        e.g += (1 - e.g) * pull
+        e.zoom += (want.zoom - e.zoom) * pull
+        e.x += (want.at[0] - e.x) * pull
+        e.y += (want.at[1] - e.y) * pull
+        e.z += (want.at[2] - e.z) * pull
+        const still = shown === fabHost.flow && gap < 0.012
         /* 움직이는 동안에도 기기가 버티는 만큼 선명하게, 멈추면 바로 가장 선명하게 */
         if (still ? !sharp && now - animStamp > 90 : now - animStamp > 33) {
           const c = base.current!,
@@ -174,12 +197,12 @@ export function Stage({ v, model: m, labels, time, onPick, camera: cam, setCamer
             began = performance.now()
           c.width = Math.floor(W * d)
           c.height = Math.floor(H * d)
-          raster.current = draw(c.getContext('2d')!, pose.live, v, cam, pose.raw)
+          raster.current = draw(c.getContext('2d')!, pose.live, v, view(), pose.raw)
           const took = performance.now() - began
           if (still) place(labels ? partPins(raster.current, d) : [])
           else if (sharp) place([])
           if (!still) quality = Math.min(top, Math.max(0.9, took > 34 ? d * 0.88 : took < 18 ? d * 1.06 : d))
-          shown = fabHost.frame
+          shown = fabHost.flow
           sharp = still
           animStamp = now
         }

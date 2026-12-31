@@ -1,4 +1,4 @@
-import type { Frame } from './process.ts'
+import type { Flow } from './journey.ts'
 /* FabScope 화면은 방구석 반도체 스타일과 섞이지 않게 섀도 루트 안에 그려요.
    document에서 직접 찾던 부분(대화상자 · 누른 요소 · 내장 데이터)을 여기서 대신 처리해요. */
 /** 장비 하나를 볼 때 학습 패널(왼쪽 단계 · 부품, 오른쪽 메모)에 넘겨주는 정보 */
@@ -50,7 +50,7 @@ export const fabHost: {
   onEquip?: (e: Equip | null) => void
   equip?: EquipActs
   /** 학습 패널이 정하는 지금 순간. 왼쪽 그림과 가운데 장비가 같은 시계로 움직여요 */
-  frame?: Frame | null
+  flow?: Flow | null
   /** 양쪽 패널을 함께 접고 펴기 */
   toggleWide?: () => void
   setWide?: (on: boolean) => void

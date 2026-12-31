@@ -63,6 +63,7 @@ import { Stage, Preview } from './Stage.tsx'
 import { Walk } from './Walk.tsx'
 import { aux, seq, lineup, order } from './line.ts'
 import { runs } from './motion.ts'
+import { body } from './journey.ts'
 import { Sheets } from './Sheets.tsx'
 import { LineNav, lineExit } from './LineNav.tsx'
 const colors = ['#f2862b', '#8fb7ff', '#ffd08a', '#46e4b0']
@@ -231,7 +232,9 @@ export function App({ start, onExit, onDiagnosis }: AppProps) {
     if (!tool) return
     if (aux(id)) detail = false
     if (detail || v.detail || v.floor !== tool.floor) setCam({ ...home(), pitch: detail ? 0.4 : 0.61 })
-    update({ ...init, id, detail, cut, part, floor: route && tool.step >= 0 ? 1 : tool.floor, oht: v.oht })
+    /* 공정마다 대표 장비는 속을 연 채로, 웨이퍼가 지나가는 모습부터 보여 줘요 */
+    const acts = detail && order[tool.step] === id
+    update({ ...init, id, detail, cut: cut || acts, play: acts, part, floor: route && tool.step >= 0 ? 1 : tool.floor, oht: v.oht })
     open(0)
     pop(0)
     hide(false)
@@ -242,7 +245,7 @@ export function App({ start, onExit, onDiagnosis }: AppProps) {
       return
     }
     setCam({ ...home(), pitch: v.detail ? 0.37 : 0.61 })
-    patch({ play: false, cycle: undefined, cut: i === 3, xray: i === 2, exploded: i === 4 ? 1 : 0, part: '', removed: [] })
+    patch({ play: i === 3 && v.detail && order[eq.step] === v.id, cycle: undefined, cut: i === 3, xray: i === 2, exploded: i === 4 ? 1 : 0, part: '', removed: [] })
   }
   function training(f: number) {
     alarm(f)
@@ -349,10 +352,9 @@ export function App({ start, onExit, onDiagnosis }: AppProps) {
       if (!v.cut) setCam({ ...home(), pitch: 0.37 })
       patch({ play: true, cycle: undefined, cut: true, xray: false, exploded: 0, part: '', removed: [] })
     },
-    part: (part) => patch({ part, play: false }),
+    part: (part) => patch({ part }),
     detach: (n) =>
       patch({
-        play: false,
         removed: v.removed.includes(n) ? v.removed.filter((x) => x !== n) : v.removed.concat(n),
       }),
     assemble: () => patch({ removed: [] }),
@@ -380,7 +382,7 @@ export function App({ start, onExit, onDiagnosis }: AppProps) {
             desc: eq.desc,
             step: eq.step,
             acts: order[eq.step] === v.id,
-            parts: model.parts,
+            parts: v.play ? body(eq.step, false).parts : model.parts,
             part: v.part,
             note: partInfo[v.part] ?? partNote[v.part] ?? '',
             removed: v.removed,

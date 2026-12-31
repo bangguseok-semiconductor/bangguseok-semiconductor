@@ -6,10 +6,13 @@ import { Minus, Pause, Play, Plus, X } from 'lucide-react'
 import { ProcessHMI } from './ProcessHMI.tsx'
 import { Stick } from '../../Stick'
 import React, { useRef, useState, useEffect, useMemo } from 'react'
+import * as T from 'three'
 import { make, type View } from './mesh.ts'
 import { get } from './data.ts'
 import { station, seq, lineup, names, order, slide, canStand, carrier, period } from './line.ts'
 import { profiles } from './process.ts'
+import { journey, workTime, type Flow } from './journey.ts'
+import { enterSay, workSay, leaveSay, goSay, type Say } from './tale.ts'
 import { gpuWalk } from './gpu.ts'
 import { home, draw, bake, frameProjection, type Camera } from './render.ts'
 const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -25,19 +28,86 @@ const intro = [
   '좋은 칩만 골라 기판에 붙이고 감싸요.',
 ]
 const cap = (n: number, min: number, max: number) => Math.max(min, Math.min(n, max))
-/* 운반 설명: 한 바퀴를 네 장면으로 나눠서, 장면마다 제목 하나와 설명 하나만 보여 줘요 */
-const beats = [0, 4, 7, 10, 14]
-const beatAt = (t: number) => (t < 4 ? 0 : t < 7 ? 1 : t < 10 ? 2 : 3)
-function story(step: number, beat: number): [string, string] {
-  const next = names[(step + 1) % 8]
-  return [
-    ['웨이퍼 통을 내려요', '천장 운반차가 통을 장비 앞 받침대에 내려놓아요. 통 하나에 웨이퍼가 25장까지 들어가요.'],
-    ['웨이퍼를 장비에 넘겨요', '집게를 놓으면 장비가 웨이퍼를 꺼내 공정을 해요. 실제로는 더 오래 걸리지만 여기서는 짧게 보여 줘요.'],
-    ['통을 다시 들어 올려요', '공정을 마친 웨이퍼가 담긴 통을 집어서 천장 레일까지 올려요.'],
-    step === 7
-      ? ['처음 공정으로 돌아가요', '여기서는 8대 공정을 계속 돌아요. 실제로는 완성된 칩이 공장 밖으로 나가요.']
-      : ['다음 공정으로 옮겨요', `${next} 장비로 가고 있어요. 천장으로 다니면 바닥 통로를 비워 둘 수 있어요.`],
-  ][beat] as [string, string]
+/* 운반 설명: 통이 오고 → 꺼내 넣고 → 안에서 공정 → 다시 담고 → 다음 공정으로. 장면마다 제목 하나와 설명 하나만 보여 줘요 */
+const REST = 5.5
+const stay = (k: number) => {
+  const go = k === 0 ? 3 : k === 3 || k === 4 ? 9.5 : k === 1 ? 9 : 7,
+    work = k === 0 || k === 6 ? 14 : 12,
+    back = k === 7 ? 4 : k === 3 || k === 4 ? 9.5 : k === 1 ? 9 : 7
+  return { go, work, back, all: go + work + back }
+}
+/** 통을 내려놓은 뒤 머문 시간(h) → 웨이퍼 여정의 지금 순간 */
+function flowAt(k: number, h: number): Flow {
+  const { go, work, back } = stay(k)
+  if (h < go) return { k, stage: 'in', p: h / go }
+  if (h < go + work) {
+    const u = h - go,
+      cut = k === 0 ? 4.5 : 0
+    return u < work - cut ? { k, stage: 'run', p: 0, t: workTime(k, u / (work - cut)) } : { k, stage: 'slice', p: (u - work + cut) / cut }
+  }
+  return { k, stage: 'out', p: Math.min(1, (h - go - work) / back) }
+}
+const beatAt = (k: number, t: number, h: number) => {
+  const { go, work, all } = stay(k)
+  return t < REST - 0.3 ? 0 : h >= all || t > REST + 0.2 ? 4 : h < go ? 1 : h < go + work ? 2 : 3
+}
+/** 장면마다 얼마나 지났는지(0~1) */
+const beatPart = (k: number, t: number, h: number, i: number) => {
+  const { go, work, back } = stay(k)
+  return i === 0 ? t / REST : i === 1 ? h / go : i === 2 ? (h - go) / work : i === 3 ? (h - go - work) / back : (t - REST) / (period - REST)
+}
+const story = (step: number, beat: number): Say =>
+  beat === 0
+    ? { title: step ? '웨이퍼 통이 도착해요' : '웨이퍼 통이 와요', body: '천장 운반차가 통을 장비 앞 받침대에 내려놓아요. 통 하나에 웨이퍼가 25장까지 들어가요.' }
+    : beat === 1
+      ? enterSay[step]
+      : beat === 2
+        ? workSay[step]
+        : beat === 3
+          ? leaveSay(step)
+          : goSay(step)
+/* 장비 안을 들여다보는 자리 [눈, 보는 곳]. 장비 앞쪽이 +z인 좌표예요 */
+type Look = [number, number, number, number, number, number]
+const doorway: Look = [1.3, 2.45, 3.9, 0, 1.1, 0.95]
+const inside: Look[] = [
+  [0.75, 2.2, 3.3, -0.45, 1.75, -0.3],
+  [0.75, 2.15, 2.9, -0.4, 1.7, -0.45],
+  [-0.25, 2.15, 2.0, -0.5, 1.25, -0.4],
+  [0.42, 1.95, 0.35, 0.02, 1.33, -1.7],
+  [0.5, 1.9, 0.35, 0.62, 1.33, -1.7],
+  [0.75, 2.35, 2.5, 0.25, 1.2, -0.2],
+  [0.55, 2.0, 2.4, 0.05, 1.55, -0.1],
+  [0.3, 2.35, 2.7, -0.05, 1.2, 0.2],
+]
+const smooth = (x: number, a: number, b: number) => {
+  const u = cap((x - a) / (b - a), 0, 1)
+  return u * u * u * (u * (u * 6 - 15) + 10)
+}
+/** 통을 따라가던 눈이 웨이퍼를 따라 장비 안으로 들어갔다가 다시 나와요 */
+function witness(k: number, h: number, c: Camera, phone: boolean): Camera {
+  const { go, work, all } = stay(k),
+    near = smooth(h, 0, 2) * (1 - smooth(h, all - 1.8, all)),
+    deep = smooth(h, go - 1.6, go + 0.9) * (1 - smooth(h, go + work - 0.8, go + work + 1.4))
+  if (near <= 0) return c
+  const s = station(k),
+    look = doorway.map((a, i) => a + (inside[k][i] - a) * deep),
+    put = (x: number, y: number, z: number) => [s.x + x * s.side, y, s.z + z * s.side]
+  const eye = put(look[0], look[1], look[2]),
+    aim = put(look[3], look[4], look[5])
+  const cp = Math.cos(c.pitch),
+    far = 3
+  const was = [c.at[0] - Math.sin(c.yaw) * cp * far, c.at[1] - Math.sin(c.pitch) * far, c.at[2] - Math.cos(c.yaw) * cp * far]
+  const at = c.at.map((a, i) => a + (eye[i] - a) * near) as [number, number, number],
+    to = was.map((a, i) => a + (aim[i] - a) * near)
+  const dx = to[0] - at[0],
+    dz = to[2] - at[2]
+  return {
+    ...c,
+    at,
+    yaw: Math.atan2(-dx, -dz),
+    pitch: -Math.atan2(to[1] - at[1], Math.hypot(dx, dz)),
+    zoom: c.zoom + ((phone ? 0.72 : 1.02) - c.zoom) * near,
+  }
 }
 function facing(i: number, action: string): Camera {
   const { x, side, angle } = station(i)
@@ -125,7 +195,9 @@ export function Walk({
   const operating = useRef(start === 'sim' ? 8 : -1)
   /* 운반 따라가기: 켜면 1.8초에 걸쳐 통 옆으로 가서 붙어요 */
   const [following, setFollowing] = useState(start === 'oht'),
-    follow = useRef<{ t: number; len: number; zoom: number; from: Camera; last: number; dx: number; dy: number } | null>(null),
+    follow = useRef<{ t: number; len: number; zoom: number; from: Camera; last: number; dx: number; dy: number; bay: number; held: number } | null>(null),
+    /* 겉면을 걷어 낸 장비. 그만 보면 천천히 다시 닫혀요 */
+    hatch = useRef<{ flow: Flow; cut: number } | null>(null),
     [scene, setScene] = useState({ step: 0, beat: 0 }),
     sceneNow = useRef(scene),
     gauge = useRef<HTMLDivElement>(null)
@@ -134,6 +206,8 @@ export function Walk({
     if (access >= 0) reveal(-1)
     highlight('')
     if (operating.current >= 0) closeProcess()
+    /* 보고 있던 장비부터 시작해요. 통이 바로 앞 공정에서 건너오는 순간부터 */
+    tr.current = (near * period - 1.5 - time.current) % 112
     const run = carrier((time.current + tr.current + 1120) % 112),
       to = chase(run),
       from = camera.current
@@ -146,8 +220,11 @@ export function Walk({
       last: time.current,
       dx: 0,
       dy: 0,
+      bay: run.step,
+      /* 앞 공정은 이미 끝내고 건너오는 중이에요. 그 장비 앞에서는 멈추지 않아요 */
+      held: Infinity,
     }
-    setScene((sceneNow.current = { step: run.step, beat: beatAt(run.t) }))
+    setScene((sceneNow.current = { step: near, beat: 0 }))
     setFollowing(true)
     resume()
   }
@@ -181,12 +258,13 @@ export function Walk({
   const stick = useRef({ x: 0, y: 0 })
   const engine = useRef<ReturnType<typeof gpuWalk> | null>(null)
   const keys = useRef(new Set<string>()),
-    tr = useRef(start === 'oht' ? init * period - time.current : start === 'enter' || start === 'sim' ? 14.68 - time.current : 0)
+    tr = useRef(start === 'oht' ? init * period - 1.5 - time.current : start === 'enter' || start === 'sim' ? 14.68 - time.current : 0)
   const root = useRef<HTMLDivElement>(null),
     base = useRef<HTMLCanvasElement>(null),
     foreground = useRef<HTMLCanvasElement>(null),
     plate = useRef<(HTMLButtonElement | null)[]>([])
   const pick = useRef<(x: number, y: number) => string>(() => '')
+  if ((window as { __hold?: number }).__hold) Object.assign(window, { __walk: { follow, tr, time, hatch } })
   const shifts = useRef([0, 0])
   const pointer = useRef<{ x: number; y: number; startX: number; startY: number } | null>(null)
   const opts: View = useMemo(
@@ -379,10 +457,23 @@ export function Walk({
   }, [near, access])
   useEffect(() => {
     let gpu: ReturnType<typeof gpuWalk> | undefined
-    const carModel = (sec: number) => make({ ...opts, car: sec })
+    const carModel = (sec: number) => {
+      const h = hatch.current,
+        m = make({ ...opts, car: sec, podless: !!h && !!follow.current })
+      if (!h) return m
+      /* 걷어 낸 장비의 속과 웨이퍼, 열린 통을 그 자리에 놓아요 */
+      const s = station(h.flow.k),
+        put = new T.Matrix4().makeRotationY(s.angle).setPosition(s.x, 0, s.z)
+      for (const p of journey(h.flow, true).pieces) {
+        if (!follow.current && p.key === 'FOUP') continue
+        const own = /^(FOUP|웨이퍼)$/.test(p.key)
+        m.pieces.push({ ...p, mat: p.mat.clone().premultiply(put), bay: own ? 0 : 99 })
+      }
+      return m
+    }
     if (useGPU) {
       try {
-        gpu = engine.current = gpuWalk(base.current!, world, carModel(0), opts)
+        gpu = engine.current = gpuWalk(base.current!, world, opts)
         gpu.mark(part)
       } catch {
         accelerate(false)
@@ -425,6 +516,7 @@ export function Walk({
           : pickBuffer(x, y, moving) || pickBuffer(x, y, fixed)
     let prevW = 0,
       prevH = 0,
+      oldInner = -1,
       oldShift = [0, 0]
     const shift = shifts.current
     function loop(now: number) {
@@ -445,14 +537,24 @@ export function Walk({
         /* 다가가는 동안은 기다리고, 그 뒤로는 설명을 읽을 시간이 있게 0.6배로 */
         const gone = time.current - fo.last
         fo.last = time.current
-        if (gone > 0 && gone < 1) tr.current = (tr.current - gone * (fo.t < 0.85 ? 1 : 0.4)) % 112
+        const was = carrier((time.current + tr.current + 1120) % 112)
+        if (was.step !== fo.bay) {
+          fo.bay = was.step
+          fo.held = 0
+        }
+        if (gone > 0 && gone < 1) {
+          /* 통을 내려놓으면 그 자리에 멈추고, 웨이퍼가 들어갔다 나올 때까지 기다려요 */
+          const wait = fo.t < 0.85 ? 1 : was.t >= REST && fo.held < stay(was.step).all ? 1 : 0.2
+          if (wait === 1 && fo.t >= 0.85) fo.held += gone
+          tr.current = (tr.current - gone * wait) % 112
+        }
         if (!pointer.current) {
           const back = Math.exp(-dt * 2.4)
           fo.dx *= back
           fo.dy *= back
         }
         const run = carrier((time.current + tr.current + 1120) % 112),
-          to = chase(run, w < 700),
+          to = witness(run.step, fo.held, chase(run, w < 700), w < 700),
           u = calm() ? 1 : fo.t * fo.t * fo.t * (fo.t * (fo.t * 6 - 15) + 10),
           p = fo.from,
           now = camera.current
@@ -472,13 +574,27 @@ export function Walk({
           zoom: l(p.zoom, to.zoom * fo.zoom),
         }
         focus(run.t > 12 ? (run.step + 1) % 8 : run.step)
-        const beat = beatAt(run.t)
-        if (beat !== sceneNow.current.beat || run.step !== sceneNow.current.step)
-          setScene((sceneNow.current = { step: run.step, beat }))
+        const inHand = fo.held > 0 && fo.held < stay(run.step).all
+        if (inHand) hatch.current = { flow: flowAt(run.step, fo.held), cut: 3.7 * (1 - smooth(fo.held, 0.1, 1.9) * (1 - smooth(fo.held, stay(run.step).all - 1.7, stay(run.step).all - 0.1))) }
+        else hatch.current = null
+        /* 3D 가속이 없는 기기에서는 겉면을 걷는 대신 속이 열린 장비로 바꿔 보여 줘요 */
+        const bare = !gpu && hatch.current && hatch.current.cut < 1.8 ? run.step : -1
+        if (!gpu && opts.access !== bare) reveal(bare)
+        /* 다가오는 동안은 앞 공정이 아니라 도착할 공정을 말해요 */
+        const coming = fo.held === Infinity,
+          step = coming ? (run.step + 1) % 8 : run.step,
+          beat = coming ? 0 : beatAt(run.step, run.t, fo.held)
+        if (beat !== sceneNow.current.beat || step !== sceneNow.current.step)
+          setScene((sceneNow.current = { step, beat }))
         gauge.current?.childNodes.forEach((n, i) =>
-          (n as HTMLElement).style.setProperty('--u', String(cap((run.t - beats[i]) / (beats[i + 1] - beats[i]), 0, 1))),
+          (n as HTMLElement).style.setProperty('--u', String(coming ? 0 : cap(beatPart(run.step, run.t, fo.held, i), 0, 1))),
         )
       }
+      if (!fo && hatch.current) {
+        hatch.current.cut += dt * 4.4
+        if (hatch.current.cut > 3.75) hatch.current = null
+      }
+      gpu?.peel(hatch.current ? hatch.current.flow.k + 1 : 0, hatch.current?.cut ?? 9)
       const f = flight.current
       if (f) {
         f.t = Math.min(1, f.t + dt / f.len)
@@ -539,8 +655,11 @@ export function Walk({
       const changed = c !== cam || prevW !== w || prevH !== h || moveS || shift[0] !== oldShift[0] || shift[1] !== oldShift[1]
       oldShift = [shift[0], shift[1]]
       const warming = !!fabHost.asleep && !fabHost.ready
-      if (!changed && t === oldTime && inRay === ray.active() && !gpu?.ready() && !warming) return
-      if (!changed && inRay === ray.active() && now - prev < 32) return
+      const inner = hatch.current ? hatch.current.cut * 100 + hatch.current.flow.p * 7 + (hatch.current.flow.t ?? -1) : -1,
+        acting = inner !== oldInner
+      oldInner = inner
+      if (!changed && !acting && t === oldTime && inRay === ray.active() && !gpu?.ready() && !warming) return
+      if (!changed && !acting && inRay === ray.active() && now - prev < 32) return
       prev = now
       prevW = w
       prevH = h
@@ -737,7 +856,7 @@ export function Walk({
             {i + 1} {n}
           </button>
         ))}
-        {(access >= 0 || part) && active < 0 && (
+        {(access >= 0 || part) && active < 0 && !following && (
           <div className="wPart">
             <button aria-label="부품 정보 닫기" onClick={() => (access >= 0 ? jump(near) : highlight(''))}>
               <X size={20} />
@@ -777,10 +896,11 @@ export function Walk({
               <small>
                 {scene.step + 1}. {names[scene.step]}
               </small>
-              <h1>{story(scene.step, scene.beat)[0]}</h1>
-              <p>{story(scene.step, scene.beat)[1]}</p>
+              <h1>{story(scene.step, scene.beat).title}</h1>
+              <p>{story(scene.step, scene.beat).body}</p>
             </div>
             <div className="ov-gauge" ref={gauge} aria-hidden="true">
+              <i />
               <i />
               <i />
               <i />

@@ -53,6 +53,7 @@ function writePiece(out: Float32Array, at: number, p: Shape, part: string, rects
   out[k + 19] = rough
   for (let i = 0; i < 24; i++) out[k + 20 + i] = rects ? rects[i] : 0
   out[k + 44] = flags
+  out[k + 45] = p.bay || 0
 }
 function extent(p: Shape) {
   const m = p.mat.elements,
@@ -151,9 +152,17 @@ void main(){
   gl_Position = projectionMatrix * viewMatrix * w;
 }`
 
+/* 겉면 걷어 내기: uOpen번 장비는 uCut 높이 위쪽을 지우고, 그 자리에 속을 연 장비(표시 99)를 보여 줘요 */
+const PEEL = /* glsl */ `uniform float uOpen, uCut;
+bool peeled(sampler2D t){
+  if (uOpen <= 0.0) return false;
+  float b = texelFetch(t, ivec2((vId % ${PER_ROW}) * ${TEXELS} + 11, vId / ${PER_ROW}), 0).y;
+  return b == uOpen ? vP.y > uCut : b == 99.0 && vP.y < uCut;
+}`
 const FRAG = /* glsl */ `
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DArray;
 in vec3 vP; flat in int vId; out vec4 outColor;
+${PEEL}
 uniform sampler2D uSelf, uPieces, uNodes, uLight, uFloor;
 uniform sampler2DArray uPrints;
 uniform vec3 uEye; uniform vec2 uSize; uniform float uPix, uPlane; uniform bool uMirror, uLit, uPrinted; uniform int uTrace;
@@ -246,6 +255,7 @@ float strike(int id, vec3 o, vec3 d, float far){
   vec4 A = grab(uPieces, id, 0), X = grab(uPieces, id, 1), Y = grab(uPieces, id, 2), Z = grab(uPieces, id, 3);
   vec3 q = o - A.xyz, p = vec3(dot(q, X.xyz), dot(q, Y.xyz), dot(q, Z.xyz)), r = vec3(dot(d, X.xyz), dot(d, Y.xyz), dot(d, Z.xyz)), h = vec3(X.w, Y.w, Z.w);
   vec3 inv = 1.0 / (r + vec3(equal(r, vec3(0))) * 1e-9);
+  if (uOpen > 0.0 && grab(uPieces, id, 11).y == uOpen && (o + d * .02).y > uCut) return 1e8;
   if (A.w < .5) { float k = slab(p, inv, -h, h, far); return k > 3e-5 ? k : 1e8; }
   if (A.w < 1.5) {
     float a = dot(r.xz, r.xz), b = dot(p.xz, r.xz), D = b * b - a * (dot(p.xz, p.xz) - h.x * h.x);
@@ -286,6 +296,7 @@ vec3 grade(vec3 c){
   return mix(c, hi, step(223.0, c)) / 255.0;
 }
 void main(){
+  if (peeled(uSelf)) discard;
   vec3 eye = uEye; if (uMirror) { eye.y = 2.0 * uPlane - eye.y; if (vP.y < uPlane + .012) discard; }
   vec3 ray = vP - eye; float t = length(ray); vec3 d = ray / t;
   Hit H = shade(uSelf, vId, vP, d, uPix * t, uMirror, dFdx(vP), dFdy(vP));
@@ -312,7 +323,7 @@ void main(){
   outColor = vec4(grade(v), 1);
 }`
 
-export function gpuWalk(canvas: HTMLCanvasElement, model: Model, shuttle: Model, v: View) {
+export function gpuWalk(canvas: HTMLCanvasElement, model: Model, v: View) {
   const gl = new T.WebGLRenderer({
     canvas,
     antialias: true,
@@ -342,9 +353,9 @@ export function gpuWalk(canvas: HTMLCanvasElement, model: Model, shuttle: Model,
     nodeData = new Float32Array(NODE_ROW * nodeRows * 4)
   nodes.forEach((n, i) => nodeData.set(n, i * 16))
   const branch = floats(NODE_ROW, nodeRows, nodeData)
-  const CAR = 1020
-  const carTable = new Float32Array(PER_ROW * TEXELS * 6 * 4),
-    carTex = floats(PER_ROW * TEXELS, 6, carTable)
+  const CAR = PER_ROW * 12
+  const carTable = new Float32Array(PER_ROW * TEXELS * 12 * 4),
+    carTex = floats(PER_ROW * TEXELS, 12, carTable)
   const blank = new T.DataTexture(new Uint8Array([0]), 1, 1, T.RedFormat)
   blank.needsUpdate = true
   const noPrints = new T.DataArrayTexture(new Uint8Array(4), 1, 1, 1)
@@ -362,6 +373,8 @@ export function gpuWalk(canvas: HTMLCanvasElement, model: Model, shuttle: Model,
     uLit: { value: false },
     uPrinted: { value: false },
     uTrace: { value: trace },
+    uOpen: { value: 0 },
+    uCut: { value: 9 },
   }
   const material = (self: T.Texture, mirrored: boolean) =>
     new T.RawShaderMaterial({
@@ -377,13 +390,16 @@ export function gpuWalk(canvas: HTMLCanvasElement, model: Model, shuttle: Model,
         uMirror: { value: mirrored },
       },
     })
-  const early = new T.RawShaderMaterial({
-    glslVersion: T.GLSL3,
-    vertexShader: VERT,
-    fragmentShader: 'precision highp float; out vec4 c; void main(){ c = vec4(0); }',
-    uniforms: { uPlane: shared.uPlane, uMirror: { value: false } },
-    colorWrite: false,
-  })
+  const depthOnly = (self: T.Texture) =>
+    new T.RawShaderMaterial({
+      glslVersion: T.GLSL3,
+      vertexShader: VERT,
+      fragmentShader: `precision highp float; precision highp int; precision highp sampler2D; in vec3 vP; flat in int vId; out vec4 c; uniform sampler2D uSelf;
+${PEEL}
+void main(){ if (peeled(uSelf)) discard; c = vec4(0); }`,
+      uniforms: { uPlane: shared.uPlane, uMirror: { value: false }, uSelf: { value: self }, uOpen: shared.uOpen, uCut: shared.uCut },
+      colorWrite: false,
+    })
   const main = new T.Scene(),
     below = new T.Scene(),
     camera = new T.PerspectiveCamera(64, 1, 0.066, 42)
@@ -397,8 +413,9 @@ export function gpuWalk(canvas: HTMLCanvasElement, model: Model, shuttle: Model,
   const trash: { dispose: () => void }[] = []
   function groups(count: number[], self: T.Texture) {
     const look = material(self, false),
-      flip = material(self, true)
-    trash.push(look, flip)
+      flip = material(self, true),
+      early = depthOnly(self)
+    trash.push(look, flip, early)
     return shapes.map((shape, k): Group => {
       const geo = shape.clone(),
         n = Math.max(1, count[k]),
@@ -442,7 +459,7 @@ export function gpuWalk(canvas: HTMLCanvasElement, model: Model, shuttle: Model,
   const tally = (list: Shape[], spare = 0) => [0, 1, 2].map((k) => list.filter((p) => kind(p) === k).length + spare)
   const fixed = groups(tally(pieces), solid)
   fill(fixed, pieces)
-  const car = v.oht ? groups(tally(shuttle.pieces, 40), carTex) : []
+  const car = v.oht ? groups([1300, 900, 60], carTex) : []
   let closed = false
   lighting()
     .then((data) => {
@@ -501,6 +518,13 @@ export function gpuWalk(canvas: HTMLCanvasElement, model: Model, shuttle: Model,
     ready: () => dirty,
     /** 구운 조명까지 준비됐는지 */
     lit: () => shared.uLit.value,
+    /** bay번(1~8) 장비의 겉면을 cut 높이까지 걷어 내요. 0이면 모두 닫힌 상태 */
+    peel(bay: number, cut: number) {
+      if (shared.uOpen.value === bay && shared.uCut.value === cut) return
+      shared.uOpen.value = bay
+      shared.uCut.value = cut
+      dirty = true
+    },
     render(c: Camera, shuttleNow: Model, w: number, h: number, moved = true, sx = 0, sy = 0) {
       dirty = false
       if (moved) pace(performance.now())
@@ -563,7 +587,7 @@ export function gpuWalk(canvas: HTMLCanvasElement, model: Model, shuttle: Model,
       for (const g of [...fixed, ...car]) {
         g.mesh.dispose()
       }
-      for (const t of [...trash, ...shapes, solid, branch, carTex, blank, noPrints, mirror, early]) t.dispose()
+      for (const t of [...trash, ...shapes, solid, branch, carTex, blank, noPrints, mirror]) t.dispose()
       gl.dispose()
     },
   }

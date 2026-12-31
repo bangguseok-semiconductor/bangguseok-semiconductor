@@ -1,0 +1,472 @@
+/* 웨이퍼 한 장의 여정: 통(FOUP)에서 나와 → 로봇 팔로 장비 안에 들어가고 → 공정을 거쳐 → 다시 통에 담겨요.
+   장비 하나의 좌표(앞쪽이 +z)에서 계산해서, 1인칭 라인과 설비 상세가 같은 장면을 써요.
+   움직임과 시간은 이해를 돕기 위한 모의 값이에요. */
+import * as T from 'three'
+import { make, type Model, type Shape, type V, type View } from './mesh.ts'
+import { actuate } from './actuators.ts'
+import { phase, total } from './process.ts'
+import { order } from './line.ts'
+
+export type Flow = {
+  k: number
+  /** wait 통만 와 있음 · in 꺼내 넣기 · run 공정(t 0~5) · slice 잉곳 자르기 · out 통에 담기 */
+  stage: 'wait' | 'in' | 'run' | 'slice' | 'out'
+  p: number
+  t?: number
+  /** 설비 상세에서만: 통이 위에서 내려오고(1→0) 다시 올라가요(0→1) */
+  above?: number
+}
+const box = new T.BoxGeometry(),
+  tube = new T.CylinderGeometry(1, 1, 1, 24),
+  ring = new T.TorusGeometry(1, 0.046, 6, 40),
+  still = new T.Quaternion()
+const clamp = (n: number, a = 0, b = 1) => Math.max(a, Math.min(b, n))
+const mix = (a: number, b: number, u: number) => a + (b - a) * u
+const ease = (p: number, a: number, b: number) => {
+  const u = clamp((p - a) / (b - a))
+  return u * u * u * (u * (u * 6 - 15) + 10)
+}
+const POD: V = [0, 0.96, 2.36],
+  SLOT = 1.245,
+  R = 0.215
+const INOX = 0xb6bbbe,
+  IRON = 0x353a3f,
+  JOINT = 0x626c73,
+  WHITE = 0xf9f6e5
+/** 공정을 마칠 때마다 달라지는 웨이퍼 겉모습. 0번이 갓 만든 웨이퍼예요 */
+export const looks = [0xd3dbe0, 0x6e93d6, 0xd98a9c, 0x4f86a8, 0xa594ea, 0xe0944a, 0x3dbd98, 0x3dbd98]
+
+type Leg = { key: string; from: [number, number]; to: [number, number]; a: V; b: V; turn: 1 | -1; link: number }
+type Pose = { base: [number, number]; th: number; r: number; y: number }
+const FORK = 0.5
+/** 집어서 옮겨 놓기 한 번: 뻗기 → 들기 → 접기 → 돌기 → 뻗기 → 놓기 → 접기 */
+function carry(leg: Leg, p: number): { pose: Pose; at: V } {
+  const { a, b, from, to } = leg
+  const [ax, az] = [a[0] - from[0], a[2] - from[1]],
+    [bx, bz] = [b[0] - to[0], b[2] - to[1]]
+  const tuck = FORK + 0.07,
+    t0 = Math.atan2(ax, az)
+  let t1 = Math.atan2(bx, bz)
+  while (leg.turn > 0 && t1 < t0) t1 += Math.PI * 2
+  while (leg.turn < 0 && t1 > t0) t1 -= Math.PI * 2
+  const u = ease(p, 0.4, 0.7)
+  const base: [number, number] = [mix(from[0], to[0], u), mix(from[1], to[1], u)],
+    th = mix(t0, t1, u)
+  const r =
+    p < 0.5
+      ? tuck + (Math.hypot(ax, az) - tuck) * (ease(p, 0, 0.2) - ease(p, 0.25, 0.47))
+      : tuck + (Math.hypot(bx, bz) - tuck) * (ease(p, 0.64, 0.84) - ease(p, 0.87, 1))
+  const up = ease(p, 0.2, 0.25) - ease(p, 0.84, 0.88)
+  const y = mix(a[1], b[1], ease(p, 0.44, 0.68)) - 0.028 + 0.046 * up
+  const tip: V = [base[0] + r * Math.sin(th), y + 0.016, base[1] + r * Math.cos(th)]
+  return { pose: { base, th, r, y }, at: p < 0.22 ? a : p > 0.865 ? b : tip }
+}
+/** 웨이퍼가 놓이는 공정 자리 */
+const SEAT: V[] = [
+  [-0.51, 1.5, -0.447],
+  [-0.55, 1.244, -0.456],
+  [-1.429, 1.208, -0.132],
+  [0, 1.186, -1.782],
+  [0.639, 1.19, -1.764],
+  [0.035, 1.146, -0.141],
+  [0.036, 1.482, -0.117],
+  [-0.863, 1.216, 0.239],
+]
+const LOCK: V = [0.379, 1.284, 0.642],
+  STAND: V = [0.08, 1.3, 0.56],
+  STAGE: V = [0.295, 1.342, -0.637],
+  DRYER: V = [1.247, 1.482, -0.034],
+  CUTS: V = [-0.24, 1.42, 0.62]
+const slot: V = [POD[0], SLOT, POD[2]]
+const atm = (b: V, x: number, z = 1.5, link = 0.56): Leg => ({
+  key: '대기 이송부 EFEM',
+  from: [0, z],
+  to: [x, z],
+  a: slot,
+  b,
+  turn: 1,
+  link,
+})
+const vtm = (k: number): Leg => ({
+  key: '진공 로봇',
+  from: [0, -0.411],
+  to: [0, -0.411],
+  a: LOCK,
+  b: SEAT[k],
+  turn: 1,
+  link: 0.53,
+})
+const boat: Leg = {
+  key: '웨이퍼 이송 로봇',
+  from: [0.32, -0.12],
+  to: [0.32, -0.12],
+  a: STAND,
+  b: SEAT[1],
+  turn: -1,
+  link: 0.4,
+}
+const inward: Leg[][] = [
+  [atm(CUTS, 0.1, 1.42, 0.42)],
+  [atm(STAND, 0.1, 1.5, 0.42), boat],
+  [atm(SEAT[2], -1.12)],
+  [atm(LOCK, 0.2, 1.5, 0.42), vtm(3)],
+  [atm(LOCK, 0.2, 1.5, 0.42), vtm(4)],
+  [atm(SEAT[5], 0.02, 1.5, 0.6)],
+  [atm(SEAT[6], 0.02, 1.5, 0.6)],
+  [atm(SEAT[7], -0.4, 1.46, 0.46)],
+]
+/** 나올 때는 거꾸로. 연마한 웨이퍼만 건조기에서 나와요 */
+const outward = inward.map((legs, k) => (k === 5 ? [atm(DRYER, 0.42, 1.5, 0.64)] : legs))
+function travel(legs: Leg[], p: number): { poses: Pose[]; at: V } {
+  if (legs.length === 1) {
+    const c = carry(legs[0], p)
+    return { poses: [c.pose], at: c.at }
+  }
+  const p1 = clamp(p / 0.54),
+    p2 = clamp((p - 0.46) / 0.54),
+    a = carry(legs[0], p1),
+    b = carry(legs[1], p2)
+  return { poses: [a.pose, b.pose], at: p2 > 0.2 ? b.at : a.at }
+}
+
+const bodies = new Map<string, Model>()
+export function body(k: number, fp: boolean) {
+  const id = k + (fp ? 'p' : '')
+  let m = bodies.get(id)
+  if (!m) {
+    const v: View = {
+      id: order[k],
+      detail: true,
+      cut: true,
+      port: true,
+      fp,
+      floor: 1,
+      part: '',
+      xray: false,
+      exploded: 0,
+      oht: false,
+      utility: -1,
+      removed: [],
+    }
+    m = make(v)
+    /* 로봇 팔과 웨이퍼는 여기서 직접 움직여 그려요 */
+    m.pieces = m.pieces.filter((s) => !['진공 로봇', '웨이퍼 이송 로봇', '웨이퍼'].includes(s.key))
+    bodies.set(id, m)
+  }
+  return m
+}
+const pods = new Map<boolean, Shape[]>()
+function podShapes(fp: boolean) {
+  let list = pods.get(fp)
+  if (!list) {
+    const m = make({ car: 4, fp, id: order[0], detail: false, floor: 1, part: '', cut: false, xray: false, exploded: 0, oht: true, utility: -1, removed: [] })
+    const back = new T.Matrix4().makeTranslation(8.25, -0.96, 2.44)
+    list = m.pieces.filter((s) => s.key === 'FOUP').map((s) => ({ ...s, mat: s.mat.clone().premultiply(back) }))
+    pods.set(fp, list)
+  }
+  return list
+}
+
+/** 공정 장면의 진행(0~1) → 공정 시각(0~5). 칩을 하나씩 재는 구간은 눈으로 따라갈 수 있게 늘려요 */
+export const workTime = (k: number, u: number) =>
+  k === 6 ? (u < 0.28 ? (u / 0.28) * 3 : u < 0.9 ? 3 + (u - 0.28) / 0.62 : 4 + (u - 0.9) * 10) : 5 * u
+export function journey(flow: Flow, fp = false): Model {
+  const { k, stage } = flow,
+    p = clamp(flow.p),
+    t = stage === 'run' ? clamp(flow.t ?? 0, 0, 5) : stage === 'slice' || stage === 'out' ? 5 : 0
+  const base = body(k, fp)
+  let f = phase(k, (t / 5) * total)
+  /* 단계 끝에서 장비가 되돌아가는 움직임은 웨이퍼를 꺼낼 자리에 맞춰 다듬어요 */
+  if (k === 3 || k === 4) f = { ...f, insert: 1 }
+  if (k === 6) f = { ...f, sx: f.sx * (1 - ease(t, 4.1, 4.9)), sy: f.sy * (1 - ease(t, 4.1, 4.9)) }
+  const busy = stage === 'run' || stage === 'slice'
+  const out: Shape[] = []
+  const add = (key: string, x: number, y: number, z: number, w: number, h: number, d: number, color: number, geo: T.BufferGeometry = box, turn = 0, shine = false) => {
+    if (Math.min(w, h, d) <= 0.0001) return
+    out.push({
+      key,
+      geo,
+      color,
+      shine,
+      mat: new T.Matrix4().compose(
+        new T.Vector3(x, y, z),
+        turn ? new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), turn) : still,
+        new T.Vector3(w, h, d),
+      ),
+    })
+  }
+  const hop = (a: V, b: V, u: number, high = 0.16): V => [
+    mix(a[0], b[0], u),
+    mix(a[1], b[1], u) + Math.sin(Math.PI * u) * high,
+    mix(a[2], b[2], u),
+  ]
+
+  /* 1. 웨이퍼가 지금 어디에 있는지 */
+  let at: V | null = null,
+    fork: number | null = null,
+    poses: Pose[] = [],
+    legs = inward[k],
+    seated = busy,
+    level = k - 1,
+    spin = 0
+  if (stage === 'wait') {
+    poses = travel(legs, 0).poses
+    at = k ? slot : null
+  } else if (stage === 'in') {
+    if (k) {
+      const s = travel(legs, p)
+      poses = s.poses
+      at = s.at
+      seated = p > (legs.length > 1 ? 0.95 : 0.865)
+    } else poses = travel(legs, 1).poses
+  } else if (stage === 'out') {
+    legs = outward[k]
+    level = k
+    if (k === 7) poses = travel(legs, 1).poses
+    else {
+      const s = travel(legs, 1 - p)
+      poses = s.poses
+      at = s.at
+    }
+  } else {
+    const a = travel(legs, 1).poses,
+      b = travel(outward[k], 1).poses,
+      u = ease(t, 3.6, 4.5)
+    poses = a.map((q, i) => ({
+      base: [mix(q.base[0], b[i].base[0], u), mix(q.base[1], b[i].base[1], u)],
+      th: mix(q.th, b[i].th, u),
+      r: mix(q.r, b[i].r, u),
+      y: mix(q.y, b[i].y, u),
+    }))
+  }
+  const drop = k === 1 ? 1.07 * f.boat : 0
+  const scan = k === 2 ? 0.07 * Math.sin(Math.max(0, t - 2) * 5) * (t > 2 && t < 4 ? 1 : 0) : 0
+  if (busy) {
+    level = t > 3.5 ? k : k - 1
+    if (k === 1) {
+      at = [SEAT[1][0], SEAT[1][1] + drop, SEAT[1][2]]
+      level = f.film > 0.24 ? 1 : 0
+    } else if (k === 2) {
+      const on = ease(t, 1, 1.5),
+        off = ease(t, 4, 4.4)
+      const seat: V = [STAGE[0] + 0.27 * (1 - ease(t, 1.5, 2)) + scan, STAGE[1], STAGE[2]]
+      at = t < 1 ? SEAT[2] : t < 4 ? hop(SEAT[2], seat, on) : hop(seat, SEAT[2], off)
+      if ((on > 0 && on < 1) || (off > 0 && off < 1)) fork = at[1] - 0.02
+      if (t < 1) spin = t * 10
+      level = t > 4.5 ? 2 : 1
+    } else if (k === 3) at = SEAT[3]
+    else if (k === 4) at = [SEAT[4][0], SEAT[4][1] + 0.103 * f.heat, SEAT[4][2]]
+    else if (k === 5) {
+      const u = ease(t, 4.2, 4.75)
+      at = hop(SEAT[5], DRYER, u, 0.3)
+      if (u > 0 && u < 1) fork = at[1] - 0.02
+      spin = t * 6
+    } else if (k === 6) at = [SEAT[6][0] - f.sx * 0.14, SEAT[6][1] + 0.27 * f.zTouch, SEAT[6][2] - f.sy * 0.14]
+  }
+  if (stage === 'out' && k === 7) at = null
+
+  /* 2. 장비: 지금 순간의 모습으로 */
+  const open =
+    stage === 'wait' ? 0 : stage === 'in' ? ease(p, 0, 0.1) : stage === 'out' ? 1 - ease(p, 0.93, 1) : 1
+  const loaded = k === 1 ? (stage === 'in' ? Math.round(37 * ease(p, 0.8, 1)) : stage === 'wait' ? 0 : stage === 'out' ? Math.round(37 * (1 - ease(p, 0, 0.2))) : 37) : 37
+  const live = actuate(base, k === 0 && stage === 'slice' ? phase(0, total * 0.95) : k === 7 && !busy && stage !== 'out' ? phase(7, 0) : f)
+  let disc = 0
+  for (const s of live.pieces) {
+    const m = s.mat.elements,
+      x = m[12],
+      y = m[13],
+      z = m[14]
+    if (k === 0) {
+      /* 다 자란 잉곳은 자르는 장면에서 원판으로 바뀌고, 비워진 뒤에는 처음으로 돌아가요 */
+      const crystal = s.key === '단결정 잉곳' || s.key === '회전 표시'
+      if (crystal && !(stage === 'run' || (stage === 'slice' && p < 0.12))) continue
+    }
+    if (k === 1 && s.key === '웨이퍼 보트' && s.geo.type === 'CylinderGeometry' && m[5] < 0.03 && 36 - disc++ >= loaded) continue
+    if (k === 2 && s.key === '듀얼 웨이퍼 스테이지') {
+      m[12] += 0.96 * ease3(t, 3, 3.42) + (x < 0.9 ? scan : 0)
+      if (s.color === 0x39485c && base.pieces.length && m[12] < 0.9) continue
+    }
+    if ((k === 3 || k === 4) && !seated && (s.key === '패턴' || s.key === '증착막')) continue
+    if (k === 6) {
+      /* 검사 바늘과 웨이퍼 사이가 보이도록 테스트 헤드를 조금 들어 두고, 웨이퍼가 올라가 닿아요 */
+      if (/테스트 헤드|프로브 카드|테스터 케이블|헤드 매니퓰레이터/.test(s.key) && y > 1.5) m[13] += 0.27
+      if (s.key === '웨이퍼 척' && s.color === 0x39485c) continue
+      if (s.key === '웨이퍼 척') m[13] += 0.239 * f.zTouch
+      if (s.key === '검사 맵') {
+        if (!seated && stage !== 'out') continue
+        if (stage === 'out') continue
+        m[13] += 0.239 * f.zTouch + 0.012
+      }
+    }
+    if (k === 7 && s.key === '다이싱 프레임' && s.color === 0x39485c && !(busy || stage === 'out')) continue
+    /* 로드 포트의 문과 윗부분은 로봇 팔을 가려서 걷어 내고, 통 받침만 남겨요 */
+    if (s.key === '로드 포트' && z < 2.12) {
+      if (y > 1) continue
+      if (y > 0.9 && m[5] > 1.4) {
+        m[5] = 0.6
+        m[13] = 0.49
+      }
+    }
+    /* 설비 상세에서는 비스듬히 내려다봐서, 앞을 가리는 빈 방의 윗부분도 걷어 내요 */
+    if (!fp && (k === 3 || k === 4) && x > 0.75 && z > -1.35 && z < 0.8 && y > 1.24 && !/로봇|EFEM/.test(s.key)) continue
+    out.push(s)
+  }
+  if (k === 0 && stage === 'slice') {
+    /* 잉곳이 얇은 원판으로 나뉘고, 한 장이 앞으로 나와요 */
+    const n = 14,
+      apart = ease(p, 0.1, 0.5),
+      go = ease(p, 0.55, 1)
+    for (let i = 1; i < n; i++)
+      add('단결정 잉곳', SEAT[0][0], 1.5 + i * mix(0.078, 0.094, apart), SEAT[0][2], 0.182, mix(0.076, 0.022, apart), 0.182, i % 2 ? 0x89959a : 0x9aa7ad, tube)
+    at = hop([SEAT[0][0], 1.5, SEAT[0][2]], CUTS, go, 0.12)
+    level = 0
+    if (go > 0 && go < 1) fork = at[1] - 0.02
+  }
+
+  /* 눈에 잘 띄지 않던 기체 · 플라즈마 · 빛을 조금 크게 */
+  if (stage === 'run' && (k === 3 || k === 4)) {
+    const [cx, , cz] = SEAT[k],
+      top = k === 3 ? 1.5 : 1.385,
+      low = SEAT[k][1] + (k === 4 ? 0.103 * f.heat : 0) + 0.03
+    for (let i = 0; i < 26 * f.gas; i++) {
+      const a = i * 2.4 + t * 0.5,
+        q = 0.05 + 0.17 * ((i * 0.618) % 1)
+      add('가스 흐름', cx + q * Math.cos(a), top - ((t * 1.6 + i * 0.147) % 1) * (top - low), cz + q * Math.sin(a), 0.008, 0.022, 0.008, 0x3fc3ee, box, 0, true)
+    }
+    for (let i = 0; i < 70 * f.rf; i++) {
+      const a = i * 3.73 + t * (1.2 + (i % 5) * 0.25),
+        q = 0.02 + 0.215 * Math.sqrt((i * 0.618) % 1)
+      add('플라즈마', cx + q * Math.cos(a), mix(low, top, 0.12 + 0.6 * ((i * 0.381) % 1)) + 0.012 * Math.sin(i + t * 16), cz + q * Math.sin(a), 0.017, 0.017, 0.017, i % 3 ? 0x9b63ff : 0xf09cff, box, a, true)
+    }
+  }
+  if (k === 2 && stage === 'run' && f.pulse && at) {
+    const u = ((t * 3) % 1) * 2 - 1
+    add('DUV', 0.295 + 0.09 * Math.round(Math.sin(t * 9)), 1.372, -0.637 + 0.12 * u, 0.11, 0.044, 0.05, 0x8e5cff, box, 0, true)
+  }
+
+  if (k === 6 && f.zTouch > 0.02) add('웨이퍼 척', SEAT[6][0] - f.sx * 0.14, 1.34 + 0.13 * f.zTouch, SEAT[6][2] - f.sy * 0.14, 0.12, 0.27 * f.zTouch, 0.12, 0x89959a, tube)
+
+  /* 3. 로봇 팔 */
+  legs.forEach((leg, i) => {
+    const q = poses[i]
+    if (!q) return
+    const [bx, bz] = q.base,
+      s = Math.sin(q.th),
+      c = Math.cos(q.th),
+      w = Math.max(0.02, q.r - FORK),
+      side = Math.sqrt(Math.max(0, leg.link ** 2 - (w / 2) ** 2)) * leg.turn
+    /* 팔꿈치는 늘 장비 안쪽으로 굽어요 */
+    const ex = bx + (w / 2) * s + side * c,
+      ez = bz + (w / 2) * c - side * s,
+      wx = bx + w * s,
+      wz = bz + w * c
+    const link = (x0: number, z0: number, x1: number, z1: number, y: number) =>
+      add(leg.key, (x0 + x1) / 2, y, (z0 + z1) / 2, 0.085, 0.036, Math.hypot(x1 - x0, z1 - z0) + 0.05, INOX, box, Math.atan2(x1 - x0, z1 - z0))
+    const foot = i ? 0.72 : 0.8
+    if (k === 0 || k === 7) add(leg.key, bx, 0.41, bz, 0.34, 0.8, 0.34, 0xd5d9d9)
+    add(leg.key, bx, (foot + q.y - 0.12) / 2, bz, 0.1, q.y - 0.12 - foot, 0.1, 0x89959a, tube)
+    add(leg.key, bx, q.y - 0.115, bz, 0.125, 0.03, 0.125, IRON, tube)
+    link(bx, bz, ex, ez, q.y - 0.082)
+    link(ex, ez, wx, wz, q.y - 0.042)
+    add(leg.key, ex, q.y - 0.06, ez, 0.058, 0.085, 0.058, JOINT, tube)
+    add(leg.key, wx, q.y - 0.022, wz, 0.05, 0.05, 0.05, JOINT, tube)
+    const mid = q.r - 0.24
+    add(leg.key, wx + 0.08 * s, q.y, wz + 0.08 * c, 0.15, 0.016, 0.14, WHITE, box, q.th)
+    for (const a of [-1, 1])
+      add(leg.key, bx + (mid + 0.04) * s + a * 0.062 * c, q.y, bz + (mid + 0.04) * c - a * 0.062 * s, 0.03, 0.014, 0.44, WHITE, box, q.th)
+  })
+  if (fork !== null && at) for (const a of [-1, 1]) add('웨이퍼 이송', at[0] + a * 0.062, fork, at[2] - 0.08, 0.03, 0.014, 0.44, WHITE)
+
+  /* 4. 웨이퍼. 공정을 마칠 때마다 색과 무늬가 달라져요 */
+  const wafer = (x: number, y: number, z: number, lv: number, full: boolean, turn = 0) => {
+    add('웨이퍼', x, y, z, R, full ? 0.012 : 0.007, R, looks[Math.max(0, lv)], tube, 0, full)
+    if (!full) return
+    /* 따라가는 한 장에만 주황 테두리 */
+    out.push({ key: '웨이퍼', geo: ring, color: 0xf0852d, shine: false, mat: new T.Matrix4().makeRotationX(Math.PI / 2).premultiply(new T.Matrix4().makeScale(R, R * 2.6, R)).setPosition(x, y, z) })
+    add('웨이퍼', x + (R - 0.012) * Math.sin(turn), y + 0.0065, z + (R - 0.012) * Math.cos(turn), 0.02, 0.003, 0.02, IRON, box, turn)
+    if (lv >= 2)
+      for (let i = -2; i <= 2; i++) {
+        const o = i * 0.076,
+          l = 2 * Math.sqrt((R - 0.012) ** 2 - o * o),
+          c = Math.cos(turn),
+          s = Math.sin(turn)
+        add('웨이퍼', x + o * c, y + 0.0072, z - o * s, 0.006, 0.003, l, 0xf4f6f7, box, turn)
+        add('웨이퍼', x + o * s, y + 0.0072, z + o * c, l, 0.003, 0.006, 0xf4f6f7, box, turn)
+      }
+  }
+  /* 통과 함께 오르내릴 때는 통 안의 자리를 따라가요 */
+  const above = flow.above ?? 0,
+    lift = 1.7 * ease(above, 0, 0.62),
+    aside = 3.4 * ease(above, 0.55, 1)
+  if (above >= 1) at = null
+  else if (at && above > 0) at = [at[0] + aside, at[1] + lift, at[2]]
+  if (at && !(k === 7 && busy)) wafer(at[0], at[1], at[2], level, true, spin)
+
+  /* 5. 웨이퍼 통: 위에서부터 걷혀서 안에 꽂힌 웨이퍼가 보여요 */
+  const py = POD[1] + lift,
+    plane = mix(0.72, 0.1, open)
+  if (above < 1) {
+    for (const s of podShapes(fp)) {
+      const m = s.mat.clone(),
+        e = m.elements,
+        h = Math.abs(e[5]) || Math.abs(e[6]) || 0.02,
+        post = s.color === 0xd1962c && h > 0.4
+      if (!post) {
+        const low = e[13] - h / 2
+        if (low >= plane) continue
+        if (e[13] + h / 2 > plane) {
+          if (!e[5]) continue
+          e[5] = plane - low
+          e[13] = low + e[5] / 2
+        }
+      }
+      e[12] += POD[0] + aside
+      e[13] += py
+      e[14] += POD[2]
+      out.push({ ...s, mat: m })
+    }
+    if (open > 0.02) {
+      const ours = 4,
+        done = stage === 'out',
+        /* 웨이퍼 제조는 빈 통에 채워지고, 산화는 한꺼번에 들어갔다 나오고, 패키징은 비워서 보내요 */
+        count =
+          k === 0 ? (done ? Math.round(9 * ease(p, 0.72, 0.95)) : 0)
+          : k === 1 ? (stage === 'in' ? Math.round(9 * (1 - ease(p, 0.3, 0.95))) : done ? Math.round(9 * ease(p, 0.3, 0.92)) : 0)
+          : k === 7 ? (stage === 'in' || stage === 'wait' ? 9 : 0)
+          : 9
+      for (let i = 0; i < count; i++)
+        if (i !== ours)
+          wafer(POD[0] + aside, py + (SLOT - POD[1]) + (i - ours) * 0.045, POD[2], done && (k < 2 || i / 9 < p * 1.4) ? k : k - 1, false)
+    }
+    if (flow.above !== undefined && above > 0.001) {
+      add('그리퍼', aside, py + 0.78, POD[2], 0.548, 0.142, 0.445, 0x717d82)
+      for (const a of [-1, 1]) for (const b of [-1, 1]) add('승강 벨트', aside + a * 0.2, py + 1.45, POD[2] + b * 0.165, 0.03, 1.2, 0.023, 0x1e252b)
+    }
+  }
+  return { ...live, pieces: out, parts: base.parts, owner: order[k] }
+}
+/* 설비 상세에서 눈이 머무는 곳: 통 앞에서 시작해 공정 자리로 갔다가 다시 통으로 */
+const work: [V, number][] = [
+  [[-0.45, 1.85, -0.35], 1.25],
+  [[-0.5, 1.75, -0.4], 1.5],
+  [[-0.55, 1.35, -0.35], 1.5],
+  [[0.05, 1.35, -1.7], 2.1],
+  [[0.64, 1.35, -1.7], 2.1],
+  [[0.45, 1.25, -0.15], 1.6],
+  [[0.05, 1.6, -0.1], 1.75],
+  [[0.05, 1.25, 0.2], 1.5],
+]
+export function gaze(f: Flow): { at: V; zoom: number } {
+  const [seat, near] = work[f.k],
+    deep = f.stage === 'in' ? ease(f.p, 0.35, 0.95) : f.stage === 'out' ? 1 - ease(f.p, 0.15, 0.75) : f.stage === 'wait' ? 0 : 1,
+    far = ease(f.above ?? 0, 0, 0.6)
+  const door: V = [0, 1.2, 1.55]
+  return {
+    at: [mix(mix(door[0], seat[0], deep), 0, far), mix(mix(door[1], seat[1], deep), 1.6, far), mix(mix(door[2], seat[2], deep), 0.4, far)],
+    zoom: mix(mix(1.6, near, deep), 1.05, far),
+  }
+}
+const ease3 = (t: number, a: number, b: number) => {
+  const u = clamp((t - a) / (b - a))
+  return u * u * (3 - 2 * u)
+}
