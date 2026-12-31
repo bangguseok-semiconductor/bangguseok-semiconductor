@@ -7,6 +7,8 @@ export type View = {
   fp?: boolean
   car?: number
   cycle?: number
+  /** 왼쪽에서 고른 공정 단계를 이 장비가 직접 움직여 보여 주는 중 */
+  play?: boolean
   floor: number
   id: string
   detail: boolean

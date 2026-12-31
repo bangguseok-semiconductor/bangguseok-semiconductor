@@ -26,7 +26,7 @@ function GlbNotes({id,name,profile,onQuiz}:{id:string;name:string;profile?:React
 /* 찾은 글자 주변만 짧게 보여줘요 */
 const snippet=(text:string,q:string)=>{const i=text.toLowerCase().indexOf(q);if(i<0)return text.length>56?text.slice(0,56)+'…':text;const a=Math.max(0,i-18),b=Math.min(text.length,i+q.length+30);return <>{a>0&&'…'}{text.slice(a,i)}<mark>{text.slice(i,i+q.length)}</mark>{text.slice(i+q.length,b)}{b<text.length&&'…'}</>};
 
-export function GlbLesson({id,onExit,onMission,onSwitch,profile,right,extra,back='실습 선택'}:{back?:string;id:GlbLessonId;onExit:()=>void;onMission:()=>void;onSwitch?:(id:NavLesson)=>void;profile?:ReactNode;right?:ReactNode;extra?:ReactNode}){
+export function GlbLesson({id,onExit,onMission,onSwitch,profile,right,extra}:{id:GlbLessonId;onExit:()=>void;onMission:()=>void;onSwitch?:(id:NavLesson)=>void;profile?:ReactNode;right?:ReactNode;extra?:ReactNode}){
  const def=glbLessons[id],shell=useLessonShell();
  const saved=useMemo(()=>readStep(id),[id]);
  const[track,setTrack]=useState(()=>def.tracks.find(t=>t.id===saved?.t)?.id??def.tracks[0].id);
@@ -85,7 +85,7 @@ export function GlbLesson({id,onExit,onMission,onSwitch,profile,right,extra,back
  const scrubKey=(e:RKeyboardEvent<HTMLSpanElement>)=>{const d=e.key==='ArrowRight'?.05:e.key==='ArrowLeft'?-.05:e.key==='Home'?-1:e.key==='End'?1:0;if(!d)return;e.preventDefault();const cur=parseFloat(progressRef.current?.style.getPropertyValue('--p')||'0')||0;seekRef.current?.(Math.min(1,Math.max(0,cur+d)))};
  return <main className="glb-page lesson-workbench shell-page" {...shell.attrs}>
   <ShellChips leftId={id} left={def.title} right="메모 · AI"/>
-  <button type="button" className="phone-back" aria-label={back} onClick={onExit}><Icon name="chevron-left" size={20}/></button>
+  <button type="button" className="phone-back" aria-label="실습 선택으로 나가기" onClick={onExit}><Icon name="chevron-left" size={20}/></button>
   <div className="glb-grid shell-grid">
    <section className="glb-visual shell-center" aria-label="3D 학습 공간">
     <GlbStage src={src} label={`${def.title} · ${stage.title} 3D 모형`} play={stage.play} paused={paused} replay={replay} reset={reset} parts={def.parts}
@@ -108,7 +108,7 @@ export function GlbLesson({id,onExit,onMission,onSwitch,profile,right,extra,back
    </section>
 
    <section id="shell-panel-left" className="glb-guide shell-left">
-    <div className="workbench-panel-title"><PanelToggle side="left"/><button className="shell-back" data-tip={back} data-tip-pos="bottom" onClick={onExit}><Icon name="chevron-left"/><span className="sr-only">{back}</span></button><LessonTitle id={id} fallback={def.title}/><LessonNav current={id} area={def.area} onSwitch={onSwitch}/></div>
+    <div className="workbench-panel-title"><PanelToggle side="left"/><button className="shell-back" data-tip="실습 선택" data-tip-pos="bottom" onClick={onExit}><Icon name="chevron-left"/><span className="sr-only">실습 선택</span></button><LessonTitle id={id} fallback={def.title}/><LessonNav current={id} area={def.area} onSwitch={onSwitch}/></div>
     {searching?<div className="glb-findbar">
      <div className="glb-findrow"><label className="glb-find"><Icon name="search"/><input autoFocus type="search" aria-label="이 학습에서 찾기" placeholder="찾기…" value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Escape'){setSearching(false);setQuery('')}}}/></label>
       <div className="glb-findfilter"><button type="button" className="glb-icon" aria-label="찾을 곳" aria-haspopup="menu" aria-expanded={scopeOpen} aria-pressed={scope!=='all'} data-tip="찾을 곳" data-tip-pos="bottom" onClick={()=>setScopeOpen(v=>!v)}><Icon name="sliders"/></button>

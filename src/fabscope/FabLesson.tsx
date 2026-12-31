@@ -30,7 +30,7 @@ function Notes({id,name,profile,onQuiz}:{id:string;name:string;profile?:ReactNod
  return <aside id="shell-panel-right" className="lesson-notes shell-right" aria-label="학습 도우미"><div className="lesson-notes-head">{profile??<b>체험 학습자</b>}<div className="shell-actions"><button type="button" className="shell-quiz" onClick={onQuiz}>퀴즈 풀기</button><PanelToggle side="right"/></div></div><StudyHub lesson={id} primary={{label:`${name} 학습 메모`,value:note.text,updated:note.updated,failed:note.failed,onChange:text=>setNote(writeLessonNote(id,text))}}/></aside>;
 }
 
-export function FabLesson({id,onExit,onMission,onSwitch,onLine,profile,back='실습 선택'}:{back?:string;id:FabLessonId;onExit:()=>void;onMission:()=>void;onSwitch:(id:NavLesson)=>void;onLine:()=>void;profile?:ReactNode}){
+export function FabLesson({id,onExit,onMission,onSwitch,onLine,profile}:{id:FabLessonId;onExit:()=>void;onMission:()=>void;onSwitch:(id:NavLesson)=>void;onLine:()=>void;profile?:ReactNode}){
  const def=fabLessons[id],p=profiles[def.k],shell=useLessonShell();
  const timeline=useMemo(()=>route(def.k),[def.k]);
  const steps=useMemo<Step[]>(()=>timeline.clips.flatMap(c=>c.kind==='process'?def.stages.map((s,i)=>({...s,start:c.start+i*unitTime,length:unitTime,main:i})):[{...(def.extra?.[c.kind as 'in']??{title:c.title,body:''}),start:c.start,length:c.length,main:-1}]),[timeline,def]);
@@ -56,7 +56,7 @@ export function FabLesson({id,onExit,onMission,onSwitch,onLine,profile,back='실
  const showing=m.kind==='process';
  return <main className="glb-page lesson-workbench shell-page fab-lesson" {...shell.attrs}>
   <ShellChips leftId={id} left={def.title} right="메모 · AI"/>
-  <button type="button" className="phone-back" aria-label={back} onClick={onExit}><Icon name="chevron-left" size={20}/></button>
+  <button type="button" className="phone-back" aria-label="실습 선택으로 나가기" onClick={onExit}><Icon name="chevron-left" size={20}/></button>
   <div className="glb-grid shell-grid">
    <section className="glb-visual shell-center fab-visual" aria-label="공정 시뮬레이션">
     <div className="fab-canvas" key={reset}>
@@ -78,7 +78,7 @@ export function FabLesson({id,onExit,onMission,onSwitch,onLine,profile,back='실
    </section>
 
    <section id="shell-panel-left" className="glb-guide shell-left">
-    <div className="workbench-panel-title"><PanelToggle side="left"/><button className="shell-back" data-tip={back} data-tip-pos="bottom" onClick={onExit}><Icon name="chevron-left"/><span className="sr-only">{back}</span></button><LessonTitle id={id} fallback={def.title}/><LessonNav current={id} area="8대 공정" onSwitch={onSwitch}/></div>
+    <div className="workbench-panel-title"><PanelToggle side="left"/><button className="shell-back" data-tip="실습 선택" data-tip-pos="bottom" onClick={onExit}><Icon name="chevron-left"/><span className="sr-only">실습 선택</span></button><LessonTitle id={id} fallback={def.title}/><LessonNav current={id} area="8대 공정" onSwitch={onSwitch}/></div>
     <div className="glb-tabbar"><div className="glb-tabs2" role="tablist" aria-label="학습 보기"><button type="button" role="tab" aria-selected={tab==='steps'} onClick={()=>setTab('steps')}>공정 단계</button><button type="button" role="tab" aria-selected={tab==='signals'} onClick={()=>setTab('signals')}>공정 현황</button></div></div>
     {tab==='steps'?<>
      <ol className="guide-items glb-steps" aria-label="학습 단계">{steps.map((s,i)=><li key={s.start}><button type="button" className={i===step?'active':''} aria-current={i===step?'step':undefined} onClick={()=>go(i)}><span>{String(i+1).padStart(2,'0')}</span>{s.title}</button></li>)}</ol>

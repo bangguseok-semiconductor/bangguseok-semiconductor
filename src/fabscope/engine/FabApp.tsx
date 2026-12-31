@@ -1,4 +1,5 @@
-import { Tour } from './Tour.tsx'
+import { Tour, partInfo } from './Tour.tsx'
+import { partNote } from './partNote.ts'
 import React, { useState as state, useRef, useMemo, useEffect } from 'react'
 import { fabHost, findDialog, realTarget } from './host.ts'
 import {
@@ -176,19 +177,19 @@ const titles = ['3D 뷰', '1인칭', 'X-Ray', '단면도', '분해도']
 type AppProps = {
   start: 'line' | 'sim' | 'trouble' | 'analysis' | 'tools'
   onExit: () => void
-  onLesson: (bay: number) => void
   onDiagnosis: (code: string, name: string) => void
 }
-export function App({ start, onExit, onLesson, onDiagnosis }: AppProps) {
+export function App({ start, onExit, onDiagnosis }: AppProps) {
   lineExit.go = onExit
   const [v, update] = state(init),
     [cam, setCam] = state(home()),
     [labels, setLabels] = state(true),
+    [partNames, setPartNames] = state(false),
+    [dock, setDock] = state<'' | 'fab' | 'view'>(''),
     [sheet, openSheet] = state({ line: 0, sim: 0, trouble: 2, analysis: 3, tools: 4 }[start]),
     [paused, pause] = state(false),
     [speed, change] = state(1),
     [tick, clock] = state(0),
-    [left, collapse] = state(false),
     [right, hide] = state(false),
     [wide, expand] = state(false),
     [fault, alarm] = state(-1),
@@ -200,12 +201,12 @@ export function App({ start, onExit, onLesson, onDiagnosis }: AppProps) {
   const [tour, showTour] = state(false),
     [bay, setBay] = state(-1)
   const [answers, answer] = state<Record<number, number>>({})
-  /* 공정 학습은 방구석 반도체 학습 화면에서 이어 가요. 세정 · 계측처럼 화면이 없는 공정은 여기서 읽어요. */
+  /* 공정 학습은 그 공정의 장비를 보면서 해요. 세정 · 계측처럼 단계가 없는 공정은 여기서 읽어요. */
   function open(i: number) {
     openSheet(i)
   }
   function learnBay(i: number) {
-    if (i >= 0 && i < 8) onLesson(i)
+    if (i >= 0 && i < 8) select(order[i], true)
     else {
       learn(Math.max(0, i))
       openSheet(1)
@@ -219,7 +220,11 @@ export function App({ start, onExit, onLesson, onDiagnosis }: AppProps) {
     mode = cam.walk ? 1 : v.exploded ? 4 : v.xray ? 2 : v.cut ? 3 : 0,
     utility = utilities[v.utility]
   const patch = (p: Partial<View>) => update((prev) => ({ ...prev, ...p }))
+  /* 장비 화면에서 뒤로 가면 들어온 곳(1인칭 라인 또는 3D 전경)으로 돌아가요 */
+  const cameFrom = useRef<'walk' | 'map'>('walk')
   function select(id: string, detail = false, cut = false, part = '', route = false) {
+    if (detail && !v.detail) cameFrom.current = walk ? 'walk' : 'map'
+    setDock('')
     showTour(false)
     roam('')
     const tool = get(id)
@@ -237,7 +242,7 @@ export function App({ start, onExit, onLesson, onDiagnosis }: AppProps) {
       return
     }
     setCam({ ...home(), pitch: v.detail ? 0.37 : 0.61 })
-    patch({ cycle: undefined, cut: i === 3, xray: i === 2, exploded: i === 4 ? 1 : 0, part: '', removed: [] })
+    patch({ play: false, cycle: undefined, cut: i === 3, xray: i === 2, exploded: i === 4 ? 1 : 0, part: '', removed: [] })
   }
   function training(f: number) {
     alarm(f)
@@ -291,21 +296,24 @@ export function App({ start, onExit, onLesson, onDiagnosis }: AppProps) {
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (fabHost.asleep || (tour && !sheet)) return
+      const at = realTarget(e)
       if (
-        e.key !== 'Escape' &&
-        (realTarget(e) instanceof HTMLSelectElement || realTarget(e) instanceof HTMLInputElement)
+        (e.key !== 'Escape' && (at instanceof HTMLSelectElement || at instanceof HTMLInputElement)) ||
+        /* 메모를 쓰는 중이거나 학습 패널 안에서는 라인 단축키가 끼어들지 않아요 */
+        (at instanceof HTMLElement && at.closest('input,textarea,[contenteditable=true],.equip-study'))
       )
         return
       if (e.key === 'Escape') {
         if (sheet) open(0)
+        else if (dock) setDock('')
         else if (mobile) pop(0)
         else if (walk) return
         else if (cam.walk) selectMode(0)
+        else if (v.detail) fabHost.equip?.back()
         else if (wide) expand(false)
-        else if (v.detail) select(v.id, false, false, '', v.floor === 1)
         else if (v.utility >= 0) patch({ utility: -1 })
       }
-      if (e.code === 'Space' && !sheet && !(realTarget(e) instanceof HTMLButtonElement)) {
+      if (e.code === 'Space' && !sheet && !v.detail && !(realTarget(e) instanceof HTMLButtonElement)) {
         e.preventDefault()
         pause(!paused)
       }
@@ -325,6 +333,66 @@ export function App({ start, onExit, onLesson, onDiagnosis }: AppProps) {
     else open({ trouble: 2, analysis: 3, tools: 4 }[id as 'tools'])
   }
   useEffect(() => fabHost.onWalkView?.(!!walk), [walk])
+  /* 장비 하나를 볼 때: 설명은 바깥의 학습 패널(왼쪽 단계 · 부품, 오른쪽 메모)이 맡아요 */
+  const solo = v.detail && !walk && !tour
+  fabHost.setWide = expand
+  fabHost.equip = {
+    back: () => {
+      const id = v.id
+      if (cameFrom.current === 'walk' && eq.step >= 0) {
+        update({ ...init, id, oht: v.oht })
+        expand(false)
+        roam('station')
+      } else select(id, false, false, '', v.floor === 1)
+    },
+    play: () => {
+      if (!v.cut) setCam({ ...home(), pitch: 0.37 })
+      patch({ play: true, cycle: undefined, cut: true, xray: false, exploded: 0, part: '', removed: [] })
+    },
+    part: (part) => patch({ part, play: false }),
+    detach: (n) =>
+      patch({
+        play: false,
+        removed: v.removed.includes(n) ? v.removed.filter((x) => x !== n) : v.removed.concat(n),
+      }),
+    assemble: () => patch({ removed: [] }),
+    spread: (exploded) => patch({ exploded }),
+    process: (k) => select(order[k], true),
+    cycle: () => {
+      if (v.cycle !== undefined) return patch({ cycle: undefined })
+      pause(false)
+      setCam({ ...home(), pitch: 0.28, zoom: 0.9 })
+      patch({ cycle: time.current, play: false, part: '', removed: [], cut: true, xray: false, exploded: 0 })
+    },
+    list: () => open(4),
+    diagnose: () => open(2),
+    read: () => {
+      learn(8)
+      openSheet(1)
+    },
+  }
+  useEffect(() => {
+    fabHost.onEquip?.(
+      solo
+        ? {
+            id: v.id,
+            name: eq.name,
+            desc: eq.desc,
+            step: eq.step,
+            acts: order[eq.step] === v.id,
+            parts: model.parts,
+            part: v.part,
+            note: partInfo[v.part] ?? partNote[v.part] ?? '',
+            removed: v.removed,
+            exploded: v.exploded,
+            playing: !!v.play,
+            cycle: runs(v) && order[eq.step] !== v.id ? v.cycle !== undefined : null,
+            alert: bad ? 'SIM-' + faults[fault][0] + '-001' : '',
+          }
+        : null,
+    )
+  }, [solo, v, model, bad])
+  useEffect(() => () => fabHost.onEquip?.(null), [])
   const rows = metrics(eq.step, v.floor)
   if (bad && !rows.includes(faults[fault][2])) rows.unshift(faults[fault][2])
   const fmt = (n: number) => ('0' + Math.floor(n)).slice(-2)
@@ -334,7 +402,7 @@ export function App({ start, onExit, onLesson, onDiagnosis }: AppProps) {
       className={
         'app ' +
         (wide ? 'wide ' : '') +
-        (left ? 'leftoff ' : '') +
+        (solo ? 'equip ' : 'docked ') +
         (right ? 'rightoff ' : '') +
         'mob' +
         mobile
@@ -363,7 +431,7 @@ export function App({ start, onExit, onLesson, onDiagnosis }: AppProps) {
         />
       ) : (
         <>
-          {!walk && (
+          {!walk && !v.detail && (
             <header className="tHead">
               <LineNav
                 view="map"
@@ -430,7 +498,7 @@ export function App({ start, onExit, onLesson, onDiagnosis }: AppProps) {
                   <Stage
                     v={v}
                     model={model}
-                    labels={labels}
+                    labels={v.detail ? partNames : labels}
                     time={time}
                     onPick={pick}
                     camera={cam}
@@ -458,23 +526,85 @@ export function App({ start, onExit, onLesson, onDiagnosis }: AppProps) {
                     </button>
                   )}
                 </div>
-                {v.detail && (
-                  <button className="return" onClick={() => select(v.id, false, false, '', v.floor === 1)}>
-                    <ArrowLeft size={17} />
-                    {zone[0]}으로
+                {/* FAB 구조 · 표시 설정은 작은 아이콘 두 개로 접어 두고, 누를 때만 펼쳐요 */}
+                {dock && <div className="dockShade" onClick={() => setDock('')} />}
+                <div className="dock">
+                  <button
+                    title="FAB 구조"
+                    aria-label="FAB 구조"
+                    aria-expanded={dock === 'fab'}
+                    onClick={() => setDock(dock === 'fab' ? '' : 'fab')}
+                  >
+                    <Layers3 size={18} />
                   </button>
-                )}
-                <button
-                  className="reopen l"
-                  title="FAB 구조 열기"
-                  onClick={() => {
-                    collapse(false)
-                    pop(mobile === 1 ? 0 : 1)
-                  }}
-                >
-                  <PanelLeftOpen size={19} />
-                </button>
-                <button
+                  <button
+                    title="표시 설정"
+                    aria-label="표시 설정"
+                    aria-expanded={dock === 'view'}
+                    onClick={() => setDock(dock === 'view' ? '' : 'view')}
+                  >
+                    <Settings2 size={18} />
+                  </button>
+                  {dock === 'fab' && (
+                    <div className="dockPop" role="menu" aria-label="FAB 구조">
+                      {floors.slice(0, 5).map(([name, en], i) => (
+                        <button
+                          key={name}
+                          role="menuitem"
+                          className={i === v.floor ? 'on' : ''}
+                          aria-current={i === v.floor || undefined}
+                          onClick={() => {
+                            select(defaults[i])
+                            setCam(home())
+                          }}
+                        >
+                          {name}
+                          <small>{en}</small>
+                        </button>
+                      ))}
+                      <button
+                        role="menuitem"
+                        className="line"
+                        onClick={() => {
+                          setDock('')
+                          open(6)
+                        }}
+                      >
+                        별도 교육 구역
+                      </button>
+                    </div>
+                  )}
+                  {dock === 'view' && (
+                    <div className="dockPop" role="group" aria-label="표시 설정">
+                      {(v.detail ? ['부품 이름'] : ['설비 라벨', 'OHT 경로', '유틸리티 배관'])
+                        .filter((_, i) => i !== 1 || v.floor === 1)
+                        .map((s) => {
+                          const on = { '부품 이름': partNames, '설비 라벨': labels, 'OHT 경로': v.oht, '유틸리티 배관': !!utility }[s]
+                          return (
+                            <button
+                              key={s}
+                              role="switch"
+                              aria-checked={!!on}
+                              onClick={() => {
+                                if (s === '부품 이름') setPartNames(!partNames)
+                                else if (s === '설비 라벨') setLabels(!labels)
+                                else if (s === 'OHT 경로') patch({ oht: !v.oht })
+                                else if (utility) patch({ utility: -1 })
+                                else {
+                                  setDock('')
+                                  open(7)
+                                }
+                              }}
+                            >
+                              {s}
+                              <span className={'switch end ' + (on ? 'on' : '')} />
+                            </button>
+                          )
+                        })}
+                    </div>
+                  )}
+                </div>
+                {!v.detail && <button
                   className="reopen r"
                   title="설비 정보 열기"
                   onClick={() => {
@@ -483,83 +613,12 @@ export function App({ start, onExit, onLesson, onDiagnosis }: AppProps) {
                   }}
                 >
                   <PanelRightOpen size={19} />
-                </button>
+                </button>}
                 {mobile !== 0 && <div className="shield" onClick={() => pop(0)} />}
-                <aside className="left">
-                  <section className="panel floors">
-                    <h3>
-                      <Layers3 />
-                      FAB 구조
-                      <button
-                        className="end"
-                        title="왼쪽 패널 접기"
-                        onClick={() => {
-                          collapse(true)
-                          pop(0)
-                        }}
-                      >
-                        <PanelLeftClose />
-                      </button>
-                    </h3>
-                    <div className="floorlist">
-                      {floors.slice(0, 5).map(([name, en], i) => (
-                        <button
-                          className={'floor ' + (i === v.floor ? 'current' : '')}
-                          key={name}
-                          onClick={() => {
-                            select(defaults[i])
-                            setCam(home())
-                          }}
-                        >
-                          <Thumb i={i} />
-                          <span>
-                            {name}
-                            <small>{en}</small>
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                    <button className="labs" onClick={() => open(6)}>
-                      <Factory size={16} />
-                      별도 교육 구역
-                      <ChevronRight className="end" size={15} />
-                    </button>
-                  </section>
-                  <section className="panel options">
-                    <h3>
-                      <Settings2 />
-                      표시 설정
-                    </h3>
-                    {['설비 라벨', 'OHT 경로', '유틸리티 배관'].map((s, i) => (
-                      <button
-                        key={s}
-                        disabled={v.detail || (i === 1 && v.floor !== 1)}
-                        onClick={() => {
-                          if (i === 0) setLabels(!labels)
-                          else if (i === 1) patch({ oht: !v.oht })
-                          else if (utility) patch({ utility: -1 })
-                          else {
-                            open(7)
-                            pop(0)
-                          }
-                        }}
-                      >
-                        {React.createElement([Tags, Route, Waypoints][i], { size: 16 })}
-                        {s}
-                        <span
-                          className={
-                            'switch end ' +
-                            (!v.detail && [labels, v.oht && v.floor === 1, !!utility][i] ? 'on' : '')
-                          }
-                        />
-                      </button>
-                    ))}
-                  </section>
-                </aside>
-                <aside className="right panel">
+                {!v.detail && <aside className="right panel">
                   <h3>
                     <Box />
-                    {v.detail ? '설비 탐색' : '설비 정보'}
+                    설비 정보
                     <button
                       className="end"
                       title="오른쪽 패널 접기"
@@ -572,18 +631,16 @@ export function App({ start, onExit, onLesson, onDiagnosis }: AppProps) {
                     </button>
                   </h3>
                   <div className="info">
-                    {!v.detail && (
-                      <button
-                        className="preview"
-                        onClick={() => {
-                          if (!aux(v.id)) select(v.id, true, false, '', v.floor === 1)
-                        }}
-                        title={aux(v.id) ? '업데이트 예정' : '3D 설비 확대'}
-                      >
-                        <Preview id={v.id} />
-                        <Expand className="corner" size={16} />
-                      </button>
-                    )}
+                    <button
+                      className="preview"
+                      onClick={() => {
+                        if (!aux(v.id)) select(v.id, true, false, '', v.floor === 1)
+                      }}
+                      title={aux(v.id) ? '업데이트 예정' : '3D 설비 확대'}
+                    >
+                      <Preview id={v.id} />
+                      <Expand className="corner" size={16} />
+                    </button>
                     <div className="titleline">
                       <button onClick={() => open(4)}>
                         {v.id}
@@ -617,98 +674,6 @@ export function App({ start, onExit, onLesson, onDiagnosis }: AppProps) {
                         </b>
                         <p>{zone[2]}</p>
                         <div className="upcoming">부대설비 상세 · 업데이트 예정</div>
-                      </div>
-                    ) : v.detail ? (
-                      <div className="parts">
-                        <p>{eq.desc}</p>
-                        {runs(v) && (
-                          <button
-                            className="cycle secondary"
-                            onClick={() => {
-                              if (v.cycle !== undefined) {
-                                patch({ cycle: undefined })
-                                return
-                              }
-                              pause(false)
-                              setCam({ ...home(), pitch: 0.28, zoom: 0.9 })
-                              patch({
-                                cycle: time.current,
-                                part: '',
-                                removed: [],
-                                cut: true,
-                                xray: false,
-                                exploded: 0,
-                              })
-                            }}
-                          >
-                            {v.cycle === undefined ? (
-                              <>
-                                <Play size={15} />
-                                작동 원리 재생
-                              </>
-                            ) : (
-                              <>
-                                <RotateCcw size={15} />
-                                작동 실습 종료
-                              </>
-                            )}
-                          </button>
-                        )}
-                        <div className="subhead">
-                          <Component size={17} />
-                          구성 부품 <span className="end">{model.parts.length}개</span>
-                        </div>
-                        {mode === 4 && (
-                          <label>
-                            분해 간격
-                            <input
-                              type="range"
-                              min=".1"
-                              max="1.3"
-                              step=".1"
-                              value={v.exploded}
-                              onChange={(e) => patch({ exploded: +e.target.value })}
-                            />
-                          </label>
-                        )}
-                        <div className="partlist">
-                          {model.parts.map((n) => (
-                            <button
-                              key={n}
-                              className={v.part === n ? 'chosen' : ''}
-                              onClick={() => patch({ part: n })}
-                            >
-                              {n}
-                              <span className="end">
-                                {v.removed.includes(n) ? '분리됨' : v.part === n ? <Check size={16} /> : null}
-                              </span>
-                            </button>
-                          ))}
-                        </div>
-                        {v.part && (
-                          <button
-                            className="secondary"
-                            onClick={() =>
-                              patch({
-                                removed: v.removed.includes(v.part)
-                                  ? v.removed.filter((n) => n !== v.part)
-                                  : v.removed.concat(v.part),
-                              })
-                            }
-                          >
-                            {v.part} {v.removed.includes(v.part) ? '조립' : '분리'}
-                          </button>
-                        )}
-                        {v.removed.length > 0 && (
-                          <button className="secondary" onClick={() => patch({ removed: [] })}>
-                            모두 조립
-                          </button>
-                        )}
-                        {!mode && (
-                          <button className="secondary" onClick={() => selectMode(3)}>
-                            내부 구조 보기
-                          </button>
-                        )}
                       </div>
                     ) : (
                       <div className="readings">
@@ -760,19 +725,14 @@ export function App({ start, onExit, onLesson, onDiagnosis }: AppProps) {
                     {!aux(v.id) && (
                       <button
                         className="primary detail"
-                        onClick={() => {
-                          if (v.detail) {
-                            if (eq.step < 0) open(4)
-                            else learnBay(eq.step)
-                          } else select(v.id, true, false, '', v.floor === 1)
-                        }}
+                        onClick={() => select(v.id, true, false, '', v.floor === 1)}
                       >
-                        {v.detail ? <BookOpen size={18} /> : <Box size={18} />}
-                        {v.detail ? (eq.step >= 0 ? '관련 공정 학습' : '설비 사전') : '설비 상세 보기'}
+                        <Box size={18} />
+                        설비 상세 보기
                       </button>
                     )}
                   </div>
-                </aside>
+                </aside>}
                 <div className="camera strip">
                   <button title="기본 시점" onClick={() => setCam(home())}>
                     <Focus />
@@ -789,7 +749,7 @@ export function App({ start, onExit, onLesson, onDiagnosis }: AppProps) {
                     <Plus />
                   </button>
                   <span className="divider" />
-                  <button title={wide ? '패널 표시' : '화면 확장'} onClick={() => expand(!wide)}>
+                  <button title={wide ? '패널 표시' : '화면 확장'} onClick={() => (v.detail ? fabHost.toggleWide?.() : expand(!wide))}>
                     {wide ? <Minimize /> : <Maximize />}
                   </button>
                 </div>

@@ -6,14 +6,13 @@ import '../style.css';
 import '../buttons.css';
 import '../radius.css';
 import {FabTour} from '../gowning/FabTour';
-import {bayLessons} from '../fabscope/fabLessons';
 
-const SoloStudy=lazy(()=>import('./SoloStudy'));
+const SoloQuiz=lazy(()=>import('./SoloQuiz'));
 function Page(){
  const[bay,setBay]=useState<number|null>(null);
  /* 브라우저의 뒤로 가기로도 장비 화면으로 돌아와요 */
  useEffect(()=>{const pop=()=>setBay(null);window.addEventListener('popstate',pop);return()=>window.removeEventListener('popstate',pop)},[]);
- const open=(b:number)=>{if(!bayLessons[b])return;history.pushState({study:b},'');setBay(b)};
- return <><FabTour solo away={bay!==null} onLesson={open}/>{bay!==null&&<Suspense fallback={<div className="gown-load" role="status">학습 화면을 불러오고 있어요</div>}><SoloStudy first={bayLessons[bay]} onExit={()=>history.back()}/></Suspense>}</>;
+ const quiz=(b:number)=>{history.pushState({quiz:b},'');setBay(b)};
+ return <><FabTour solo away={bay!==null} onQuiz={quiz}/>{bay!==null&&<Suspense fallback={<div className="gown-load" role="status">퀴즈를 불러오고 있어요</div>}><SoloQuiz bay={bay} onExit={()=>history.back()}/></Suspense>}</>;
 }
 createRoot(document.getElementById('root')!).render(<Page/>);

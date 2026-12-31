@@ -67,7 +67,7 @@ const cards = [
     '다이싱 프레임|픽업 헤드|정렬 카메라|기판 이송 레일',
   ],
 ]
-const partInfo: Record<string, string> = {
+export const partInfo: Record<string, string> = {
   인상축: '종결정을 매달아 위로 끌어올리는 축입니다.',
   '단결정 잉곳': '실리콘 융액에서 성장한 원통형 단결정입니다.',
   '저항 히터': '도가니 주변에서 열을 공급합니다.',

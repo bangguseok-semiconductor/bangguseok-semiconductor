@@ -3,6 +3,8 @@ import { motion, phases, vacuumKinds } from './motion.ts'
 import { Canvas } from '@react-three/fiber'
 import { make, type V, type View, type Model } from './mesh.ts'
 import { get, utilities } from './data.ts'
+import { actuate } from './actuators.ts'
+import { fabHost } from './host.ts'
 import { bake, draw, gpuGeometry, home, along, type Camera } from './render.ts'
 const gpu = !!document.createElement('canvas').getContext('webgl2')
 export function Preview({ id }: { id: string }) {
@@ -45,6 +47,28 @@ export function Preview({ id }: { id: string }) {
     )
   return <canvas width={540} height={356} ref={ref} />
 }
+/** 지금 보이는 부품마다 이름표 자리(보이는 넓이의 가운데). 서로 겹치면 넓은 부품만 남겨요 */
+function partPins(r: ReturnType<typeof draw>, d: number) {
+  const sum = new Map<number, [number, number, number]>()
+  for (let y = 0; y < r.h; y += 3)
+    for (let x = 0; x < r.w; x += 3) {
+      const k = r.hit[y * r.w + x]
+      if (!r.keys[k]) continue
+      const s = sum.get(k)
+      if (s) {
+        s[0] += x
+        s[1] += y
+        s[2]++
+      } else sum.set(k, [x, y, 1])
+    }
+  const pins: { x: number; y: number; id: string; text: string }[] = []
+  for (const [k, [x, y, n]] of [...sum].sort((a, b) => b[1][2] - a[1][2])) {
+    if (n < 24) break
+    const p = { id: r.keys[k], text: r.keys[k], x: x / n / d, y: y / n / d }
+    if (pins.every((q) => q.id !== p.id && (Math.abs(q.y - p.y) > 30 || Math.abs(q.x - p.x) > 96))) pins.push(p)
+  }
+  return pins
+}
 type Props = {
   v: View
   model: Model
@@ -61,6 +85,13 @@ export function Stage({ v, model: m, labels, time, onPick, camera: cam, setCamer
   const drag = useRef<{ x: number; y: number; cam: Camera; pan: boolean; moved: boolean } | null>(null)
   const [size, resize] = useState([0, 0])
   const [pills, place] = useState<{ x: number; y: number; id: string; text: string }[]>([])
+  /* 공정 단계 재생: 장비 모형을 지금 순간의 모습으로 바꿔 그려요 */
+  const posed = () => {
+    const f = v.play ? fabHost.frame : null
+    if (!f) return null
+    const live = actuate(m, f, false)
+    return { live, raw: bake(live, v) }
+  }
   const raster = useRef<ReturnType<typeof draw> | null>(null),
     raw = useMemo(() => bake(m, v), [m])
   const moving = useRef<HTMLCanvasElement>(null)
@@ -80,7 +111,12 @@ export function Stage({ v, model: m, labels, time, onPick, camera: cam, setCamer
       const c = base.current!
       c.width = Math.floor(W * d)
       c.height = Math.floor(H * d)
-      const r = (raster.current = draw(c.getContext('2d')!, m, v, cam, raw))
+      const now = posed()
+      const r = (raster.current = draw(c.getContext('2d')!, now?.live ?? m, v, cam, now?.raw ?? raw))
+      if (v.detail) {
+        place(labels ? partPins(r, d) : [])
+        return
+      }
       const ps = m.anchors
         .map((a) => {
           let [x, y, z] = r.project(...a.pos)
@@ -92,7 +128,7 @@ export function Stage({ v, model: m, labels, time, onPick, camera: cam, setCamer
     paint(drag.current || cam.walk ? 0.85 : Math.min(2, 1810 / W))
     if (drag.current && !cam.walk) timer = window.setTimeout(() => paint(Math.min(2, 1810 / W)), 190)
     return () => clearTimeout(timer)
-  }, [W, H, m, cam])
+  }, [W, H, m, cam, labels])
   useEffect(() => {
     const el = box.current!
     function wheel(e: WheelEvent) {
@@ -107,7 +143,10 @@ export function Stage({ v, model: m, labels, time, onPick, camera: cam, setCamer
       prev = -1,
       stamp = -1,
       animStamp = -1000,
-      carStamp = -1000
+      carStamp = -1000,
+      shown: unknown = null,
+      sharp = true,
+      quality = 2
     const ctx = active.current!.getContext('2d')!,
       kind = get(v.id).kind
     function animate(now: number) {
@@ -123,6 +162,27 @@ export function Stage({ v, model: m, labels, time, onPick, camera: cam, setCamer
         }
         raster.current = draw(c.getContext('2d')!, m, v, cam, motion(v, raw, phase))
         animStamp = now
+      }
+      if (W && H && v.play && fabHost.frame && !drag.current) {
+        const still = shown === fabHost.frame
+        /* 움직이는 동안에도 기기가 버티는 만큼 선명하게, 멈추면 바로 가장 선명하게 */
+        if (still ? !sharp && now - animStamp > 90 : now - animStamp > 33) {
+          const c = base.current!,
+            pose = posed()!,
+            top = Math.min(2, 1810 / W),
+            d = still ? top : Math.min(top, quality),
+            began = performance.now()
+          c.width = Math.floor(W * d)
+          c.height = Math.floor(H * d)
+          raster.current = draw(c.getContext('2d')!, pose.live, v, cam, pose.raw)
+          const took = performance.now() - began
+          if (still) place(labels ? partPins(raster.current, d) : [])
+          else if (sharp) place([])
+          if (!still) quality = Math.min(top, Math.max(0.9, took > 34 ? d * 0.88 : took < 18 ? d * 1.06 : d))
+          shown = fabHost.frame
+          sharp = still
+          animStamp = now
+        }
       }
       const r = raster.current
       if (!r || !W || !H || (t === prev && stamp === r.w)) return
@@ -155,7 +215,7 @@ export function Stage({ v, model: m, labels, time, onPick, camera: cam, setCamer
       if (m.route.length) {
         for (let i = 0; i < 8; i++) dot(along(m.route, i / 8 + t / 5), 3, '#fff', 12)
       }
-      if (!v.detail) return
+      if (!v.detail || v.play) return
       if (v.cycle !== undefined && vacuumKinds.includes(kind)) {
         for (let i = 0; i < 26; i++)
           dot(
@@ -227,7 +287,7 @@ export function Stage({ v, model: m, labels, time, onPick, camera: cam, setCamer
     }
     animate(0)
     return () => cancelAnimationFrame(id)
-  }, [m, cam, W, H])
+  }, [m, cam, W, H, labels])
   function pick(e: React.PointerEvent) {
     const r = raster.current
     if (!r) return ''
@@ -293,7 +353,12 @@ export function Stage({ v, model: m, labels, time, onPick, camera: cam, setCamer
       <canvas ref={active} className="anim" width={W * 2} height={H * 2} />
       {labels &&
         !cam.walk &&
-        pills.map((a) => (
+        pills.map((a) =>
+          v.detail ? (
+            <span key={a.id} className={'pin part ' + (a.id === v.part ? 'sel' : '')} style={{ left: a.x, top: a.y }}>
+              {a.text}
+            </span>
+          ) : (
           <button
             key={a.id}
             className={'pin ' + (a.id === v.id ? 'sel' : '')}
@@ -302,7 +367,8 @@ export function Stage({ v, model: m, labels, time, onPick, camera: cam, setCamer
           >
             {a.text}
           </button>
-        ))}
+          ),
+        )}
       {hover && !drag.current && (
         <div className="tip">{hover === 'utility' ? utilities[v.utility]?.[0] : hover}</div>
       )}

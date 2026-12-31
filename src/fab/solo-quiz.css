@@ -1,0 +1,2 @@
+.solo-quiz{position:relative;z-index:1;min-height:100%;color:var(--c-ink)}
+.solo-quiz::before{content:'';position:fixed;inset:0;z-index:-1;background:var(--c-canvas)}
