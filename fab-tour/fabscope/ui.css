@@ -4114,7 +4114,7 @@ header.tHead { padding-left: clamp(18px, 2.35vw, 48px); }
 /* FAB 구조 · 표시 설정: 작은 아이콘 두 개로 접어 둬요. 장비 화면에서는 양옆 자리를 학습 패널이 써요 */
 .app.docked { --l: var(--pad); }
 .app.equip { --l: calc(var(--eq-l, 0px) + 12px); --r: calc(var(--eq-r, 0px) + 12px); --pad: 12px; }
-.app.equip .scene { inset: 60px var(--r) calc(var(--eq-b, 0px) + 64px) var(--l); }
+.app.equip .scene { inset: 0 var(--eq-r, 0px) var(--eq-b, 0px) var(--eq-l, 0px); }
 .app.equip .camera { bottom: calc(var(--eq-b, 0px) + 12px); }
 .app.equip .dock { top: var(--eq-t, 12px); }
 .app.equip .axis { left: var(--l); bottom: calc(var(--eq-b, 0px) + 12px); }
@@ -4134,4 +4134,8 @@ header.tHead { padding-left: clamp(18px, 2.35vw, 48px); }
 .pin.part { height: 24px; min-width: 0; padding: 0 8px; font-size: 12px; line-height: 22px; transform: translate(-50%, -50%); pointer-events: none; }
 .pin.part:before, .pin.part:after { display: none; }
 @media (max-width: 1180px) { .app.equip .axis { display: none; } .app.equip .dock { top: 64px; } .app.equip .dockPop { top: 0; } }
-@media (max-width: 600px) { .app.equip .mode { top: 64px; } .app.equip .dock { top: 112px; flex-direction: row; } .app.equip .dockPop { top: 44px; left: 0; } .app.equip .scene { inset: 108px 0 calc(var(--eq-b, 0px) + 56px); } .app.equip .axis { display: none; } }
+@media (max-width: 600px) { .app.equip .mode { top: 64px; } .app.equip .dock { top: 112px; flex-direction: row; } .app.equip .dockPop { top: 44px; left: 0; } .app.equip .scene { inset: 56px 0 var(--eq-b, 0px); } .app.equip .axis { display: none; } }
+/* 장비가 가까이 와도 작은 아이콘이 묻히지 않게 */
+.app.equip .dock > button { background: #1c2026d9; }
+.app.equip .dock > button:hover { background: #2d323a; }
+.app.equip .dock > button[aria-expanded='true'] { background: #3a414a; }
