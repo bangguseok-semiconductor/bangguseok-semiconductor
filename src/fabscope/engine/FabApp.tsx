@@ -814,7 +814,8 @@ export function App({ start, onExit, onLesson, onDiagnosis }: AppProps) {
               </>
             )}
           </main>
-          {!walk && (
+          {/* 장비 하나를 볼 때는 아래 안내 줄 없이 장비에만 집중하게 해요 */}
+          {!walk && !v.detail && (
             <footer>
               <div className="player">
                 <button className="pause" title={paused ? '재생' : '일시정지'} onClick={() => pause(!paused)}>

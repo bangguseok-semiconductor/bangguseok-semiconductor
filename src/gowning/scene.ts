@@ -9,7 +9,7 @@ import {CloseUp,CLIP} from './closeup';
 export const ITEMS=['cap','mask','suit','hood','glove','boot'] as const;
 export type Item=typeof ITEMS[number];
 export type Stage='gown'|'toAir'|'air'|'done'|'toLine'|'express'|'back';
-type Hooks={onReady:()=>void;onWorn:(n:number)=>void;onBusy:(i:number|null)=>void;onStage:(s:Stage)=>void;onAir:(p:number)=>void;onArrive:()=>void;onTag:(x:number,y:number,show:boolean,edge?:number|null)=>void;onHover:(on:boolean)=>void;onTime:(i:number,u:number,sec:number)=>void;onRun:(on:boolean)=>void;
+type Hooks={onReady:()=>void;onWorn:(n:number)=>void;onBusy:(i:number|null)=>void;onStage:(s:Stage)=>void;onAir:(p:number)=>void;onArrive:()=>void;onTag:(x:number,y:number,show:boolean,edge?:number|null)=>void;onHover:(on:boolean)=>void;onRun:(on:boolean)=>void;
  /* 걷기·둘러보기 양(첫 안내에서 써요), 짧은 알림, 라인으로 넘어가도 되는지 */
  onWalk?:(m:number,run:boolean)=>void;onLook?:(rad:number)=>void;onHint?:(t:string)=>void;lineReady?:()=>boolean;onBack?:()=>void;onZoom?:()=>void;onLoad?:(u:number)=>void};
 export type Signal='look'|'walk'|'run'|'wear'|'space'|'zoom';
@@ -278,6 +278,7 @@ export class GownScene{
  get lengths(){return this.lens}
  private setRun(on:boolean){if(this.run!==on){this.run=on}this.hooks.onRun(on&&(!!this.playing||this.cont))}
  play(){if(this.stage!=='gown'||!this.lens.length)return;if(this.worn>5)this.seek(0,0);this.cont=true;this.setRun(true)}
+ resume(){if(this.playing)this.setRun(true)}
  pause(){this.cont=false;this.setRun(false)}
  /* 끌어서 찾는 동안은 시간이 흐르지 않아요 */
  hold(on:boolean){this.held=on}
@@ -321,7 +322,6 @@ export class GownScene{
    /* 머리 위를 지나는 동안은 거울에서만 보여요 */
    g.play.layers.set(it==='cap'&&P.t>1.95||it==='hood'&&P.t>2.1||it==='mask'&&P.t>2?1:0);
    if(it==='cap'){this.flat.value=smooth(2.55,3.05,P.t)*.8;this.hair.visible=P.t<3.4}if(it==='hood')this.g.cap.worn.visible=P.t<=3.6;
-   this.hooks.onTime(P.i,Math.min(1,P.t/this.lens[P.i]),P.t);
    if(P.t>=this.lens[P.i]&&this.run&&!this.held&&this.home){this.put(it);g.play.layers.set(0);this.playing=null;this.worn=P.i+1;this.hooks.onWorn(this.worn);this.hooks.onBusy(null);if(this.worn>5)this.cont=false;this.setRun(this.cont)}}
   if(this.cont&&this.run&&!this.playing&&!this.held&&this.stage==='gown'&&this.worn<6)this.wear(this.worn);
   /* 부츠는 선반 아래에 있다가 차례가 되면 발 앞으로 */
