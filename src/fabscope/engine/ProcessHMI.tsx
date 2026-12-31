@@ -497,16 +497,6 @@ function FreeView({ lesson, bay, full, close, change, onBay, slide, learn }: Pro
           ) : info ? (
             <>
               <Detail m={m} end={finished} />
-              {kind === 'process' && (
-                <div className="detailsList">
-                  {p.stages.map((x, i) => (
-                    <button key={i} className={f.step === i ? 'active' : ''} onClick={() => stage(i)}>
-                      <span>{two(i + 1)}</span>
-                      {x}
-                    </button>
-                  ))}
-                </div>
-              )}
               {robot && (
                 <div className="detailsList">
                   {(robot.out ? [1, 5, 6.55, 8.4, 11.5] : [1, 4.4, 7, 9.3, 11.6, 14.3]).map((sec, i) => (
