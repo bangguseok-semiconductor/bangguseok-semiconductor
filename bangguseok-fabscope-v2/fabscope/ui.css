@@ -4064,6 +4064,7 @@ header.tHead { padding-left: clamp(18px, 2.35vw, 48px); }
 .walkApp .phStages button i { left: 8px; bottom: 0; height: 2px; max-width: calc(100% - 16px); background: var(--c-ink); }
 .walkApp .phStages .past i { display: none; }
 .walkApp .phStages.journey { border-bottom: 0; }
+.processHMI .phStages.journey { background: none; }
 .walkApp[data-panel] .ov-row .ov-time { display: none; }
 .walkApp .phGrid { display: flex; flex-direction: column; overflow: auto; border: 0; scrollbar-width: thin; }
 .walkApp .phView { flex: none; height: clamp(300px, 46vh, 460px); }
@@ -4105,7 +4106,8 @@ header.tHead { padding-left: clamp(18px, 2.35vw, 48px); }
   .walkApp[data-panel] .ov-foot, .walkApp[data-panel] .ov-stick { display: none; }
   .walkApp .wPart { right: 12px; top: 64px; width: 224px; }
 }
-@media (max-width: 700px) { .walkApp .ov-row > .ov-ic:nth-last-child(3), .walkApp .ov-row > .ov-ic:nth-last-child(4) { display: none; } .walkApp .ov-row > .ov-ic:first-child { margin-right: auto; } }
+/* 휴대폰: 두 손가락으로 확대하니 아래 줄에는 공정 이름만 */
+@media (max-width: 700px) { .walkApp .ov-row > .ov-ic { display: none; } }
 @media (prefers-reduced-motion: reduce) { .walkApp .processHMI.slide { animation: none; } }
 
 /* 지금 장비 이름은 아래 제목에 있으니 장면 위에는 다른 장비만 */
