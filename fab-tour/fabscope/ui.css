@@ -4110,3 +4110,28 @@ header.tHead { padding-left: clamp(18px, 2.35vw, 48px); }
 
 /* 지금 장비 이름은 아래 제목에 있으니 장면 위에는 다른 장비만 */
 .walkApp .wName.atBay { display: none !important; }
+
+/* FAB 구조 · 표시 설정: 작은 아이콘 두 개로 접어 둬요. 장비 화면에서는 양옆 자리를 학습 패널이 써요 */
+.app.docked { --l: var(--pad); }
+.app.equip { --l: calc(var(--eq-l, 0px) + 12px); --r: calc(var(--eq-r, 0px) + 12px); --pad: 12px; }
+.app.equip .scene { inset: 60px var(--r) calc(var(--eq-b, 0px) + 64px) var(--l); }
+.app.equip .camera { bottom: calc(var(--eq-b, 0px) + 12px); }
+.app.equip .dock { top: var(--eq-t, 12px); }
+.app.equip .axis { left: var(--l); bottom: calc(var(--eq-b, 0px) + 12px); }
+.dock { position: absolute; z-index: 6; top: var(--pad); left: var(--l); display: flex; flex-direction: column; gap: 4px; }
+.dock > button { width: 36px; height: 36px; border: 0; border-radius: 8px; color: #cfd3d8; background: none; }
+.dock > button:hover { background: #ffffff14; color: #fff; }
+.dock > button:active { background: #ffffff24; }
+.dock > button[aria-expanded='true'] { background: #ffffff1f; color: #fff; }
+.dockShade { position: absolute; inset: 0; z-index: 5; }
+.dockPop { position: absolute; top: 52px; left: 44px; display: grid; width: 208px; padding: 4px; border: 1px solid #4e555e; border-radius: 12px; background: #1c2026; box-shadow: 0 8px 24px #14181e66; }
+.dockPop button { justify-content: flex-start; gap: 8px; height: 40px; padding: 0 12px; border-radius: 8px; color: #cfd3d8; font-size: 14px; font-weight: 500; }
+.dockPop button:hover { background: #ffffff14; color: #fff; }
+.dockPop button:active { background: #ffffff24; }
+.dockPop button.on { background: #ffffff1f; color: #fff; font-weight: 600; }
+.dockPop small { margin-left: auto; color: #9aa2ab; font-size: 12px; font-weight: 400; }
+.dockPop .line { margin-top: 4px; border-top: 1px solid #343a42; border-radius: 0 0 8px 8px; }
+.pin.part { height: 24px; min-width: 0; padding: 0 8px; font-size: 12px; line-height: 22px; transform: translate(-50%, -50%); pointer-events: none; }
+.pin.part:before, .pin.part:after { display: none; }
+@media (max-width: 1180px) { .app.equip .axis { display: none; } .app.equip .dock { top: 64px; } .app.equip .dockPop { top: 0; } }
+@media (max-width: 600px) { .app.equip .mode { top: 64px; } .app.equip .dock { top: 112px; flex-direction: row; } .app.equip .dockPop { top: 44px; left: 0; } .app.equip .scene { inset: 108px 0 calc(var(--eq-b, 0px) + 56px); } .app.equip .axis { display: none; } }
