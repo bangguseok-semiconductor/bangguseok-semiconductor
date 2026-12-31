@@ -474,7 +474,8 @@ export function Walk({
       /* 걷어 낸 장비의 속과 웨이퍼, 열린 통을 그 자리에 놓아요 */
       const s = station(h.flow.k),
         put = new T.Matrix4().makeRotationY(s.angle).setPosition(s.x, 0, s.z)
-      const scene = journey(h.flow, true)
+      /* 3D 가속이 없는 기기에서는 가벼운 기본 모형으로 */
+      const scene = journey(h.flow, !!gpu)
       for (const p of scene.pieces) {
         if (!follow.current && p.key === 'FOUP') continue
         const own = /^(FOUP|웨이퍼)$/.test(p.key)
