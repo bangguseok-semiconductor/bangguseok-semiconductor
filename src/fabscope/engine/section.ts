@@ -1,6 +1,8 @@
 import { type Frame, ease, clamp } from './process.ts'
 // Front sections in a common design coordinate system. All movement is a pure function of the playback clock.
-export function section(c: CanvasRenderingContext2D, f: Frame, labels: boolean) {
+/* aim을 주면 그 자리를 가운데 두고 확대해서 그려요 */
+export type Aim = { x: number; y: number; z: number; /** 처음 배우는 화면에서는 수치 글자를 빼요 */ plain?: boolean }
+export function section(c: CanvasRenderingContext2D, f: Frame, labels: boolean, aim: Aim = { x: 400, y: 240, z: 1 }) {
   const {
     k,
     t,
@@ -40,8 +42,8 @@ export function section(c: CanvasRenderingContext2D, f: Frame, labels: boolean) 
   c.clearRect(0, 0, W, H)
   c.save()
   c.translate(W / 2, H / 2)
-  c.scale(scale, scale)
-  c.translate(-400, -240)
+  c.scale(scale * aim.z, scale * aim.z)
+  c.translate(-aim.x, -aim.y)
   function path(d: string, s: Paint, weight = 1) {
     c.strokeStyle = s
     c.lineWidth = weight
@@ -183,8 +185,8 @@ export function section(c: CanvasRenderingContext2D, f: Frame, labels: boolean) 
       flow(d, col, gas, 9, 114)
       rect(x - 51, 22, 102, 44, '#253745', 6)
       rect(x - 49, 24, 98, 40, '#0c1927', 5)
-      label(gases[j], x, 37, col, 'center', 14)
-      label(
+      label(gases[j], x, aim.plain ? 44 : 37, col, 'center', 14)
+      if (!aim.plain) label(
         (gas * (etch ? [180, 120, 10] : [300, 300, 20])[j]).toFixed(0) + ' sccm',
         x,
         53,
@@ -289,8 +291,8 @@ export function section(c: CanvasRenderingContext2D, f: Frame, labels: boolean) 
     let wave = 'M86 116'
     for (let j = 0; j < 79; j++)
       wave += ' L' + (86 + j) + ' ' + (116 + 9 * Math.sin(j * 0.32 - t * 33) * signal)
-    path(wave, signal ? violet : '#6589a3', 2)
-    if (!etch && heat > 0.99) {
+    if (!aim.plain) path(wave, signal ? violet : '#6589a3', 2)
+    if (!etch && heat > 0.99 && !aim.plain) {
       path('M572 164h9v' + (yy - 164) + 'h-9', paper, 1)
       label('5.08 mm', 574, 227, paper, 'right', 13)
     }
@@ -308,7 +310,7 @@ export function section(c: CanvasRenderingContext2D, f: Frame, labels: boolean) 
       )
     note(etch ? '정전척' : '히터 지지대', 252, bottom + 15, false, etch ? paper : gold)
     note('배기', 636, 406, true, blue)
-    label(
+    if (!aim.plain) label(
       etch
         ? 'BIAS  ' + Math.round(100 * bias) + ' W'
         : heat > 0.994
@@ -475,7 +477,7 @@ export function section(c: CanvasRenderingContext2D, f: Frame, labels: boolean) 
       note('투영 렌즈', 345, 177)
       note('웨이퍼', x + 104, 310, true)
       note('XY 스테이지', 237, 354)
-      label('193 nm', 193, 66, violet)
+      if (!aim.plain) label('193 nm', 193, 66, violet)
     }
   }
 

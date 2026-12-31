@@ -318,10 +318,10 @@ export function Supplement({ m, end }: { m: Moment; end: boolean }) {
                 />
               </g>
             </g>
-            <text x="198" y="308">
+            <text className="tech" x="198" y="308">
               잉곳 절단
             </text>
-            <text x="552" y="308">
+            <text className="tech" x="552" y="308">
               평탄화 · 경면 연마
             </text>
           </>
@@ -336,7 +336,7 @@ export function Supplement({ m, end }: { m: Moment; end: boolean }) {
               strokeWidth="2"
               opacity={1 - ease(p, 0.78, 0.91)}
             />
-            <text x="380" y="345">
+            <text className="tech" x="380" y="345">
               양품과 불량 위치를 보존하며 다이 분리
             </text>
           </>
@@ -345,7 +345,7 @@ export function Supplement({ m, end }: { m: Moment; end: boolean }) {
             <g transform="translate(380 160) scale(1.65)">
               <Package u={p} />
             </g>
-            <text x="380" y="333">
+            <text className="tech" x="380" y="333">
               {p < 0.52 ? '본딩 와이어 연결' : '몰딩 · 외부 연결부 보호'}
             </text>
           </>
@@ -357,7 +357,7 @@ export function Supplement({ m, end }: { m: Moment; end: boolean }) {
             </text>
             {kind === 'implant' ? (
               <>
-                <text x="380" y="37">
+                <text className="tech" x="380" y="37">
                   선택적 이온 주입
                 </text>
                 {[95, 285, 475].map((x) => (
@@ -378,7 +378,7 @@ export function Supplement({ m, end }: { m: Moment; end: boolean }) {
                 <text x="145" y="139">
                   마스크
                 </text>
-                <text x="385" y="321">
+                <text className="tech" x="385" y="321">
                   열처리로 결정 손상 복구 · 불순물 활성화
                 </text>
               </>
@@ -403,10 +403,10 @@ export function Supplement({ m, end }: { m: Moment; end: boolean }) {
                   height={32 * ease(p, 0.64, 1)}
                   fill="#ed9d55"
                 />
-                <text x="380" y="47">
+                <text className="tech" x="380" y="47">
                   구리 도금 · 홈을 채운 뒤 표면에 과잉막 형성
                 </text>
-                <text x="380" y="328">
+                <text className="tech" x="380" y="328">
                   다음 단계에서 CMP로 상부 구리 제거
                 </text>
               </>

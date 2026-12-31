@@ -2,6 +2,7 @@ import { fabHost } from './host.ts'
 import { quiet, machineSound } from './sound.tsx'
 import { route, frameAt, transferLabels } from './sequence.ts'
 import { RobotCell } from './RobotCell.tsx'
+import { Guide } from './Guide.tsx'
 import { currentNote, currentTitle, Detail, Supplement, lessons } from './Progress.tsx'
 import React, { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react'
 import {
@@ -171,7 +172,23 @@ type Props = { lesson: (bay: number) => void; full: boolean; bay: number; close:
 function fmtTime(x: number) {
   return two(Math.floor(x / 60)) + ':' + two(Math.floor(x % 60))
 }
-export function ProcessHMI({ lesson, bay, full, close, change, onBay, slide }: Props) {
+/* 처음에는 따라 배우기로 열어요. 자유롭게 보기를 고르면 다른 공정으로 가도 그대로 이어져요 */
+let freely = false
+export function ProcessHMI(props: Props) {
+  const [free, setFree] = useState(props.full || freely)
+  const first = useRef(props.slide)
+  const swap = (on: boolean) => {
+    first.current = false
+    freely = on
+    setFree(on)
+  }
+  return free ? (
+    <FreeView {...props} slide={first.current} learn={props.full ? undefined : () => swap(false)} />
+  ) : (
+    <Guide k={props.bay} close={props.close} change={props.change} free={() => swap(true)} slide={!!first.current} />
+  )
+}
+function FreeView({ lesson, bay, full, close, change, onBay, slide, learn }: Props & { learn?: () => void }) {
   const timeline = useMemo(() => route(full ? -1 : bay), [full, bay])
   const end = timeline.length
   const dialog = useRef<HTMLDialogElement>(null),
@@ -598,6 +615,7 @@ export function ProcessHMI({ lesson, bay, full, close, change, onBay, slide }: P
         </div>
       </div>
       <div className="phLinks">
+        {learn && <button onClick={learn}>따라 배우기</button>}
         {!fabHost.solo && (
           <button onClick={() => lesson(k)}>학습 화면으로</button>
         )}
