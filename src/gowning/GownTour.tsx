@@ -4,7 +4,7 @@ import {Stick} from '../Stick';
 import {Guide,guideSeen} from './Guide';
 import './gown.css';
 
-/* 1인칭으로 방진복을 입고 → 에어샤워를 지나요. 위쪽 탭과 라인 연결은 FabTour가 맡아요. */
+/* 1인칭으로 방진복을 입고 → 에어샤워를 지나요. 위쪽 메뉴와 라인 연결은 FabTour가 맡아요. */
 const GOWN=[
  {name:'헤어캡',text:'머리카락과 비듬이 떨어지지 않게 머리를 감싸요.'},
  {name:'마스크',text:'숨 쉴 때 나오는 침방울을 막아요.'},

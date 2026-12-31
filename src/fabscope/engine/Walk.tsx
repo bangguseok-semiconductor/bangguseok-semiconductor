@@ -366,6 +366,7 @@ export function Walk({
     fly({ ...c, zoom: cap(c.zoom * k, 0.65, 2.7) }, { len: 0.28, out: true })
   }
   useEffect(() => {
+    fabHost.playAll = startLine
     fabHost.enter = () => {
       const c = facing(1, 'enter')
       camera.current = c
@@ -379,7 +380,7 @@ export function Walk({
       fly(facing(1, 'enter'), { done, must: true })
     }
     return () => {
-      fabHost.enter = fabHost.leave = undefined
+      fabHost.enter = fabHost.leave = fabHost.playAll = undefined
       fabHost.ready = false
     }
   }, [])
@@ -942,14 +943,6 @@ export function Walk({
             )}
           </div>
           <div className="ov-row">
-            <button
-              className="ov-ic"
-              data-tip={full ? '이어보기 끝내기' : '8대 공정 이어보기'}
-              aria-label={full ? '8대 공정 이어보기 끝내기' : '8대 공정 이어보기'}
-              onClick={() => (full ? closeProcess() : startLine())}
-            >
-              {full ? <X size={20} /> : <Play size={20} fill="currentColor" />}
-            </button>
             <div className="ov-names" ref={namesBar}>
               {names.map((n, i) => (
                 <button key={i} className="ov-txt" onClick={() => jump(i)} aria-current={near === i ? 'location' : undefined}>

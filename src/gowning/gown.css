@@ -20,7 +20,6 @@
 .gown-study-body{flex:1;min-height:0;overflow:auto;padding:16px 24px 32px}
 .ov-top .menu-wrap{position:relative!important;inset:auto!important;transform:none!important;margin:0 0 0 8px}
 :root .ov-top .menu-wrap .menu-button:not(#z){width:44px!important;height:44px!important;min-width:44px!important;max-width:44px;min-height:44px!important;border-radius:12px!important;background:#fff!important;color:var(--gray-925)!important;box-shadow:0 0 0 1px #1d222914,0 4px 12px #1d22291f!important}:root .ov-top .menu-wrap .menu-button:not(#z):hover{background:var(--gray-50)!important}
-.ov-links{display:flex;min-width:0;overflow:hidden}
 /* 첫 조작 안내 */
 .gd{position:absolute;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:32px;padding:64px 24px;background:#0e1114a8;color:#fff;font-family:var(--font-sans);text-align:center;pointer-events:none;animation:gd-in .3s}
 .gd[data-aim]{justify-content:flex-end;padding-bottom:176px;background:radial-gradient(circle at var(--tx,50%) var(--ty,50%),#0e111400 72px,#0e1114b8 128px)}
@@ -53,6 +52,5 @@
 @media(max-width:760px){.km{padding:16px}.km-cols{grid-template-columns:1fr;gap:24px}.km-cols>section{padding:0 20px}.km-cols>section+section{border-left:0}.km-card>header{padding-left:20px}}
 @media(max-width:700px){.gd[data-aim]{padding-bottom:208px}}
 @media(prefers-reduced-motion:reduce){.gown-tag i,.gown-study,.gd,.gd-body,.gd-mouse,.gd-disc i,.km,.km-card,.km-mouse *{animation:none!important}}
-/* 오른쪽 판이 열려도 탭은 제자리에 있어요 */
+/* 오른쪽 판이 열리면 판과 겹치는 버튼은 잠시 숨겨요 */
 @media(min-width:901px){.fab-tour[data-panel] .ov-top{right:clamp(400px,36vw,560px)}.fab-tour[data-panel] .ov-side:last-child{visibility:hidden}}
-@media(min-width:901px) and (max-width:1100px){.fab-tour[data-panel] .ov-top>nav{left:calc((100vw - 400px)/2)}.fab-tour[data-panel] .ov-side{display:none}}

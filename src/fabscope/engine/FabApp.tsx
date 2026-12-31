@@ -333,6 +333,7 @@ export function App({ start, onExit, onDiagnosis }: AppProps) {
       select('PECVD-300')
       setCam(home())
     } else if (id === 'learn') learnBay(Math.max(0, eq.step))
+    else if (id === 'sim') fabHost.playAll?.()
     else open({ trouble: 2, analysis: 3, tools: 4 }[id as 'tools'])
   }
   useEffect(() => fabHost.onWalkView?.(!!walk), [walk])
@@ -436,7 +437,6 @@ export function App({ start, onExit, onDiagnosis }: AppProps) {
           {!walk && !v.detail && (
             <header className="tHead">
               <LineNav
-                view="map"
                 go={(id) => {
                   if (id === 'walk') roam('enter')
                   else if (id === 'studio') {
@@ -449,7 +449,6 @@ export function App({ start, onExit, onDiagnosis }: AppProps) {
                     expand(false)
                   }
                 }}
-                menu={(n) => (n === 1 ? learnBay(Math.max(0, eq.step)) : open(n))}
               />
               <div className="headtools">
                 {fault >= 0 && (

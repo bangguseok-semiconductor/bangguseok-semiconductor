@@ -43,9 +43,11 @@ export const fabHost: {
   enter?: () => void
   leave?: (done: () => void) => void
   nav?: (id: string) => void
+  /** 8대 공정 이어보기 */
+  playAll?: () => void
   onPanel?: (on: boolean) => void
   onWalkView?: (on: boolean) => void
-  /** 운반 따라가기를 켜고 끌 때: 위쪽 탭을 감춰요 */
+  /** 운반 따라가기를 켜고 끌 때: 위쪽 메뉴를 감춰요 */
   onFollow?: (on: boolean) => void
   onEquip?: (e: Equip | null) => void
   equip?: EquipActs

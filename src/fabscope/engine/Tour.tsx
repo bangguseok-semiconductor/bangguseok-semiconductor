@@ -230,9 +230,7 @@ export function Tour({ bay, setBay, run, open, modal }: Props) {
     <div className="tour">
       <div className="tHead">
         <LineNav
-          view="studio"
           go={(id) => (id === 'studio' ? go(-1) : run(id === 'map' ? 'map' : general ? 'enter' : 'station', idx))}
-          menu={open}
         />
         <div className="tTools">
           <span>교육용 모델</span>

@@ -4,7 +4,7 @@ import '../overlay.css';
 import './gown.css';
 import type {GownScene,Stage} from './scene';
 import {GownTour} from './GownTour';
-import {TourTabs} from './TourTabs';
+import {TourMenu,type MenuGroup} from './TourMenu';
 import {GuideList} from './Guide';
 import {fabHost,type Equip} from '../fabscope/engine/host.ts';
 import {ProfileBadge,usePassedCount} from '../grade';
@@ -33,15 +33,16 @@ export function FabTour({solo,away=false,start='gown',lineStart='line',menu,onEx
   if(!a)return;if(i===2){needLine();setGoing(2);a.toLine()}else if(i===1)a.enterAir();else a.comeBack('gown',true)};
  const at=going??(view==='line'||stage==='toLine'||stage==='express'?2:stage==='gown'||stage==='back'&&scene.current?.backGoal==='gown'?0:1);
  const tabs=view==='gown'||walkView&&!follow;
+ const nav=(id:string,label:string)=>({id,label,onPick:()=>fabHost.nav?.(id)});
+ const groups:MenuGroup[]=view==='line'?[{name:'다르게 보기',items:[...(solo?[]:[nav('map','공장 전체 보기')]),nav('sim','8대 공정 이어보기')]},...(solo?[]:[{name:'실습',items:[nav('trouble','이상 진단'),nav('analysis','데이터 분석'),nav('tools','설비 사전')]}])]
+  :solo?[]:[{name:'학습',items:[{id:'info',label:'학습 정보와 메모',onPick:()=>setStudy('info')}]}];
  return <div className="fab-tour" data-panel={panel&&view==='line'||undefined} style={away?{visibility:'hidden'}:undefined}>
   {lineOn&&<div className="fab-layer" style={view==='line'&&!away?undefined:{visibility:'hidden'}} aria-hidden={view!=='line'||away||undefined}><Suspense fallback={view==='line'?<div className="gown-load" role="status">라인을 준비하고 있어요</div>:null}><FabLine start={lineStart} onExit={onExit??(()=>go(0))} onDiagnosis={onDiagnosis??(()=>{})}/></Suspense></div>}
   {gownOn&&<GownTour hidden={view!=='gown'||away} guide={guide} onApi={a=>{scene.current=a;if(!a)gownReady.current=false}} onReady={()=>{gownReady.current=true;if(view==='line'&&scene.current)scene.current.paused=true;preload();toGown()}} onStage={s=>{setStage(s);if(s!=='gown'&&s!=='back')needLine()}} onWorn={n=>{if(n>5)needLine()}}
    lineReady={()=>{needLine();const ok=!!fabHost.ready;setWait(!ok);return ok}} onArrive={()=>{setWait(false);setGoing(null);setView('line');if(scene.current)scene.current.paused=true;fabHost.asleep=false;fabHost.enter?.()}} onSkipToLine={()=>{needLine();setView('line')}}/>}
   {tabs&&<header className="ov-top">
-   <div className="ov-side">{view==='line'&&!solo&&<div className="ov-links ov-hide">{([['studio','설비 관찰'],['map','3D 전경'],['learn','공정 학습'],['trouble','이상 진단'],['analysis','데이터 분석'],['tools','설비 사전']] as const).map(([k,l])=><button key={k} type="button" className="ov-txt" onClick={()=>fabHost.nav?.(k)}>{l}</button>)}</div>}
-    {view==='gown'&&onExit&&<button type="button" className="ov-txt ov-hide" onClick={onExit}>실습 선택</button>}</div>
-   <TourTabs at={at} disabled={going!==null&&view==='line'} onGo={go}/>
-   <div className="ov-side">{view==='gown'&&!solo&&<button type="button" className="ov-txt ov-hide" aria-pressed={!!study} onClick={()=>setStudy(v=>v?'':'info')}>학습 정보</button>}<button type="button" className="ov-white" onClick={()=>setList(true)}>조작 방법</button>{menu}</div>
+   <TourMenu at={at} disabled={going!==null} onGo={go} groups={groups}/>
+   <div className="ov-side"><button type="button" className="ov-white" onClick={()=>setList(true)}>조작 방법</button>{menu}</div>
   </header>}
   {equip&&createPortal(<Suspense fallback={null}><EquipStudy equip={equip} hidden={view!=='line'||away} menu={menu} profile={profile??<ProfileBadge name="" count={passed}/>} onQuiz={onQuiz}/></Suspense>,document.body)}
   {wait&&<div className="gown-hint" role="status">{view==='line'?'갱의실을 불러오고 있어요':'라인을 불러오고 있어요'}</div>}
