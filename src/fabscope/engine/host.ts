@@ -12,6 +12,8 @@ export const fabHost: {
   nav?: (id: string) => void
   onPanel?: (on: boolean) => void
   onWalkView?: (on: boolean) => void
+  /** 운반 따라가기를 켜고 끌 때: 위쪽 탭을 감춰요 */
+  onFollow?: (on: boolean) => void
 } = { root: null }
 export const findDialog = (selector: string) =>
   (fabHost.root ?? document).querySelector(selector) as HTMLElement | null

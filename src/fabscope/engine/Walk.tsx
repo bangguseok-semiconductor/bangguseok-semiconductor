@@ -1,7 +1,7 @@
 import { fabHost, findDialog, realTarget } from './host.ts'
 import { SoundButton, useRoom, ohtSound, quiet } from './sound.tsx'
 import { optics, lighting } from './optical.ts'
-import { Minus, Pause, Play, Plus, RotateCcw, Tag, X } from 'lucide-react'
+import { Minus, Pause, Play, Plus, X } from 'lucide-react'
 import { ProcessHMI } from './ProcessHMI.tsx'
 import { Stick } from '../../Stick'
 import React, { useRef, useState, useEffect, useMemo } from 'react'
@@ -46,15 +46,19 @@ const partNote: Record<string, string> = {
   반사경: '반사된 빛을 다음 광학 소자 쪽으로 보냅니다.',
   '투영 렌즈': '패턴을 웨이퍼 위로 축소 투영하는 렌즈의 개념 모형입니다.',
 }
-/* 지금 통이 뭘 하는 중인지 쉬운 말로 */
-const says: Record<string, string> = {
-  '정위치 정지': '장비 바로 위에 멈췄어요.',
-  'FOUP 하강': '웨이퍼 통을 장비 앞 받침대로 내리고 있어요.',
-  '로드 포트 안착': '받침대에 내려놓았어요.',
-  '그리퍼 분리': '집게를 풀고 웨이퍼를 넘겨줘요.',
-  재파지: '공정이 끝난 통을 다시 집어요.',
-  'FOUP 상승': '통을 천장 레일로 끌어 올리고 있어요.',
-  '다음 베이로 이동': '레일을 따라 다음 장비로 가고 있어요.',
+/* 운반 설명: 한 바퀴를 네 장면으로 나눠서, 장면마다 제목 하나와 설명 하나만 보여 줘요 */
+const beats = [0, 4, 7, 10, 14]
+const beatAt = (t: number) => (t < 4 ? 0 : t < 7 ? 1 : t < 10 ? 2 : 3)
+function story(step: number, beat: number): [string, string] {
+  const next = names[(step + 1) % 8]
+  return [
+    ['웨이퍼 통을 내려요', '천장 운반차가 통을 장비 앞 받침대에 내려놓아요. 통 하나에 웨이퍼가 25장까지 들어가요.'],
+    ['웨이퍼를 장비에 넘겨요', '집게를 놓으면 장비가 웨이퍼를 꺼내 공정을 해요. 실제로는 더 오래 걸리지만 여기서는 짧게 보여 줘요.'],
+    ['통을 다시 들어 올려요', '공정을 마친 웨이퍼가 담긴 통을 집어서 천장 레일까지 올려요.'],
+    step === 7
+      ? ['처음 공정으로 돌아가요', '여기서는 8대 공정을 계속 돌아요. 실제로는 완성된 칩이 공장 밖으로 나가요.']
+      : ['다음 공정으로 옮겨요', `${next} 장비로 가고 있어요. 천장으로 다니면 바닥 통로를 비워 둘 수 있어요.`],
+  ][beat] as [string, string]
 }
 function facing(i: number, action: string): Camera {
   const { x, side, angle } = station(i)
@@ -138,17 +142,33 @@ export function Walk({
   const precision = useRef<HTMLCanvasElement>(null)
   const camera = useRef(facing(init, start === 'sim' ? 'enter' : start))
   const [active, control] = useState(start === 'sim' ? 8 : -1),
-    [tags, toggle] = useState(true)
+    namesBar = useRef<HTMLDivElement>(null)
   const operating = useRef(start === 'sim' ? 8 : -1)
   /* 운반 따라가기: 켜면 1.8초에 걸쳐 통 옆으로 가서 붙어요 */
   const [following, setFollowing] = useState(start === 'oht'),
-    follow = useRef<{ t: number; zoom: number; from: Camera } | null>(null)
+    follow = useRef<{ t: number; len: number; zoom: number; from: Camera; last: number; dx: number; dy: number } | null>(null),
+    [scene, setScene] = useState({ step: 0, beat: 0 }),
+    sceneNow = useRef(scene),
+    gauge = useRef<HTMLDivElement>(null)
   function chaseOn() {
     halt()
     if (access >= 0) reveal(-1)
     highlight('')
     if (operating.current >= 0) closeProcess()
-    follow.current = { t: 0, zoom: 1, from: camera.current }
+    const run = carrier((time.current + tr.current + 1120) % 112),
+      to = chase(run),
+      from = camera.current
+    /* 멀리 있으면 천천히 다가가요 */
+    follow.current = {
+      t: 0,
+      len: 1.8 + Math.hypot(to.at[0] - from.at[0], to.at[2] - from.at[2]) / 7,
+      zoom: 1,
+      from,
+      last: time.current,
+      dx: 0,
+      dy: 0,
+    }
+    setScene((sceneNow.current = { step: run.step, beat: beatAt(run.t) }))
     setFollowing(true)
     resume()
   }
@@ -157,9 +177,28 @@ export function Walk({
     follow.current = null
     setFollowing(false)
   }
+  /* 끝내면 지금 보던 공정 장비 앞으로 돌아가요 */
+  function leaveChase() {
+    if (follow.current) jump(near)
+  }
   useEffect(() => {
     if (start === 'oht') chaseOn()
   }, [])
+  useEffect(() => {
+    fabHost.onFollow?.(following)
+    if (!following) return
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      leaveChase()
+    }
+    window.addEventListener('keydown', esc, true)
+    return () => {
+      window.removeEventListener('keydown', esc, true)
+      fabHost.onFollow?.(false)
+    }
+  }, [following, near])
   const stick = useRef({ x: 0, y: 0 })
   const engine = useRef<ReturnType<typeof gpuWalk> | null>(null)
   const keys = useRef(new Set<string>()),
@@ -167,7 +206,6 @@ export function Walk({
   const root = useRef<HTMLDivElement>(null),
     base = useRef<HTMLCanvasElement>(null),
     foreground = useRef<HTMLCanvasElement>(null),
-    state = useRef<HTMLParagraphElement>(null),
     plate = useRef<(HTMLButtonElement | null)[]>([])
   const pick = useRef<(x: number, y: number) => string>(() => '')
   const shifts = useRef([0, 0])
@@ -289,7 +327,7 @@ export function Walk({
     }
   }, [])
   function choose(key: string) {
-    if (!key) return
+    if (!key || follow.current) return
     if (key.startsWith('SCREEN:')) {
       launch(+key.slice(7))
       return
@@ -321,6 +359,8 @@ export function Walk({
       }
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(k)) {
         e.preventDefault()
+        /* 운반을 보는 동안은 실수로 눌러도 설명이 끊기지 않게 해요 */
+        if (follow.current) return
         keys.current.add(k)
         halt()
         if (!e.repeat && k !== 'shift') {
@@ -341,7 +381,7 @@ export function Walk({
         if (k === 'g') startLine()
         if (k === '0') jump(1, 'enter')
         if (k === 'e') openDoor()
-        if (k === 'o') (follow.current ? chaseOff : chaseOn)()
+        if (k === 'o') (follow.current ? leaveChase : chaseOn)()
         if (/^[1-8]$/.test(k)) jump(+k - 1)
       }
     }
@@ -422,7 +462,16 @@ export function Walk({
       if (gpu && !gpu.lit() && now - born < 4000) return
       const fo = follow.current
       if (fo) {
-        fo.t = Math.min(1, fo.t + dt / 1.8)
+        fo.t = Math.min(1, fo.t + dt / fo.len)
+        /* 다가가는 동안은 기다리고, 그 뒤로는 설명을 읽을 시간이 있게 0.6배로 */
+        const gone = time.current - fo.last
+        fo.last = time.current
+        if (gone > 0 && gone < 1) tr.current = (tr.current - gone * (fo.t < 0.85 ? 1 : 0.4)) % 112
+        if (!pointer.current) {
+          const back = Math.exp(-dt * 2.4)
+          fo.dx *= back
+          fo.dy *= back
+        }
         const run = carrier((time.current + tr.current + 1120) % 112),
           to = chase(run, w < 700),
           u = calm() ? 1 : fo.t * fo.t * fo.t * (fo.t * (fo.t * 6 - 15) + 10),
@@ -430,19 +479,26 @@ export function Walk({
           now = camera.current
         let yaw = to.yaw,
           base = p.yaw
-        while (yaw - now.yaw > Math.PI) yaw -= Math.PI * 2
-        while (now.yaw - yaw > Math.PI) yaw += Math.PI * 2
+        const seen = now.yaw - fo.dx
+        while (yaw - seen > Math.PI) yaw -= Math.PI * 2
+        while (seen - yaw > Math.PI) yaw += Math.PI * 2
         while (base - yaw > Math.PI) base -= Math.PI * 2
         while (yaw - base > Math.PI) base += Math.PI * 2
         const l = (a: number, b: number) => a + (b - a) * u
         camera.current = {
           ...to,
           at: [l(p.at[0], to.at[0]), l(p.at[1], to.at[1]), l(p.at[2], to.at[2])],
-          yaw: l(base, yaw),
-          pitch: l(p.pitch, to.pitch),
+          yaw: l(base, yaw) + fo.dx,
+          pitch: cap(l(p.pitch, to.pitch) + fo.dy, -1.33, 1.22),
           zoom: l(p.zoom, to.zoom * fo.zoom),
         }
         focus(run.t > 12 ? (run.step + 1) % 8 : run.step)
+        const beat = beatAt(run.t)
+        if (beat !== sceneNow.current.beat || run.step !== sceneNow.current.step)
+          setScene((sceneNow.current = { step: run.step, beat }))
+        gauge.current?.childNodes.forEach((n, i) =>
+          (n as HTMLElement).style.setProperty('--u', String(cap((run.t - beats[i]) / (beats[i + 1] - beats[i]), 0, 1))),
+        )
       }
       const f = flight.current
       if (f) {
@@ -466,7 +522,8 @@ export function Walk({
         }
       }
       const wantX = operating.current >= 0 && w > 900 ? Math.min(560, Math.max(400, w * 0.36)) / 2 : 0,
-        wantY = operating.current >= 0 && w <= 900 ? h * 0.3 : 0,
+        /* 운반 설명이 위에 있으니 장면은 그만큼 아래로 */
+        wantY = operating.current >= 0 && w <= 900 ? h * 0.3 : follow.current ? -Math.min(80, h * 0.1) : 0,
         ease = calm() ? 1 : 1 - Math.exp(-dt * 7)
       const moveS = Math.abs(wantX - shift[0]) + Math.abs(wantY - shift[1]) > 0.4
       shift[0] = moveS ? shift[0] + (wantX - shift[0]) * ease : wantX
@@ -510,8 +567,6 @@ export function Walk({
       prevH = h
       oldTime = t
       const run = carrier(t)
-      if (state.current)
-        state.current.textContent = says[run.status] ?? run.status
       if (changed) {
         if (inRay && gpu) front.getContext('2d')?.clearRect(0, 0, front.width, front.height)
         ray.move(c, w, h)
@@ -610,6 +665,13 @@ export function Walk({
       engine.current = null
     }
   }, [world, useGPU, useGPU ? 0 : quality])
+  /* 좁은 화면에서도 지금 공정 이름이 잘리지 않게 줄을 옮겨요 */
+  useEffect(() => {
+    const bar = namesBar.current,
+      el = bar?.children[near] as HTMLElement | undefined
+    if (bar && el)
+      bar.scrollTo({ left: el.offsetLeft - bar.offsetLeft - (bar.clientWidth - el.offsetWidth) / 2, behavior: calm() ? 'auto' : 'smooth' })
+  }, [near, following])
   const name = part || get(list[near]).name
   const title = (i: number) => (list[i] === order[i] ? profiles[i].name : get(list[i]).name)
   const details = () => exit(list[near], true, world.parts.includes(part) ? part : '')
@@ -621,8 +683,8 @@ export function Walk({
     fabHost.onPanel?.(active >= 0)
   }, [active])
   return (
-    <div className="walkApp" data-panel={active >= 0 || undefined}>
-      <div className={'walkscreen' + (tags ? '' : ' noTags')} ref={root}>
+    <div className="walkApp" data-panel={active >= 0 || undefined} data-follow={following || undefined}>
+      <div className={'walkscreen' + (following ? ' noTags' : '')} ref={root}>
         <canvas
           key={String(useGPU)}
           ref={base}
@@ -648,6 +710,15 @@ export function Walk({
                   key = pick.current((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height)
                 e.currentTarget.style.cursor = key && (list.includes(key) || /^(SCREEN|PART|LP|POD):/.test(key)) ? 'pointer' : ''
               }
+              return
+            }
+            const fo = follow.current
+            if (fo) {
+              /* 따라가는 중에는 살짝 둘러보고, 놓으면 다시 통으로 돌아와요 */
+              fo.dx = cap(fo.dx - (e.clientX - a.x) * 0.0036, -0.9, 0.9)
+              fo.dy = cap(fo.dy + (e.clientY - a.y) * 0.0036, -0.5, 0.5)
+              a.x = e.clientX
+              a.y = e.clientY
               return
             }
             if (Math.hypot(e.clientX - a.startX, e.clientY - a.startY) > 4) halt()
@@ -713,83 +784,90 @@ export function Walk({
           </div>
         )}
       </div>
-      <Stick
-        onMove={(x, y) => {
-          stick.current = { x, y }
-        }}
-      />
-      <div className="ov-foot">
-        <div className="ov-head">
-          <div className="ov-copy" aria-live="polite">
-            <small>
-              {near + 1}. {names[near]}
-            </small>
-            <h1>{following ? '웨이퍼 통 따라가기' : title(near)}</h1>
-            {following ? <p ref={state} /> : <p>{intro[near]}</p>}
-          </div>
-          {active < 0 && (
-            <div className="ov-act">
-              {following ? (
-                <button className="ov-white" onClick={chaseOff}>
-                  그만 따라가기
-                </button>
-              ) : (
-                <>
-                  <button className="ov-main" onClick={() => launch(near)}>
-                    공정 보기
-                  </button>
-                  <button className="ov-txt" aria-pressed={access === near} onClick={openDoor}>
-                    내부 보기
-                  </button>
-                  <button className="ov-txt" onClick={chaseOn}>
-                    운반 보기
-                  </button>
-                </>
-              )}
+      {!following && (
+        <Stick
+          onMove={(x, y) => {
+            stick.current = { x, y }
+          }}
+        />
+      )}
+      {following ? (
+        <>
+          <section className="ov-story" aria-label="웨이퍼 통 운반">
+            <div key={scene.step + '-' + scene.beat} className="ov-says" aria-live="polite">
+              <small>
+                {scene.step + 1}. {names[scene.step]}
+              </small>
+              <h1>{story(scene.step, scene.beat)[0]}</h1>
+              <p>{story(scene.step, scene.beat)[1]}</p>
             </div>
-          )}
-        </div>
-        <ol className="ov-line">
-          {names.map((n, i) => (
-            <li key={i} className="ov-seg" data-tip={n} style={{ ['--u' as string]: near === i ? 1 : 0 }} onClick={() => jump(i)}>
+            <div className="ov-gauge" ref={gauge} aria-hidden="true">
               <i />
-            </li>
-          ))}
-        </ol>
-        <div className="ov-row">
-          <button
-            className="ov-ic"
-            data-tip={full ? '이어보기 끝내기' : '8대 공정 이어보기'}
-            aria-label={full ? '8대 공정 이어보기 끝내기' : '8대 공정 이어보기'}
-            onClick={() => (full ? closeProcess() : startLine())}
-          >
-            {full ? <X size={20} /> : <Play size={20} fill="currentColor" />}
-          </button>
-          <div className="ov-names">
-            {names.map((n, i) => (
-              <button key={i} className="ov-txt" onClick={() => jump(i)} aria-current={near === i ? 'location' : undefined}>
-                {n}
-              </button>
-            ))}
+              <i />
+              <i />
+              <i />
+            </div>
+          </section>
+          <div className="ov-end">
+            <button className="ov-white" onClick={() => pause(!paused)}>
+              {paused ? <Play size={16} fill="currentColor" /> : <Pause size={16} fill="currentColor" />}
+              {paused ? '이어서 보기' : '잠깐 멈추기'}
+            </button>
+            <button className="ov-white" onClick={leaveChase}>
+              그만 보기
+            </button>
           </div>
-          <button className="ov-ic" data-tip={paused ? '운반 다시 시작' : '운반 멈추기'} aria-label={paused ? '운반 다시 시작' : '운반 멈추기'} onClick={() => pause(!paused)}>
-            {paused ? <Play size={20} /> : <Pause size={20} />}
-          </button>
-          <SoundButton />
-          <button className="ov-ic" data-tip={tags ? '이름표 숨기기' : '이름표 보기'} aria-label="장비 이름표" aria-pressed={tags} onClick={() => toggle(!tags)}>
-            <Tag size={20} />
-          </button>
-          <button className="ov-ic" data-tip="처음 자리로" aria-label="처음 자리로" onClick={() => jump(1, 'enter')}>
-            <RotateCcw size={20} />
-          </button>
-          <button className="ov-ic" data-tip="축소" aria-label="축소" onClick={() => zoomBy(1 / 1.3)}>
-            <Minus size={20} />
-          </button>
-          <button className="ov-ic" data-tip="확대" data-edge="" aria-label="확대" onClick={() => zoomBy(1.3)}>
-            <Plus size={20} />
-          </button>
+        </>
+      ) : (
+        <div className="ov-foot" data-short="">
+          <div className="ov-head">
+            <div className="ov-copy" aria-live="polite">
+              <small>
+                {near + 1}. {names[near]}
+              </small>
+              <h1>{title(near)}</h1>
+              <p>{intro[near]}</p>
+            </div>
+            {active < 0 && (
+              <div className="ov-act">
+                <button className="ov-main" onClick={() => launch(near)}>
+                  공정 보기
+                </button>
+                <button className="ov-txt" aria-pressed={access === near} onClick={openDoor}>
+                  내부 보기
+                </button>
+                <button className="ov-txt" onClick={chaseOn}>
+                  운반 보기
+                </button>
+              </div>
+            )}
+          </div>
+          <div className="ov-row">
+            <button
+              className="ov-ic"
+              data-tip={full ? '이어보기 끝내기' : '8대 공정 이어보기'}
+              aria-label={full ? '8대 공정 이어보기 끝내기' : '8대 공정 이어보기'}
+              onClick={() => (full ? closeProcess() : startLine())}
+            >
+              {full ? <X size={20} /> : <Play size={20} fill="currentColor" />}
+            </button>
+            <div className="ov-names" ref={namesBar}>
+              {names.map((n, i) => (
+                <button key={i} className="ov-txt" onClick={() => jump(i)} aria-current={near === i ? 'location' : undefined}>
+                  {n}
+                </button>
+              ))}
+            </div>
+            <SoundButton />
+            <button className="ov-ic" data-tip="축소" aria-label="축소" onClick={() => zoomBy(1 / 1.3)}>
+              <Minus size={20} />
+            </button>
+            <button className="ov-ic" data-tip="확대" data-edge="" aria-label="확대" onClick={() => zoomBy(1.3)}>
+              <Plus size={20} />
+            </button>
+          </div>
         </div>
-      </div>
+      )}
       {active >= 0 && (
         <ProcessHMI
           lesson={lesson}

@@ -17,10 +17,10 @@ import {Icon} from '../Icon';
 const FabLine=lazy(()=>import('../fabscope/FabLine'));
 type P={solo?:boolean;start?:'gown'|'line';lineStart?:LineStart;menu?:ReactNode;onExit?:()=>void;onLesson?:(bay:number)=>void;onDiagnosis?:(code:string,name:string)=>void};
 export function FabTour({solo,start='gown',lineStart='line',menu,onExit,onLesson,onDiagnosis}:P){
- const[view,setView]=useState(start),[gownOn,setGownOn]=useState(start==='gown'),[lineOn,setLineOn]=useState(start==='line'),[stage,setStage]=useState<Stage>('gown'),[going,setGoing]=useState<number|null>(null),[guide,setGuide]=useState(0),[list,setList]=useState(false),[walkView,setWalkView]=useState(true),[panel,setPanel]=useState(false),[wait,setWait]=useState(false),[study,setStudy]=useState<''|'info'|'memo'>(''),[note,setNote]=useState(()=>readLessonNote('cleanroom'));
+ const[view,setView]=useState(start),[gownOn,setGownOn]=useState(start==='gown'),[lineOn,setLineOn]=useState(start==='line'),[stage,setStage]=useState<Stage>('gown'),[going,setGoing]=useState<number|null>(null),[guide,setGuide]=useState(0),[list,setList]=useState(false),[walkView,setWalkView]=useState(true),[panel,setPanel]=useState(false),[follow,setFollow]=useState(false),[wait,setWait]=useState(false),[study,setStudy]=useState<''|'info'|'memo'>(''),[note,setNote]=useState(()=>readLessonNote('cleanroom'));
  const scene=useRef<GownScene|null>(null),gownReady=useRef(false),back=useRef<'gown'|'air'|null>(null),lineRef=useRef(lineOn);lineRef.current=lineOn;
- fabHost.solo=!!solo;fabHost.asleep=view!=='line';fabHost.onWalkView=setWalkView;fabHost.onPanel=setPanel;
- useEffect(()=>()=>{fabHost.asleep=false;fabHost.ready=false;fabHost.onWalkView=fabHost.onPanel=undefined;fabHost.solo=false},[]);
+ fabHost.solo=!!solo;fabHost.asleep=view!=='line';fabHost.onWalkView=setWalkView;fabHost.onPanel=setPanel;fabHost.onFollow=setFollow;
+ useEffect(()=>()=>{fabHost.asleep=false;fabHost.ready=false;fabHost.onWalkView=fabHost.onPanel=fabHost.onFollow=undefined;fabHost.solo=false},[]);
  const needLine=()=>{if(!lineRef.current){lineRef.current=true;setLineOn(true)}};
  /* 갱의실이 뜨고 나면 라인을 뒤에서 미리 준비해요. 휴대폰은 다 입은 뒤에 */
  const preload=()=>{const phone=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches;if(!phone)setTimeout(needLine,1200)};
@@ -29,7 +29,7 @@ export function FabTour({solo,start='gown',lineStart='line',menu,onExit,onLesson
   if(view==='line'){back.current=i===1?'air':'gown';setGoing(i);setGownOn(true);if(!gownReady.current)setWait(true);if(fabHost.leave)fabHost.leave(toGown);else toGown();return}
   if(!a)return;if(i===2){needLine();setGoing(2);a.toLine()}else if(i===1)a.enterAir();else a.comeBack('gown',true)};
  const at=going??(view==='line'||stage==='toLine'||stage==='express'?2:stage==='gown'||stage==='back'&&scene.current?.backGoal==='gown'?0:1);
- const tabs=view==='gown'||walkView;
+ const tabs=view==='gown'||walkView&&!follow;
  return <div className="fab-tour" data-panel={panel&&view==='line'||undefined}>
   {lineOn&&<div className="fab-layer" style={view==='line'?undefined:{visibility:'hidden'}} aria-hidden={view!=='line'||undefined}><Suspense fallback={view==='line'?<div className="gown-load" role="status">라인을 준비하고 있어요</div>:null}><FabLine start={lineStart} onExit={onExit??(()=>go(0))} onLesson={onLesson??(()=>{})} onDiagnosis={onDiagnosis??(()=>{})}/></Suspense></div>}
   {gownOn&&<GownTour hidden={view!=='gown'} guide={guide} onApi={a=>{scene.current=a;if(!a)gownReady.current=false}} onReady={()=>{gownReady.current=true;if(view==='line'&&scene.current)scene.current.paused=true;preload();toGown()}} onStage={s=>{setStage(s);if(s!=='gown'&&s!=='back')needLine()}} onWorn={n=>{if(n>5)needLine()}}

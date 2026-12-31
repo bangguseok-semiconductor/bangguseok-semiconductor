@@ -41,6 +41,13 @@
 .ov-names{display:flex;gap:0;min-width:0;margin:0 auto 0 0;overflow-x:auto;scrollbar-width:none}.ov-names::-webkit-scrollbar{display:none}.ov-names .ov-txt{color:#ffffffc7;flex:none}.ov-names .ov-txt[data-done]{color:#ffffffe0}.ov-names .ov-txt[aria-current]{color:#fff}
 .ov-speed{min-width:44px;padding:0 8px;font-variant-numeric:tabular-nums}
 .ov-stick{position:absolute;left:24px;bottom:240px;z-index:5;width:112px;height:112px;border-radius:50%;border:2px solid #ffffff8f;background:#1d222933;touch-action:none;display:none}.ov-stick i{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;background:#ffffffd9}
+/* 운반 보기: 위에는 설명, 아래에는 멈추기와 그만 보기만. 나머지는 모두 치워요 */
+.ov-story{position:absolute;left:50%;top:16px;z-index:4;box-sizing:border-box;width:min(560px,calc(100% - 32px));transform:translateX(-50%);padding:16px 24px 20px;border-radius:12px;background:#fff;color:var(--gray-925);font-family:var(--font-sans);box-shadow:0 0 0 1px #1d222914,0 8px 24px #1d22291f;pointer-events:none;animation:ov-story .32s cubic-bezier(.2,.8,.2,1)}
+.ov-says{animation:ov-says .24s ease-out}.ov-story small{display:block;margin:0 0 4px;color:var(--gray-600);font:500 13px/20px var(--font-sans);letter-spacing:0}.ov-story h1{margin:0 0 4px;color:inherit;font:600 20px/28px var(--font-sans);letter-spacing:-.01em}.ov-story p{min-height:48px;margin:0;color:var(--gray-700);font:400 15px/24px var(--font-sans);letter-spacing:0;word-break:keep-all}
+.ov-gauge{display:flex;gap:4px;margin-top:12px}.ov-gauge i{flex:1;height:2px;border-radius:1px;background:linear-gradient(var(--gray-925),var(--gray-925)) 0/calc(var(--u,0)*100%) 100% no-repeat var(--gray-200)}
+.ov-end{position:absolute;left:0;right:0;bottom:24px;z-index:4;display:flex;justify-content:center;gap:8px;pointer-events:none}.ov-end .ov-white{gap:8px;min-width:112px;pointer-events:auto}
+@keyframes ov-story{from{opacity:0;transform:translate(-50%,-12px)}}@keyframes ov-says{from{opacity:.4;transform:translateY(4px)}}
+.ov-foot[data-short]{padding-top:96px}
 @media (pointer:coarse){.ov-stick{display:block}}
 @media(max-width:900px){.ov-hide{display:none!important}}
 @media(max-width:700px){
@@ -49,4 +56,5 @@
  .ov-foot{padding:96px 16px 8px;background:linear-gradient(#1d222900,#1d22298f 112px,#1d2229b8)}.ov-head{flex-direction:column;align-items:stretch;gap:12px;padding-bottom:8px}.ov-copy h1{font-size:20px;line-height:28px}.ov-copy p{font-size:14px;line-height:20px;min-height:40px}.ov-act .ov-main{flex:1}
  .ov-row{flex-wrap:wrap}.ov-names{order:-1;flex:1 0 100%}.ov-names .ov-txt{padding:0 10px;font-size:13px}.ov-time{margin-right:auto}.ov-stick{left:16px;bottom:324px}
 }
-@media(prefers-reduced-motion:reduce){.ov-foot,.ov-main{transition:none}}
+@media(max-width:700px){.ov-story{top:12px;padding:12px 20px 16px}.ov-story h1{font-size:18px;line-height:24px}.ov-story p{font-size:14px;line-height:20px;min-height:40px}}
+@media(prefers-reduced-motion:reduce){.ov-story,.ov-says{animation:none}.ov-foot,.ov-main{transition:none}}
