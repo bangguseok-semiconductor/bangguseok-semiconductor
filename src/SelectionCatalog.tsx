@@ -8,8 +8,8 @@ import './selection-catalog.css';
 import {fabLessons,fabLessonIds,type FabLessonId} from './fabscope/fabLessons';
 export type LineCard='line'|'sim'|'trouble'|'analysis'|'tools';
 export const lineCards:LineCard[]=['line','sim','trouble','analysis','tools'];
-export type CatalogModule=FabLessonId|LineCard|'gown'|'ffu'|'wafer'|'mosfet'|'photo'|'oxidation'|'rie'|'circuit';
-export type CatalogTab='all'|'practice'|'process'|'equipment'|'design';
+export type CatalogModule=FabLessonId|LineCard|'gown'|'ffu'|'mosfet'|'photo'|'rie'|'circuit';
+export type CatalogTab='all'|'practice'|'process';
 const fabModules=Object.fromEntries(fabLessonIds.map(id=>{const l=fabLessons[id];return [id,{title:l.title,sub:l.sub,copy:l.copy,symbol:'◎',label:l.name+' 선택'}]})) as Record<FabLessonId,{title:string;sub:string;copy:string;symbol:string;label:string}>;
 const modules={
  ...fabModules,
@@ -21,8 +21,6 @@ const modules={
  photo:{title:'제3공정 · 포토',sub:'도포부터 현상까지',copy:'양성 PR의 도포·노광·현상을 연결하고 빛으로 만든 패턴을 확인해요.',symbol:'▥',label:'포토공정 선택'},
  gown:{title:'클린룸 복장 탐색',copy:'착용품을 한 번 눌러 입고, 예시 순서와 역할을 확인해요.',symbol:'♧',label:'클린룸 선택'},
  ffu:{title:'FFU 장비 탐색',sub:'천장에서 내려오는 깨끗한 공기',copy:'팬과 필터가 공기를 움직이고 거르는 과정을 6개 장면으로 확인해요.',symbol:'▧',label:'FFU 선택'},
- wafer:{title:'제1공정 · 웨이퍼 제조',sub:'잉곳부터 웨이퍼까지',copy:'결정 성장부터 절단 · 연마까지, 웨이퍼가 만들어지는 과정을 3D로 따라가요.',symbol:'◎',label:'웨이퍼 선택'},
- oxidation:{title:'제2공정 · 산화',sub:'건식 · 습식 산화',copy:'산소와 수증기로 웨이퍼 위에 산화막을 키우는 과정을 비교해요.',symbol:'◎',label:'산화공정 선택'},
  rie:{title:'식각 장비 · RIE',sub:'플라즈마로 깎아내기',copy:'마스크가 열린 곳만 깎아 패턴을 옮기는 반응성 이온 식각기를 살펴봐요.',symbol:'▧',label:'식각 장비 선택'},
  circuit:{title:'전기 · 논리 기초',sub:'스위치에서 AND까지',copy:'스위치를 직접 눌러 전류와 0 · 1 신호, AND 규칙을 확인해요.',symbol:'▤',label:'전기 논리 선택'},
  mosfet:{title:'MOSFET 설계 기초',sub:'게이트로 조절하는 전류의 길',copy:'NMOS의 구조와 채널 형성, W · L에 따른 전류 경향을 3D로 살펴봐요.',symbol:'▤',label:'MOSFET 선택'}
@@ -30,12 +28,13 @@ const modules={
 /* 검색에 함께 쓰는 낱말(부품·용어) */
 const keywords:Record<CatalogModule,string>={litho:'포토 리소그래피 노광 DUV PR 감광액 현상 정렬 트랙',etch:'식각 에칭 ICP 플라즈마 바이어스 정전척 로봇 로드 록 ATM VTM',deposition:'증착 PECVD CVD 이온주입 도핑 샤워헤드 히터 산화막',metal:'금속 배선 구리 도금 CMP 평탄화 슬러리 패드',eds:'EDS 프로버 테스터 탐침 웨이퍼 맵 수율 검사',package:'패키징 다이싱 다이 본딩 와이어 봉지 후공정',line:'라인 1인칭 OHT FOUP 팹 투어 걷기',sim:'8대 공정 전체 흐름 시뮬레이션',trouble:'이상 진단 고장 센서 FDC MFC APC RF 진공',analysis:'데이터 센서 SPC 수율 웨이퍼 맵 레시피',tools:'설비 사전 장비 목록 펌프 칠러',wafer:'잉곳 웨이퍼 절단 연마 다이 노치 스크라이브 실리콘',photo:'포토 리소그래피 PR 감광액 노광 현상 도포 마스크 소프트베이크',gown:'클린룸 방진복 착의 장갑 마스크 후드 부츠 오염',ffu:'FFU 팬 필터 여재 헤파 HEPA 모터 하우징 공기 흐름 클린룸',mosfet:'MOSFET NMOS 트랜지스터 게이트 소스 드레인 채널 전압 전류 설계',oxidation:'산화 산화막 SiO2 이산화규소 건식 습식 산소 수증기 퍼니스 산화로 보트',rie:'식각 에칭 RIE 플라즈마 이온 마스크 챔버 RF 배기 선택비',circuit:'전기 회로 전압 전류 스위치 저항 램프 디지털 0 1 LOW HIGH AND 논리 진리표'};
 const glyph:Record<CatalogModule,IconName>={litho:'sun',etch:'box',deposition:'layers',metal:'grid-3x3-gap',eds:'bullseye',package:'boxes',line:'compass',sim:'play-fill',trouble:'search',analysis:'sliders',tools:'book-open',photo:'grid-3x3-gap',gown:'person-standing',ffu:'fan',wafer:'record-circle',mosfet:'boxes',oxidation:'layers',rie:'box',circuit:'sliders'};
-/* 포토(제3공정)와 클린룸 복장 탐색은 카탈로그에서 뺐어요 — 화면 코드는 남겨 두었어요 */
-const tabs:{id:CatalogTab;name:string;items:CatalogModule[]}[]=[{id:'process',name:'8대 공정',items:['wafer','oxidation',...fabLessonIds]},{id:'practice',name:'라인 실습',items:lineCards},{id:'equipment',name:'장비',items:['ffu','rie']},{id:'design',name:'설계',items:['circuit','mosfet']},{id:'all',name:'전체',items:['wafer','oxidation',...fabLessonIds,...lineCards,'ffu','rie','circuit','mosfet']}];
+/* 라인에서 배우는 내용과 겹치거나 지금 흐름에 맞지 않는 학습(FFU · RIE · 전기 논리 · MOSFET · 옛 포토 · 복장 탐색)은 카탈로그에서 뺐어요.
+   화면 코드와 3D 모형은 남겨 두어서, 아래 items에 다시 넣으면 살아나요 */
+const tabs:{id:CatalogTab;name:string;items:CatalogModule[]}[]=[{id:'process',name:'8대 공정',items:[...fabLessonIds]},{id:'practice',name:'라인 실습',items:lineCards},{id:'all',name:'전체',items:[...fabLessonIds,...lineCards]}];
 
 const area:Record<CatalogModule,string>={litho:'8대 공정',etch:'8대 공정',deposition:'8대 공정',metal:'8대 공정',eds:'8대 공정',package:'8대 공정',line:'라인 실습',sim:'라인 실습',trouble:'라인 실습',analysis:'라인 실습',tools:'라인 실습',wafer:'8대 공정',oxidation:'8대 공정',photo:'8대 공정',gown:'장비',ffu:'장비',rie:'장비',mosfet:'설계',circuit:'설계'};
 /* 블렌더 모형으로 만든 학습은 렌더 이미지를 카드에 써요 (public/thumbs/) */
-const thumbs:Partial<Record<CatalogModule,string>>={...Object.fromEntries([...fabLessonIds,...lineCards].map(id=>[id,`thumbs/${id}.jpg`])),wafer:'thumbs/wafer.jpg',oxidation:'thumbs/oxidation.jpg',ffu:'thumbs/ffu.jpg',rie:'thumbs/rie.jpg',mosfet:'thumbs/mosfet.jpg',circuit:'thumbs/circuit.jpg'};
+const thumbs:Partial<Record<CatalogModule,string>>={...Object.fromEntries([...fabLessonIds,...lineCards].map(id=>[id,`thumbs/${id}.jpg`])),ffu:'thumbs/ffu.jpg',rie:'thumbs/rie.jpg',mosfet:'thumbs/mosfet.jpg',circuit:'thumbs/circuit.jpg'};
 /** 카드 앞면 그림. 3D 장면은 정면 카드에서 멈춰 있을 때만 그려요(WebGL 개수 절약) */
 export function Preview({id,live,gid}:{id:CatalogModule;live:boolean;gid:string}){
  return <div className="selected-model catalog-preview" aria-hidden="true">{

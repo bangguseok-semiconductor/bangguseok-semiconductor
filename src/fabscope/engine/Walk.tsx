@@ -264,7 +264,6 @@ export function Walk({
     foreground = useRef<HTMLCanvasElement>(null),
     plate = useRef<(HTMLButtonElement | null)[]>([])
   const pick = useRef<(x: number, y: number) => string>(() => '')
-  if ((window as { __hold?: number }).__hold) Object.assign(window, { __walk: { follow, tr, time, hatch } })
   const shifts = useRef([0, 0])
   const pointer = useRef<{ x: number; y: number; startX: number; startY: number } | null>(null)
   const opts: View = useMemo(
@@ -287,6 +286,7 @@ export function Walk({
   /* 카메라 이동: 순간 이동 없이 통로를 따라 미끄러지듯 가요 */
   type Flight = { from: Camera; to: Camera; mid: [number, number]; t: number; len: number; out: boolean; must: boolean; done?: () => void }
   const flight = useRef<Flight | null>(null)
+  if ((window as { __hold?: number }).__hold) Object.assign(window, { __walk: { follow, tr, time, hatch, camera, flight, facing } })
   function fly(to: Camera, o: { done?: () => void; len?: number; out?: boolean; must?: boolean } = {}) {
     if (flight.current?.must) return
     chaseOff()

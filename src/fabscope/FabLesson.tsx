@@ -22,7 +22,7 @@ type Step=StepCopy&{start:number;length:number;main:number};
 const SPEEDS=[0.5,1,2,4];
 const reduced=()=>typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const stepKey=(id:string)=>`semilab.glb.${id}.step`;
-const readStep=(id:string)=>{try{const v=JSON.parse(localStorage.getItem(stepKey(id))||'null');return typeof v?.i==='number'?v.i as number:0}catch{return 0}};
+const readStep=(id:string)=>{try{const v=JSON.parse(localStorage.getItem(stepKey(id))||'null');return v?.t==='fab'&&typeof v.i==='number'?v.i as number:0}catch{return 0}};
 const num=(v:number,p:number)=>v.toLocaleString('ko-KR',{minimumFractionDigits:p,maximumFractionDigits:p});
 
 function Notes({id,name,profile,onQuiz}:{id:string;name:string;profile?:ReactNode;onQuiz:()=>void}){

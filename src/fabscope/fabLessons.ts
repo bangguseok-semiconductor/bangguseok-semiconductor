@@ -1,19 +1,49 @@
 import type {MissionQ} from '../missions';
-/* FabScope 시뮬레이션으로 배우는 공정 (제3 · 4 · 5 · 6 · 7 · 8공정)
+/* FabScope 시뮬레이션으로 배우는 공정 (제1~8공정)
    움직임과 신호는 engine/process.ts · sequence.ts가 계산하고, 여기에는 화면에 보여 줄 학습 글만 있어요. */
-export type FabLessonId='litho'|'etch'|'deposition'|'metal'|'eds'|'package';
-export const fabLessonIds:FabLessonId[]=['litho','etch','deposition','metal','eds','package'];
+export type FabLessonId='wafer'|'oxidation'|'litho'|'etch'|'deposition'|'metal'|'eds'|'package';
+export const fabLessonIds:FabLessonId[]=['wafer','oxidation','litho','etch','deposition','metal','eds','package'];
 export const isFabLesson=(id:string):id is FabLessonId=>(fabLessonIds as string[]).includes(id);
 /** 라인의 베이 번호(0~7) → 학습 화면 */
 export const bayLessons=['wafer','oxidation','litho','etch','deposition','metal','eds','package'] as const;
 export type StepCopy={title:string;body:string;key?:string};
 export type FabLessonDef={k:number;title:string;name:string;sub:string;copy:string;tool:string;intro:string;goals:string[];terms:[string,string][];
  stages:StepCopy[];                                  /* 핵심 다섯 단계 */
- extra?:Partial<Record<'in'|'out'|'implant'|'plate'|'dice'|'seal',StepCopy>>;
+ extra?:Partial<Record<'in'|'out'|'slice'|'implant'|'plate'|'dice'|'seal',StepCopy>>;
  quiz:MissionQ[]};
 const robotIn:StepCopy={title:'로봇 반입',body:'대기 로봇(ATM)이 FOUP에서 웨이퍼를 꺼내 방향을 맞추고 로드 록에 놓아요. 로드 록을 진공으로 만든 뒤, 진공 로봇(VTM)이 챔버 안 리프트 핀 위에 웨이퍼를 내려놓아요.',key:'로드 록의 양쪽 문은 동시에 열리지 않아서 챔버의 진공을 지킬 수 있어요.'};
 const robotOut:StepCopy={title:'로봇 반출',body:'진공 로봇이 처리된 웨이퍼를 로드 록으로 옮겨요. 로드 록을 대기압으로 되돌린 뒤 대기 로봇이 웨이퍼를 FOUP의 원래 자리에 넣어요.',key:'들어올 때와 반대로, 진공에서 대기압으로 압력을 맞춘 다음에 문을 열어요.'};
 export const fabLessons:Record<FabLessonId,FabLessonDef>={
+ wafer:{k:0,title:'제1공정 · 웨이퍼 제조',name:'웨이퍼 제조',sub:'녹인 실리콘에서 웨이퍼까지',copy:'실리콘을 녹여 하나의 결정으로 키우고, 얇게 잘라 웨이퍼로 만드는 과정을 봐요.',tool:'단결정 성장로',
+  intro:'실리콘을 녹여 하나의 결정으로 키우고, 얇게 잘라 웨이퍼를 만드는 과정이에요.',goals:['종자결정이 왜 필요한지 설명할 수 있어요','어깨 · 몸통 · 꼬리가 생기는 순서를 말할 수 있어요','잉곳이 웨이퍼가 되기까지의 과정을 말할 수 있어요'],
+  terms:[['종자결정','결정 성장의 출발점인 작은 단결정'],['잉곳','웨이퍼로 자르기 전의 결정 기둥'],['도가니','녹은 실리콘을 담는 내열 용기']],
+  stages:[
+   {title:'실리콘 녹이기',body:'다결정 실리콘을 석영 도가니에 담고 히터로 가열해 액체로 만들어요.'},
+   {title:'종자결정 담그기',body:'작은 종자결정을 내려 녹은 실리콘에 닿게 해요. 닿은 곳부터 같은 방향으로 결정이 자라요.',key:'종자결정의 방향이 웨이퍼 전체의 결정 방향이 돼요.'},
+   {title:'어깨 키우기',body:'결정을 돌리며 천천히 끌어올려 지름을 넓혀요. 넓어지는 이 부분을 어깨라고 불러요.'},
+   {title:'몸통 끌어올리기',body:'끌어올리는 속도와 온도를 맞춰 지름이 고른 몸통을 길게 키워요.',key:'몸통의 지름이 곧 웨이퍼의 지름이에요.'},
+   {title:'꼬리 떼어 내기',body:'끝을 점점 가늘게 만들어 녹은 실리콘에서 떼어 내면 잉곳이 완성돼요.'}],
+  extra:{slice:{title:'자르고 연마하기',body:'잉곳을 얇게 자르고, 거친 표면을 갈고 연마한 뒤 씻어 거울처럼 매끈한 웨이퍼로 만들어요.'}},
+  quiz:[
+   {kind:'choice',q:'종자결정을 녹은 실리콘에 담그는 이유는?',options:['실리콘을 식히려고','같은 방향의 결정으로 자라게 하려고','도가니를 닦으려고'],answer:1,why:'녹은 실리콘은 종자결정의 원자 배열을 이어받아 같은 방향으로 굳어요.'},
+   {kind:'order',q:'잉곳이 자라는 순서대로 놓아 보세요.',items:['실리콘 녹이기','종자결정 담그기','어깨 키우기','몸통 끌어올리기','꼬리 떼어 내기'],why:'녹인 실리콘에 종자결정을 담그고, 지름을 넓힌 뒤 몸통을 길게 키우고 마지막에 떼어 내요.'},
+   {kind:'choice',q:'웨이퍼의 지름은 무엇으로 정해질까요?',options:['잉곳 몸통의 지름','도가니의 깊이','종자결정의 길이'],answer:0,why:'몸통을 옆으로 얇게 자른 것이 웨이퍼라서, 몸통의 지름이 곧 웨이퍼의 지름이에요.'},
+   {kind:'choice',q:'자른 웨이퍼의 표면을 연마하는 이유는?',options:['웨이퍼를 더 무겁게 하려고','색을 입히려고','거친 면을 매끈하게 만들어 회로를 그릴 수 있게 하려고'],answer:2,why:'막 자른 면은 거칠고 손상이 있어요. 평평하고 매끈해야 그 위에 작은 회로를 만들 수 있어요.'}]},
+ oxidation:{k:1,title:'제2공정 · 산화',name:'산화',sub:'뜨거운 산소로 막 기르기',copy:'뜨거운 관 안에서 산소를 흘려, 웨이퍼 겉에 얇은 산화막을 기르는 과정을 봐요.',tool:'수직 산화로',
+  intro:'뜨거운 관 안에서 산소를 흘려 웨이퍼 겉에 얇은 산화막을 기르는 과정이에요.',goals:['산화막이 어떻게 생기는지 설명할 수 있어요','질소와 산소를 언제 넣는지 구분할 수 있어요','막이 두꺼워질수록 느리게 자라는 이유를 말할 수 있어요'],
+  terms:[['산화막','실리콘이 산소와 만나 생긴 이산화규소(SiO₂) 막'],['보트','웨이퍼 여러 장을 꽂아 옮기는 틀'],['퍼지','남은 기체를 질소로 밀어내는 일']],
+  stages:[
+   {title:'보트 올리기',body:'웨이퍼를 층층이 꽂은 보트가 석영관 안으로 올라가요. 한 번에 여러 장을 처리해요.'},
+   {title:'온도 올리기',body:'질소를 채운 채 히터로 관 안을 뜨겁게 해요. 아직 산소를 넣지 않아 막은 거의 자라지 않아요.'},
+   {title:'산소 넣기',body:'질소를 산소로 바꾸면 실리콘 겉면이 산소와 반응하기 시작해요.',key:'산화막은 덮는 것이 아니라 실리콘이 변해서 생겨요.'},
+   {title:'산화막 기르기',body:'산소가 이미 생긴 막을 지나 실리콘에 닿으면서 막이 점점 두꺼워져요.',key:'막이 두꺼울수록 산소가 지날 길이 길어져 자라는 속도가 느려져요.'},
+   {title:'식히고 꺼내기',body:'질소로 남은 산소를 밀어내고, 온도를 낮춘 뒤 보트를 내려 웨이퍼를 꺼내요.'}],
+  quiz:[
+   {kind:'choice',q:'산화막은 어떻게 생길까요?',options:['위에서 유리를 뿌려 덮어요','실리콘 겉이 산소와 만나 변해요','웨이퍼를 물에 담가 씻어요'],answer:1,why:'산화막은 새로 덮는 막이 아니라, 웨이퍼 겉의 실리콘이 산소와 반응해 변한 막이에요.'},
+   {kind:'order',q:'산화 장면을 순서대로 놓아 보세요.',items:['보트 올리기','온도 올리기','산소 넣기','산화막 기르기','식히고 꺼내기'],why:'웨이퍼를 넣고 온도를 올린 뒤 산소로 막을 기르고, 마지막에 식혀서 꺼내요.'},
+   {kind:'choice',q:'막이 두꺼워질수록 자라는 속도가 느려지는 이유는?',options:['산소가 막을 지나 실리콘까지 가는 길이 길어져서','히터가 저절로 꺼져서','웨이퍼가 무거워져서'],answer:0,why:'산소는 이미 생긴 막을 지나야 실리콘과 만날 수 있어요. 막이 두꺼우면 그만큼 오래 걸려요.'},
+   {kind:'choice',q:'마지막에 질소를 흘리는 이유는?',options:['막을 더 빨리 기르려고','남은 산소를 밀어내려고','웨이퍼에 색을 입히려고'],answer:1,why:'질소로 산소를 밀어내면 반응이 더 이어지지 않아요. 이 일을 퍼지라고 해요.'},
+   {kind:'choice',q:'보트가 하는 일은?',options:['산소를 만들어요','막의 두께를 재요','웨이퍼 여러 장을 꽂아 함께 옮겨요'],answer:2,why:'웨이퍼를 층층이 꽂은 보트가 통째로 관 안을 오르내려서 한 번에 여러 장을 처리해요.'}]},
  litho:{k:2,title:'제3공정 · 포토',name:'포토',sub:'빛으로 패턴 옮기기',copy:'감광액을 바르고 빛을 쬐어, 마스크의 패턴을 웨이퍼에 옮기는 과정을 봐요.',tool:'DUV 노광기',
   intro:'감광액 도포부터 현상까지, DUV 노광기와 트랙 장비의 움직임을 단면과 3D로 살펴봐요.',goals:['도포 · 노광 · 현상의 순서를 말할 수 있어요','감광막이 언제 바뀌고 언제 없어지는지 구분할 수 있어요','정렬이 왜 필요한지 설명할 수 있어요'],
   terms:[['감광액(PR)','빛을 받으면 녹는 성질이 바뀌는 재료'],['레티클','옮길 패턴이 그려진 판. 마스크라고도 불러요'],['필드','한 번에 노광할 수 있는 면적']],

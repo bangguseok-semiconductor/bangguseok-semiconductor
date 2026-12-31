@@ -8,7 +8,7 @@ import {waferConcepts,ffuConcepts,cleanroomConcepts,gowningConcepts} from './con
 export type MissionQ=
  |{kind:'choice';q:string;sub?:string;options:string[];answer:number;why:string}
  |{kind:'order';q:string;sub?:string;items:string[];why:string};
-export type MissionLesson=FabLessonId|'wafer'|'photo'|'ffu'|'gown'|'gowning'|'mosfet'|'oxidation'|'rie'|'circuit';
+export type MissionLesson=FabLessonId|'photo'|'ffu'|'gown'|'gowning'|'mosfet'|'rie'|'circuit';
 export const TARGET_YIELD=95;
 /* 미션을 보내는 곳 이름(예: 협력 기업명). 실제 기업 이름은 사용 허락을 받은 경우에만 넣어 주세요. 비우면 '긴급 미션 도착!'만 보여요. */
 export const MISSION_ISSUER='';
@@ -25,9 +25,6 @@ const mix=(choices:MissionQ[],orders:MissionQ[])=>{const out:MissionQ[]=[];let o
 
 const banks:Record<MissionLesson,MissionQ[]>={
  ...(Object.fromEntries(fabLessonIds.map(id=>[id,fabLessons[id].quiz])) as Record<FabLessonId,MissionQ[]>),
- wafer:mix(waferConcepts.map(fromConcept),[
-  {kind:'order',q:'잉곳에서 빈 웨이퍼가 되기까지, 올바른 순서로 배열해 보세요.',sub:'이 체험에서 따라간 가공 순서예요.',items:['얇게 절단하기','가장자리 다듬기','평탄하게 만들기','표면 연마하기'],why:'잉곳을 얇게 자른 뒤 가장자리를 다듬고, 두께를 고르게 만든 다음 마지막에 표면을 연마해요.'},
- ]),
  photo:mix([
   {kind:'choice',q:'양성 PR에서 현상 후 없어지는 부분은?',options:['빛을 받은 PR','빛을 가린 PR','실리콘 기판 전체'],answer:0,why:'이 예시의 양성 PR은 노광된 부분의 현상액에 대한 용해도가 증가해요. 현상에서 그 부분이 제거됩니다.'},
   {kind:'choice',q:'노광 직후, 현상 전의 PR은?',options:['빛을 받은 부분이 이미 뚫려 있다','막은 남아 있고 용해 특성이 달라졌다','금속 배선으로 바뀐다'],answer:1,why:'노광은 PR의 용해 특성을 바꿔요. 실제로 개구부가 생기는 단계는 현상입니다.'},
@@ -43,14 +40,6 @@ const banks:Record<MissionLesson,MissionQ[]>={
   {kind:'order',q:'FFU 안에서 공기가 지나가는 순서대로 배열해 보세요.',sub:'천장 위 공기가 클린룸으로 내려오기까지예요.',items:['흡입구 보호 그릴','팬','하우징 · 공기 분배 공간','필터 여재','여재 보호망'],why:'공기는 흡입구로 들어와 팬이 밀어내고, 하우징 안에서 고르게 퍼진 뒤 필터 여재를 지나 보호망을 거쳐 아래로 내려가요.'},
  ]),
  gown:[],gowning:[],
- oxidation:mix([
-  {kind:'choice',q:'건식 산화와 습식 산화는 무엇이 다를까요?',options:['산화에 쓰는 기체가 달라요','습식은 웨이퍼를 물에 담가요','건식은 산화막이 생기지 않아요'],answer:0,why:'건식은 산소(O₂), 습식은 수증기(H₂O)를 사용해요. 습식도 웨이퍼를 물에 담그는 과정이 아니에요.'},
-  {kind:'choice',q:'열산화에서 산화막은 어디에서 자랄까요?',options:['웨이퍼 위에 얹혀서 쌓여요','실리콘과 산화막의 경계에서 자라요','반응관 벽에서 자라 웨이퍼로 옮겨져요'],answer:1,why:'산화종이 막을 지나 실리콘과 만나는 경계에서 반응해요. 그래서 실리콘이 소모돼요.'},
-  {kind:'choice',q:'다른 조건이 같을 때 일반적으로 더 빨리 자라는 쪽은?',sub:'성장 속도 비교',options:['건식 산화','습식 산화','항상 똑같아요'],answer:1,why:'일반적으로 습식이 더 빠르고, 건식은 느리지만 치밀한 막을 얻는 데 유리해요. 실제 속도는 온도·시간 등 조건에 따라 달라요.'},
-  {kind:'choice',q:'석영 보트의 역할은 무엇일까요?',options:['기체를 데우는 히터','여러 장의 웨이퍼를 지지하는 홀더','산화막 두께를 재는 장치'],answer:1,why:'보트는 웨이퍼를 세워 담아 반응관 안팎으로 옮기는 홀더예요.'},
- ],[
-  {kind:'order',q:'산화 학습 장면을 순서대로 배열해 보세요.',sub:'이 학습의 단계 순서예요.',items:['준비하기','웨이퍼 투입하기','산화하기','냉각 후 꺼내기'],why:'준비 → 투입 → 산화 → 냉각 후 반출 순서로 관찰했어요. 실제 절차는 장비 지침을 따라요.'},
- ]),
  rie:mix([
   {kind:'choice',q:'RIE에서 마스크의 역할은 무엇일까요?',options:['남길 영역을 덮어 보호해요','플라즈마를 만들어요','기체를 배출해요'],answer:0,why:'마스크가 덮인 곳은 보호되고, 열린 곳의 물질이 식각돼요. 마스크도 조금씩 식각될 수 있어요.'},
   {kind:'choice',q:'RIE는 어떤 작용이 함께 관여하는 식각일까요?',options:['액체 약품에 담그는 습식 작용만','화학 반응과 방향성 있는 이온의 물리적 작용','빛으로 PR의 성질을 바꾸는 작용'],answer:1,why:'RIE는 플라즈마의 화학 반응과 이온의 방향성이 함께 작용하는 건식 식각이에요.'},
@@ -79,7 +68,7 @@ const gownBank=mix([...gowningConcepts.map(fromConcept),...cleanroomConcepts.map
 ]);
 banks.gown=gownBank;banks.gowning=gownBank;
 
-export const missionNames:Record<MissionLesson,string>={...(Object.fromEntries(fabLessonIds.map(id=>[id,fabLessons[id].title])) as Record<FabLessonId,string>),wafer:'제1공정 · 웨이퍼 제조',oxidation:'제2공정 · 산화',rie:'식각 장비 · RIE',circuit:'전기 · 논리 기초',photo:'제3공정 · 포토',ffu:'FFU 장비 탐색',gown:'클린룸 복장 탐색',gowning:'클린룸 착의 체험',mosfet:'MOSFET 설계 기초'};
+export const missionNames:Record<MissionLesson,string>={...(Object.fromEntries(fabLessonIds.map(id=>[id,fabLessons[id].title])) as Record<FabLessonId,string>),rie:'식각 장비 · RIE',circuit:'전기 · 논리 기초',photo:'제3공정 · 포토',ffu:'FFU 장비 탐색',gown:'클린룸 복장 탐색',gowning:'클린룸 착의 체험',mosfet:'MOSFET 설계 기초'};
 export function missionQuestions(lesson:MissionLesson,level:1|2|3){const all=banks[lesson];const n=levels.find(l=>l.id===level)!.count;return all.slice(0,Math.min(all.length,n))}
 export const bankSize=(lesson:MissionLesson)=>banks[lesson].length;
 
