@@ -4107,3 +4107,6 @@ header.tHead { padding-left: clamp(18px, 2.35vw, 48px); }
 }
 @media (max-width: 700px) { .walkApp .ov-row > .ov-ic:nth-last-child(3), .walkApp .ov-row > .ov-ic:nth-last-child(4) { display: none; } .walkApp .ov-row > .ov-ic:first-child { margin-right: auto; } }
 @media (prefers-reduced-motion: reduce) { .walkApp .processHMI.slide { animation: none; } }
+
+/* 지금 장비 이름은 아래 제목에 있으니 장면 위에는 다른 장비만 */
+.walkApp .wName.atBay { display: none !important; }
