@@ -213,6 +213,7 @@ export function Walk({
     [scene, setScene] = useState({ step: 0, beat: 0, part: -1 }),
     /* 웨이퍼 속 크게 보기: 지금 공정과 시각 */
     zoomed = useRef<Zoom | null>(null),
+    soonZoom = useRef(0),
     sceneNow = useRef(scene),
     gauge = useRef<HTMLDivElement>(null)
   function chaseOn() {
@@ -618,6 +619,7 @@ export function Walk({
         const look = beat === 2 ? zoomAt(step, fo.held) : null,
           part = look?.part ?? -1,
           old = sceneNow.current
+        soonZoom.current = step
         zoomed.current = look && look.open > 0 ? { k: step, s: look.s, open: calm() ? 1 : look.open } : null
         if (beat !== old.beat || step !== old.step || part !== old.part) setScene((sceneNow.current = { step, beat, part }))
         gauge.current?.childNodes.forEach((n, i) =>
@@ -693,6 +695,8 @@ export function Walk({
         acting = inner !== oldInner
       oldInner = inner
       if (!changed && !acting && t === oldTime && inRay === ray.active() && !gpu?.ready() && !warming) return
+      /* 웨이퍼 속이 화면을 다 덮은 동안은 뒤쪽 장면을 그리지 않아요 */
+      if ((zoomed.current?.open ?? 0) >= 1 && !warming) return
       if (!changed && !acting && inRay === ray.active() && now - prev < 32) return
       prev = now
       prevW = w
@@ -912,7 +916,7 @@ export function Walk({
       )}
       {following ? (
         <>
-          <Micro now={zoomed} />
+          <Micro now={zoomed} next={soonZoom} />
           <section className="ov-story" aria-label="웨이퍼 통 운반">
             <div key={scene.step + '-' + scene.beat + '-' + scene.part} className="ov-says" aria-live="polite">
               <small>
