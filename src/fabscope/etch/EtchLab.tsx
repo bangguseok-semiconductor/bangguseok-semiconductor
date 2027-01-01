@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react'
 import { base, etch, filmOf, glow, moves, results, windowOf, type Flaw, type Knob, type Knobs } from './model.ts'
 import type { EtchFig } from './quiz.ts'
-import { cases, checks, flaws, knobs, match, sample, sources, steps, tools, wrap, type Chain, type Fact, type Fixed, type Tool } from './course.ts'
+import { cases, checks, flaws, knobs, match, sample, sources, steps, tools, whyMeasure, wrap, type Chain, type Fact, type Fixed, type Tool } from './course.ts'
 /* 식각 중급: 조건 바꾸기 → 불량 → 측정 → 원인 찾기 5문제 → 정리.
    라인의 공정 배우기와 학습 화면이 같은 것을 써요. 다음·이전 단추는 바깥 화면이 그려요 */
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -153,20 +153,29 @@ export function Section({ k, fine = 1, ghost = false, mark, sem = false, film = 
   )
 }
 /** OES: 시간에 따른 빛의 세기. 식각을 멈춘 곳까지만 그려요 */
-function Oes({ k, fine = 1 }: { k: Knobs; fine?: number }) {
+function Oes({ k, fine = 1, teach = false }: { k: Knobs; fine?: number; teach?: boolean }) {
   const c = etch(k, fine),
     z = etch(base)
   const X = (t: number) => 56 + t * 332,
     Y = (v: number) => 284 - v * 232
   const line = (q: Cut, end: number) => 'M' + Array.from({ length: 91 }, (_, i) => `${X((end * i) / 90).toFixed(1)},${Y(glow(q, (end * i) / 90)).toFixed(1)}`).join('L')
   const stop = c.time,
-    high = glow(c, stop) > 0.5
+    high = glow(c, stop) > 0.5,
+    /* 빛이 절반으로 떨어진 때 */
+    drop = Array.from({ length: 200 }, (_, i) => (stop * i) / 200).find((t) => glow(c, t) < 0.56) ?? stop
   return (
     <svg className="etSvg" viewBox="0 0 600 352" role="img" aria-label={`OES 기록. ${high ? '빛이 떨어지기 전에 식각이 끝났어요' : '빛이 떨어진 뒤 식각이 끝났어요'}`}>
       <rect width="600" height="352" fill="#fff" />
       <path d="M56 40V284H576" fill="none" stroke="#c9ced5" strokeWidth="1.5" />
       <path d={line(z, 1)} fill="none" stroke="#9aa2ac" strokeWidth="1.75" strokeDasharray="4 5" />
-      <path d={line(c, stop)} fill="none" stroke="#22272e" strokeWidth="3" strokeLinejoin="round" />
+      <path className={teach ? 'etDraw' : undefined} pathLength={teach ? 1 : undefined} d={line(c, stop)} fill="none" stroke="#22272e" strokeWidth="3" strokeLinejoin="round" />
+      {teach && (
+        <g fontSize="14" fontWeight="600" fill="var(--c-accent-strong)">
+          <ellipse cx={X(drop)} cy={Y(0.56)} rx="26" ry="62" fill="none" stroke="var(--c-accent)" strokeWidth="2.5" />
+          <text x={X(drop) - 40} y={Y(0.5)} textAnchor="end">뚝 떨어졌어요</text>
+          <text x={X(drop) - 40} y={Y(0.5) + 24} textAnchor="end">= 다 뚫렸어요</text>
+        </g>
+      )}
       <path d={`M${X(stop)} 40V284`} stroke="#22272e" strokeWidth="1.5" />
       <g fontSize="13" fill="#5b636e">
         <text x="56" y="28">빛의 세기</text>
@@ -181,7 +190,7 @@ function Oes({ k, fine = 1 }: { k: Knobs; fine?: number }) {
   )
 }
 /** CD-SEM: 위에서 본 구멍과 폭 */
-function CdSem({ k, fine = 1 }: { k: Knobs; fine?: number }) {
+function CdSem({ k, fine = 1, teach = false }: { k: Knobs; fine?: number; teach?: boolean }) {
   const c = etch(k, fine),
     wide = results(c)[3].value,
     R = 44 + c.undercut * K * 0.7,
@@ -204,15 +213,20 @@ function CdSem({ k, fine = 1 }: { k: Knobs; fine?: number }) {
       <path d={`M${236 - R} 104H${236 + R}M${236 - R} 96v16M${236 + R} 96v16`} stroke="#fff" strokeWidth="2" />
       <g fontSize="13" fill="#ffffffc8">
         <text x="24" y="336">
-          큰 구멍의 선폭(CD) <tspan fill="#fff" fontWeight="600">{wide}</tspan>
+          큰 구멍의 선폭(CD) <tspan fill="#fff" fontWeight="600">{wide === '기준' ? '기준과 같음' : wide}</tspan>
         </text>
         <text x="576" y="336" textAnchor="end">위에서 본 모습</text>
+        {teach && (
+          <text x="236" y="38" textAnchor="middle" fill="#ffb877" fontWeight="600">
+            이 폭을 재요
+          </text>
+        )}
       </g>
     </svg>
   )
 }
-function View({ tool, k, fine, mark }: { tool: Tool; k: Knobs; fine?: number; mark?: Flaw }) {
-  return tool === 'oes' ? <Oes k={k} fine={fine} /> : tool === 'cd' ? <CdSem k={k} fine={fine} /> : <Section k={k} fine={fine} sem mark={mark} />
+function View({ tool, k, fine, mark, teach }: { tool: Tool; k: Knobs; fine?: number; mark?: Flaw; teach?: boolean }) {
+  return tool === 'oes' ? <Oes k={k} fine={fine} teach={teach} /> : tool === 'cd' ? <CdSem k={k} fine={fine} teach={teach} /> : <Section k={k} fine={fine} sem mark={mark} />
 }
 const toolName = (t: Tool) => tools.find((x) => x.id === t)!
 function Figure({ tag, sub, note, children }: { tag: string; sub?: string; note?: React.ReactNode; children: React.ReactNode }) {
@@ -535,6 +549,7 @@ function Flaws({ at, go }: { at: number; go: (n: number) => void }) {
         <small>
           불량 알아보기 {at + 1} / {flaws.length}
         </small>
+        {at === 0 && <p className="etPurpose">현장에서는 단면 사진만 보고 이름과 원인을 말할 수 있어야 해요. 자주 만나는 다섯 가지예요.</p>}
         <h3>{f.name}</h3>
         <p className="etMean">{f.mean}</p>
         <p className="etWord">{f.word}</p>
@@ -574,15 +589,55 @@ function Match({ pass }: { pass: () => void }) {
     </div>
   )
 }
-/* 3. 측정: 같은 웨이퍼를 세 가지로 */
+/* 현장에서 보는 화면이라는 걸 알 수 있게 모니터 테두리를 둘러요 */
+const Monitor = ({ place, live, children }: { place: string; live?: boolean; children: React.ReactNode }) => (
+  <figure className="etMon">
+    <div>
+      <p>
+        <b>{place}</b>
+        {live && <span>실시간</span>}
+      </p>
+      {children}
+    </div>
+    <figcaption>현장에서는 이런 화면으로 봐요. 실제 모양은 장비마다 달라요.</figcaption>
+  </figure>
+)
+/* 3. 측정: 왜, 언제 재는지 → 같은 웨이퍼를 세 가지로 */
+function WhyMeasure({ go }: { go: (n: number) => void }) {
+  return (
+    <div className="etGrid" ref={useTop<HTMLDivElement>()}>
+      <div className="etRight">
+        <small>측정하기 · 왜 배우나요</small>
+        <h3>{whyMeasure.ask}</h3>
+        <p className="etMean">{whyMeasure.mean}</p>
+        <p className="etWord">{whyMeasure.word}</p>
+        <Facts list={whyMeasure.facts} />
+      </div>
+      <ol className="etWhen" aria-label="측정하는 순서">
+        {tools.map((x, i) => (
+          <li key={x.id}>
+            <b>{x.when}</b>
+            <button onClick={() => go(i + 1)}>
+              <View tool={x.id} k={full(sample)} />
+              <span>
+                <strong>{x.doubt}</strong>
+                {x.name}로 {x.mean}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </div>
+  )
+}
 function Measure({ at, go }: { at: number; go: (n: number) => void }) {
   const t = tools[at]
   return (
     <div className="etGrid" ref={useTop<HTMLDivElement>()}>
       <div className="etLeft">
-        <Figure tag={t.name} sub={t.full}>
-          <View tool={t.id} k={full(sample)} mark="bow" />
-        </Figure>
+        <Monitor place={t.place} live={t.id === 'oes'}>
+          <View tool={t.id} k={full(sample)} mark="bow" teach />
+        </Monitor>
         <div className="etPick" data-three="" role="group" aria-label="측정 고르기">
           {tools.map((x, i) => (
             <button key={x.id} aria-pressed={i === at} onClick={() => go(i)}>
@@ -754,7 +809,7 @@ export function useEtchLab(page: number, go: (n: number) => void) {
   /* 불량 5종 + 이름 맞히기, 측정 3종은 한 쪽에 하나씩 */
   const [spot, seek] = useState({ page: 0, at: 0 }),
     sub = spot.page === page ? spot.at : 0,
-    subs = page === 1 ? flaws.length + 1 : page === 2 ? tools.length : 1,
+    subs = page === 1 ? flaws.length + 1 : page === 2 ? tools.length + 1 : 1,
     matching = page === 1 && sub === flaws.length
   const jump = (at: number) => {
     hit(false)
@@ -789,7 +844,9 @@ export function useEtchLab(page: number, go: (n: number) => void) {
               ? '다음 불량'
               : '이름 맞히기'
             : page === 2 && sub < subs - 1
-              ? '다음 측정'
+              ? sub === 0
+                ? '하나씩 보기'
+                : '다음 측정'
               : ['불량 알아보기', '측정하기', '문제 풀기'][page]
           : m.step < 2
             ? '다음'
@@ -803,7 +860,7 @@ export function useEtchLab(page: number, go: (n: number) => void) {
         {page === 0 && <Tune key={tune} at={tune} done={done} pass={() => hit(true)} again={() => turn(0)} />}
         {page === 1 && !matching && <Flaws key={sub} at={sub} go={jump} />}
         {matching && <Match pass={() => hit(true)} />}
-        {page === 2 && <Measure key={sub} at={sub} go={jump} />}
+        {page === 2 && (sub === 0 ? <WhyMeasure go={jump} /> : <Measure key={sub} at={sub - 1} go={(n) => jump(n + 1)} />)}
         {m && <Solve key={n} n={n} mark={m} pick={(o) => put({ ...m, picks: m.picks.map((x, i) => (i === m.step ? o : x)) })} />}
         {page === etchPages.length - 1 && <Wrap text={text} write={(t) => save({ text: t })} />}
       </div>

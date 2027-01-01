@@ -13,7 +13,9 @@ import { get } from './data.ts'
 import { station, seq, lineup, names, order, slide, canStand, carrier, period } from './line.ts'
 import { profiles } from './process.ts'
 import { journey, workTime, type Flow } from './journey.ts'
-import { enterSay, workSay, leaveSay, goSay, type Say } from './tale.ts'
+import { enterSay, workSay, microSay, leaveSay, goSay, type Say } from './tale.ts'
+import { DIVE, dive } from './dive.ts'
+import { Micro, type Zoom } from './Micro.tsx'
 import { gpuWalk } from './gpu.ts'
 import { home, draw, bake, frameProjection, type Camera } from './render.ts'
 const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -33,18 +35,25 @@ const cap = (n: number, min: number, max: number) => Math.max(min, Math.min(n, m
 export const REST = 5.5
 export const stay = (k: number) => {
   const go = k === 0 ? 3 : k === 3 || k === 4 ? 9.5 : k === 1 ? 9 : 7,
-    work = k === 0 || k === 6 ? 14 : 12,
+    work = (k === 0 || k === 6 ? 14 : 12) + DIVE,
     back = k === 7 ? 4 : k === 3 || k === 4 ? 9.5 : k === 1 ? 9 : 7
   return { go, work, back, all: go + work + back }
+}
+/* 잉곳은 키운 뒤에 자르는 시간이 따로 있어요 */
+const CUT = 4.5
+/** 공정 시간 안에서 웨이퍼 속을 크게 보는 순간 */
+export const zoomAt = (k: number, h: number) => {
+  const { go, work } = stay(k)
+  return dive(k, h - go, work - DIVE - (k === 0 ? CUT : 0))
 }
 /** 통을 내려놓은 뒤 머문 시간(h) → 웨이퍼 여정의 지금 순간 */
 export function flowAt(k: number, h: number): Flow {
   const { go, work, back } = stay(k)
   if (h < go) return { k, stage: 'in', p: h / go }
   if (h < go + work) {
-    const u = h - go,
-      cut = k === 0 ? 4.5 : 0
-    return u < work - cut ? { k, stage: 'run', p: 0, t: workTime(k, u / (work - cut)) } : { k, stage: 'slice', p: (u - work + cut) / cut }
+    const u = zoomAt(k, h).clock,
+      run = work - DIVE - (k === 0 ? CUT : 0)
+    return u < run ? { k, stage: 'run', p: 0, t: workTime(k, u / run) } : { k, stage: 'slice', p: (u - run) / CUT }
   }
   return { k, stage: 'out', p: Math.min(1, (h - go - work) / back) }
 }
@@ -57,13 +66,15 @@ const beatPart = (k: number, t: number, h: number, i: number) => {
   const { go, work, back } = stay(k)
   return i === 0 ? t / REST : i === 1 ? h / go : i === 2 ? (h - go) / work : i === 3 ? (h - go - work) / back : (t - REST) / (period - REST)
 }
-const story = (step: number, beat: number): Say =>
+const story = (step: number, beat: number, part = -1): Say =>
   beat === 0
     ? { title: step ? '웨이퍼 통이 도착해요' : '웨이퍼 통이 와요', body: '천장 운반차가 통을 장비 앞 받침대에 내려놓아요. 통 하나에 웨이퍼가 25장까지 들어가요.' }
     : beat === 1
       ? enterSay[step]
       : beat === 2
-        ? workSay[step]
+        ? part < 0
+          ? workSay[step]
+          : microSay[step][part]
         : beat === 3
           ? leaveSay(step)
           : goSay(step)
@@ -199,7 +210,9 @@ export function Walk({
     follow = useRef<{ t: number; len: number; zoom: number; from: Camera; last: number; dx: number; dy: number; bay: number; held: number } | null>(null),
     /* 겉면을 걷어 낸 장비. 그만 보면 천천히 다시 닫혀요 */
     hatch = useRef<{ flow: Flow; cut: number } | null>(null),
-    [scene, setScene] = useState({ step: 0, beat: 0 }),
+    [scene, setScene] = useState({ step: 0, beat: 0, part: -1 }),
+    /* 웨이퍼 속 크게 보기: 지금 공정과 시각 */
+    zoomed = useRef<Zoom | null>(null),
     sceneNow = useRef(scene),
     gauge = useRef<HTMLDivElement>(null)
   function chaseOn() {
@@ -225,7 +238,7 @@ export function Walk({
       /* 앞 공정은 이미 끝내고 건너오는 중이에요. 그 장비 앞에서는 멈추지 않아요 */
       held: Infinity,
     }
-    setScene((sceneNow.current = { step: near, beat: 0 }))
+    setScene((sceneNow.current = { step: near, beat: 0, part: -1 }))
     setFollowing(true)
     resume()
   }
@@ -589,7 +602,7 @@ export function Walk({
           at: [l(p.at[0], to.at[0]), l(p.at[1], to.at[1]), l(p.at[2], to.at[2])],
           yaw: l(base, yaw) + fo.dx,
           pitch: cap(l(p.pitch, to.pitch) + fo.dy, -1.33, 1.22),
-          zoom: l(p.zoom, to.zoom * fo.zoom),
+          zoom: l(p.zoom, to.zoom * fo.zoom) * (1 + 0.35 * (zoomed.current?.open ?? 0)),
         }
         focus(run.t > 12 ? (run.step + 1) % 8 : run.step)
         const inHand = fo.held > 0 && fo.held < stay(run.step).all
@@ -602,8 +615,11 @@ export function Walk({
         const coming = fo.held === Infinity,
           step = coming ? (run.step + 1) % 8 : run.step,
           beat = coming ? 0 : beatAt(run.step, run.t, fo.held)
-        if (beat !== sceneNow.current.beat || step !== sceneNow.current.step)
-          setScene((sceneNow.current = { step, beat }))
+        const look = beat === 2 ? zoomAt(step, fo.held) : null,
+          part = look?.part ?? -1,
+          old = sceneNow.current
+        zoomed.current = look && look.open > 0 ? { k: step, s: look.s, open: calm() ? 1 : look.open } : null
+        if (beat !== old.beat || step !== old.step || part !== old.part) setScene((sceneNow.current = { step, beat, part }))
         gauge.current?.childNodes.forEach((n, i) =>
           (n as HTMLElement).style.setProperty('--u', String(coming ? 0 : cap(beatPart(run.step, run.t, fo.held, i), 0, 1))),
         )
@@ -880,7 +896,7 @@ export function Walk({
             </button>
             <small>{names[near]}</small>
             <h3>{name}</h3>
-            <p>{partRole(near, part) || partNote[part] || '장비 배우기에서 이 부품을 돌려 보고 떼어 볼 수 있어요.'}</p>
+            <p>{partRole(near, part) || partNote[part] || '장비 배우기에서 이 부품을 돌려 볼 수 있어요.'}</p>
             <button className="wDetail" onClick={() => study(world.parts.includes(part) ? part : '')}>
               이 장비의 부품 모두 배우기
             </button>
@@ -896,13 +912,15 @@ export function Walk({
       )}
       {following ? (
         <>
+          <Micro now={zoomed} />
           <section className="ov-story" aria-label="웨이퍼 통 운반">
-            <div key={scene.step + '-' + scene.beat} className="ov-says" aria-live="polite">
+            <div key={scene.step + '-' + scene.beat + '-' + scene.part} className="ov-says" aria-live="polite">
               <small>
                 {scene.step + 1}. {names[scene.step]}
+                {scene.part >= 0 && ' · 웨이퍼 속 크게 보기'}
               </small>
-              <h1>{story(scene.step, scene.beat).title}</h1>
-              <p>{story(scene.step, scene.beat).body}</p>
+              <h1>{story(scene.step, scene.beat, scene.part).title}</h1>
+              <p>{story(scene.step, scene.beat, scene.part).body}</p>
             </div>
             <div className="ov-gauge" ref={gauge} aria-hidden="true">
               <i />
@@ -945,7 +963,7 @@ export function Walk({
                 </button>
                 <button className="ov-pick" onClick={chaseOn}>
                   <b>운반 보기</b>
-                  <span>웨이퍼 통이 오가는 길</span>
+                  <span>웨이퍼 속까지 따라가기</span>
                 </button>
               </div>
             )}
