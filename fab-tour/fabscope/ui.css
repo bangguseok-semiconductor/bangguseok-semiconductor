@@ -4146,6 +4146,10 @@ header.tHead { padding-left: clamp(18px, 2.35vw, 48px); }
 /* 따라 배우기: 한 번에 한 장면, 볼 곳 하나 */
 .walkApp .gdPanel[open] { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; text-align: left; }
 .walkApp .gdPanel .phTop { flex: none; }
+/* 식각 중급처럼 그림과 조건을 나란히 놓을 때만 넓어져요 */
+.walkApp .processHMI.gdPanel { transition: width .4s cubic-bezier(.2, .8, .2, 1); }
+.walkApp .processHMI.gdPanel[data-wide] { width: clamp(400px, 68vw, 1080px); }
+@media (prefers-reduced-motion: reduce) { .walkApp .processHMI.gdPanel { transition: none; } }
 .gdBody { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; }
 .walkApp .gdPanel .phView { position: relative; height: clamp(272px, 46vh, 480px); overflow: hidden; }
 .gdPage { padding: 24px; }
@@ -4188,7 +4192,7 @@ header.tHead { padding-left: clamp(18px, 2.35vw, 48px); }
 .walkApp .gdPanel .gdMain:hover:enabled { background: #e2771c; }
 .walkApp .gdPanel .gdMain:active:enabled { background: var(--c-accent-strong); }
 .walkApp .gdPanel .gdMain:disabled { background: var(--c-selected); color: var(--c-muted); opacity: 1; cursor: default; }
-@media (max-width: 900px) { .walkApp .processHMI.gdPanel { height: 72%; } .walkApp .gdPanel .phView { height: 200px; } .gdNow { width: 200px; margin-top: 12px; } .walkApp .gdPanel .phTop { height: 64px; padding-left: 20px; } .gdPage { padding: 16px 20px; } .gdCut { left: 20px; } .gdFoot { padding: 8px 20px 8px 12px; } }
+@media (max-width: 900px) { .walkApp .processHMI.gdPanel { height: 72%; } .walkApp .processHMI.gdPanel[data-wide] { width: 100%; height: 88%; } .walkApp .gdPanel .phView { height: 200px; } .gdNow { width: 200px; margin-top: 12px; } .walkApp .gdPanel .phTop { height: 64px; padding-left: 20px; } .gdPage { padding: 16px 20px; } .gdCut { left: 20px; } .gdFoot { padding: 8px 20px 8px 12px; } }
 .gdPanel .phCanvas.supplement { position: absolute; inset: 0; }
 .gdPanel .phCanvas.supplement > svg { margin: 0; }
 .gdPanel .supplement .tech { display: none; }
