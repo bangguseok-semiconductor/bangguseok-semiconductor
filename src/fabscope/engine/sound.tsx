@@ -162,7 +162,8 @@ export function useRoom() {
       if (!mixer || mixer.ctx.state !== 'running') wake()
     }
     function key(e: KeyboardEvent) {
-      if (e.code === 'KeyM' && !e.repeat) toggleSound()
+      const typing = (realTarget(e) as Element)?.closest?.('textarea,input,[contenteditable=true]')
+      if (e.code === 'KeyM' && !e.repeat && !typing) toggleSound()
       else unlock(e)
     }
     const visible = () => mixer?.level()

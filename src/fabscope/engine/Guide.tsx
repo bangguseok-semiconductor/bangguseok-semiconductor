@@ -6,6 +6,7 @@ import { WaferChange } from './WaferChange.tsx'
 import { section } from './section.ts'
 import { profiles, signalsAt } from './process.ts'
 import { names } from './line.ts'
+import { etchPages, useEtchLab } from '../etch/EtchLab.tsx'
 import { guides, guideLine, boxOf, type Ask } from './guides.ts'
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 type Line = ReturnType<typeof guideLine>
@@ -174,11 +175,15 @@ export function Guide({ k, close, change, free, slide }: { k: number; close: () 
     [answers, setAnswers] = useState<number[]>(() => def.quiz.map(() => -1))
   const dialog = useRef<HTMLDialogElement>(null),
     body = useRef<HTMLDivElement>(null)
-  const last = count + def.quiz.length + 1,
+  /* 식각은 중급: 쉬운 문제 대신 조건 바꾸기 · 불량 · 측정 · 원인 찾기로 이어져요. 쉬운 문제는 입문용으로 guides.ts에 남겨 뒀어요 */
+  const deep = k === 3,
+    last = count + (deep ? etchPages.length : def.quiz.length + 1),
     scene = page >= 1 && page <= count ? line.scenes[page - 1] : null,
     quiz = page - count - 1,
-    asking = quiz >= 0 && quiz < def.quiz.length
-  const ready = !asking || answers[quiz] === def.quiz[quiz].answer
+    asking = !deep && quiz >= 0 && quiz < def.quiz.length,
+    lab = useEtchLab(deep ? quiz : -1, (n) => go(n + count + 1)),
+    inLab = deep && quiz >= 0
+  const ready = inLab ? lab.ready : !asking || answers[quiz] === def.quiz[quiz].answer
   useLayoutEffect(() => {
     const el = dialog.current!
     el.show()
@@ -193,22 +198,31 @@ export function Guide({ k, close, change, free, slide }: { k: number; close: () 
   const go = (n: number) => setPage(Math.max(0, Math.min(last, n)))
   function next() {
     if (page === last) k < 7 ? change(k + 1) : close()
+    else if (inLab) lab.next()
     else if (ready) go(page + 1)
   }
+  function prev() {
+    if (page === last) go(deep ? page - 1 : 0)
+    else if (inLab) lab.back()
+    else go(page - 1)
+  }
   function key(e: React.KeyboardEvent) {
+    /* 눈금과 글 칸에서는 방향키와 글자가 화면을 움직이지 않게 */
+    if (e.key !== 'Escape' && (e.target as HTMLElement).closest?.('input,textarea')) return e.stopPropagation()
     if (/^Key[WASD]$/.test(e.code) || e.key === 'Shift') return
     e.stopPropagation()
     if (e.key === 'Escape') {
       e.preventDefault()
       close()
     } else if (e.key === 'ArrowRight' && page < last) next()
-    else if (e.key === 'ArrowLeft') go(page - 1)
+    else if (e.key === 'ArrowLeft' && page > 0 && page < last) prev()
   }
   const { m } = line.moment(scene ? Math.max(scene.start, Math.min(scene.start + scene.length - 0.002, time)) : 0)
   return (
     <dialog
       ref={dialog}
       className={'processHMI gdPanel' + (slide ? ' slide' : '')}
+      data-wide={inLab || undefined}
       tabIndex={-1}
       aria-label={names[k] + ' 따라 배우기'}
       onCancel={(e) => {
@@ -252,8 +266,15 @@ export function Guide({ k, close, change, free, slide }: { k: number; close: () 
               </figure>
             </div>
             <p className="gdPlan">
-              장면 {count}개를 차례로 보고, 문제 {def.quiz.length}개로 확인해요.
+              {deep ? `장면 ${count}개를 보고, 조건을 직접 바꿔 본 뒤 불량 5개의 원인을 찾아요.` : `장면 ${count}개를 차례로 보고, 문제 ${def.quiz.length}개로 확인해요.`}
             </p>
+            {deep && (
+              <p>
+                <button className="gdLink" onClick={() => go(count + 1)}>
+                  원리를 알고 있다면 조건 바꾸기부터
+                </button>
+              </p>
+            )}
           </div>
         )}
         {scene && (
@@ -290,7 +311,8 @@ export function Guide({ k, close, change, free, slide }: { k: number; close: () 
             back={() => go(def.quiz[quiz].back + 1)}
           />
         )}
-        {page === last && (
+        {inLab && lab.node}
+        {page === last && !deep && (
           <div className="gdPage">
             <small>{names[k]} 정리</small>
             <h3>이것만 기억하면 돼요</h3>
@@ -307,12 +329,12 @@ export function Guide({ k, close, change, free, slide }: { k: number; close: () 
           자유롭게 보기
         </button>
         {page > 0 && (
-          <button className="gdText" onClick={() => go(page === last ? 0 : page - 1)}>
-            {page === last ? '처음부터' : '이전'}
+          <button className="gdText" onClick={prev}>
+            {page === last && !deep ? '처음부터' : '이전'}
           </button>
         )}
         <button className="gdMain" disabled={!ready} onClick={next}>
-          {page === 0 ? '배우기 시작' : page < last ? (page === count ? '문제 풀기' : page === last - 1 ? '정리 보기' : '다음') : k < 7 ? `다음 공정 · ${names[k + 1]}` : '라인으로 돌아가기'}
+          {page === 0 ? '배우기 시작' : inLab && page < last ? lab.label : page < last ? (page === count ? (deep ? '조건 바꿔 보기' : '문제 풀기') : page === last - 1 ? '정리 보기' : '다음') : k < 7 ? `다음 공정 · ${names[k + 1]}` : '라인으로 돌아가기'}
         </button>
       </div>
     </dialog>

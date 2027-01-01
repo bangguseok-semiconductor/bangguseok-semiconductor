@@ -45,3 +45,14 @@
  .shell-page .shell-center>.fab-view{top:64px;left:50%}
  .phOrbit span{display:none}
 }
+
+/* 식각 중급: 가운데 무대에 흰 종이를 펴요 */
+.shell-page .shell-center>.fab-lab{position:absolute!important;z-index:2!important;top:12px;bottom:12px;left:calc(var(--shell-l,0px) + 12px);right:calc(var(--shell-r,0px) + 12px);display:flex;flex-direction:column;border-radius:12px;background:#fff;overflow:hidden}
+.fab-lab-body{flex:1;min-height:0;overflow:auto;scrollbar-width:thin}
+.fab-lab-foot{flex:none;display:flex;justify-content:flex-end;gap:8px;padding:12px 24px;border-top:1px solid var(--gray-200)}
+.fab-lab-foot button{width:auto!important;height:40px!important;padding:0 16px;border:0;border-radius:8px;background:none;color:var(--gray-700)!important;font:500 14px/20px var(--font-sans);cursor:pointer}.fab-lab-foot button:hover{background:var(--gray-50)}
+.fab-lab-foot .fab-lab-next{min-width:112px;background:var(--orange-500);color:#fff!important;font-weight:600}.fab-lab-foot .fab-lab-next:hover:enabled{background:var(--orange-600)}.fab-lab-foot .fab-lab-next:disabled{background:var(--gray-100);color:var(--gray-600)!important;cursor:default}
+.fab-lab-foot button:focus-visible{outline:2px solid var(--gray-925);outline-offset:2px}
+.shell-page .shell-center .fab-lab .etLab button{min-width:0}
+/* 휴대폰: 문제를 푸는 동안에는 아래 패널을 접고 화면 전체를 써요. 첫 쪽에서 이전을 누르면 패널이 돌아와요 */
+@media(max-width:600px){.shell-page .shell-center>.fab-lab{top:64px;left:8px;right:8px;bottom:8px}.fab-lab-foot{padding:8px 12px}:root body .shell-page[data-lab] :is(.sheet-tabs,.sheet-handle,.shell-grid>.shell-left,.shell-grid>.shell-right){display:none!important}}

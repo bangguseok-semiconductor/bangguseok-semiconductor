@@ -3,6 +3,8 @@ import type {ReactNode} from 'react';
 import '../glb-lesson.css';
 import '../lesson-workbench.css';
 import './fab-lesson.css';
+import './etch/etch-lab.css';
+import {etchPages,useEtchLab} from './etch/EtchLab.tsx';
 import {StudyHub} from '../StudyHub';
 import {readLessonNote,writeLessonNote} from '../lessonNoteStore';
 import {LessonTitle} from '../LessonTitle';
@@ -41,31 +43,37 @@ export function FabLesson({id,onExit,onMission,onSwitch,onLine,profile}:{id:FabL
  const end=timeline.length,done=position>=end;
  const m=useMemo(()=>frameAt(timeline,position),[timeline,position]);
  const found=steps.findIndex(s=>position<s.start+s.length),step=found<0?steps.length-1:found,cur=steps[step];
+ /* 식각은 단계 목록 끝에 조건 바꾸기부터 정리까지가 이어져요. -1이면 장비 단면을 보는 중 */
+ const[labAt,setLab]=useState(-1),extra=id==='etch'?etchPages:[],lab=useEtchLab(labAt,n=>n<0?go(steps.length-1):setLab(Math.min(n,etchPages.length-1)));
+ const openLab=(n:number)=>{setPlaying(false);setTab('steps');setLab(n)};
  const seek=(t:number)=>{clock.current=Math.min(end,Math.max(0,t));setPosition(clock.current)};
- const go=(i:number)=>{if(i<0||i>=steps.length)return;seek(steps[i].start+(playing?0:steps[i].length*.52));requestAnimationFrame(()=>heading.current?.focus({preventScroll:true}))};
+ const go=(i:number)=>{if(i===steps.length&&extra.length){openLab(0);return}if(i<0||i>=steps.length)return;setLab(-1);seek(steps[i].start+(playing?0:steps[i].length*.52));requestAnimationFrame(()=>heading.current?.focus({preventScroll:true}))};
  const toggle=()=>{if(clock.current>=end){seek(0);setPlaying(true)}else setPlaying(v=>!v)};
  useEffect(()=>{if(!playing)return;let prev=performance.now(),raf=0;const tick=(now:number)=>{if(now-prev>=(three?54:33)){const dt=(document.hidden?0:Math.min(.45,(now-prev)/1000))*speed;prev=now;seek(clock.current+dt);if(clock.current>=end){setPlaying(false);return}}raf=requestAnimationFrame(tick)};raf=requestAnimationFrame(tick);return()=>cancelAnimationFrame(raf)},[playing,speed,three,end]);
  useEffect(()=>{try{localStorage.setItem(stepKey(id),JSON.stringify({t:'fab',i:step}))}catch{}},[id,step]);
  useEffect(()=>{const key=(e:KeyboardEvent)=>{const t=e.target as HTMLElement|null;if(t?.closest?.('input,textarea,select,[contenteditable=true]'))return;
-  if(e.altKey&&e.key==='ArrowRight'){e.preventDefault();go(step+1)}else if(e.altKey&&e.key==='ArrowLeft'){e.preventDefault();go(step-1)}
-  else if(e.code==='Space'&&!t?.closest?.('button,a,summary,[role=button]')){e.preventDefault();toggle()}};
+  if(e.altKey&&e.key==='ArrowRight'){e.preventDefault();if(labAt<0)go(step+1);else if(lab.ready&&labAt<etchPages.length-1)lab.next()}else if(e.altKey&&e.key==='ArrowLeft'){e.preventDefault();if(labAt<0)go(step-1);else lab.back()}
+  else if(labAt<0&&e.code==='Space'&&!t?.closest?.('button,a,summary,[role=button]')){e.preventDefault();toggle()}};
   window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)});
  const signals=signalsAt(m.f),slot=signals[row]?row:0,which=signals[slot];
  const curve=useMemo(()=>'M'+Array.from({length:101},(_,i)=>{const s=signalsAt(phase(def.k,i/100*total))[slot];return (i*3).toFixed(1)+','+(65-56*clamp(s.value/s.max)).toFixed(1)}).join('L'),[def.k,slot]);
  const cx=m.kind==='process'?m.f.t/5*300:position<m.process.start?0:300;
  const showing=m.kind==='process';
- return <main className="glb-page lesson-workbench shell-page fab-lesson" {...shell.attrs}>
+ return <main className="glb-page lesson-workbench shell-page fab-lesson" data-lab={labAt>=0||undefined} {...shell.attrs}>
   <ShellChips leftId={id} left={def.title} right="메모 · AI"/>
   <button type="button" className="phone-back" aria-label="실습 선택으로 나가기" onClick={onExit}><Icon name="chevron-left" size={20}/></button>
   <div className="glb-grid shell-grid">
    <section className="glb-visual shell-center fab-visual" aria-label="공정 시뮬레이션">
+    {labAt>=0?<div className="fab-lab"><div className="fab-lab-body" key={labAt}>{lab.node}</div>
+     <div className="fab-lab-foot"><button type="button" className="glb-icon" onClick={lab.back}>이전</button>{labAt<etchPages.length-1?<button type="button" className="fab-lab-next" disabled={!lab.ready} onClick={lab.next}>{lab.label}</button>:<button type="button" className="fab-lab-next" onClick={()=>go(0)}>처음부터 보기</button>}</div>
+    </div>:<>
     <div className="fab-canvas" key={reset}>
      {m.robot?<RobotCell s={m.robot} k={def.k}/>:showing?<ModelCanvas key={def.k} f={m.f} three={three} labels={labels}/>:<Supplement m={m} end={false}/>}
     </div>
     <div className="glb-player" role="group" aria-label="단계 재생">
      <button type="button" className="glb-icon" aria-label="이전 단계" data-tip="이전 단계" data-tip-pos="bottom" disabled={step===0} onClick={()=>go(step-1)}><Icon name="chevron-left"/></button>
      <span className="glb-player-title"><b>{String(step+1).padStart(2,'0')}</b><span>{cur.title}</span></span>
-     <button type="button" className="glb-icon" aria-label="다음 단계" data-tip="다음 단계" data-tip-pos="bottom" disabled={step===steps.length-1} onClick={()=>go(step+1)}><Icon name="chevron-right"/></button>
+     <button type="button" className="glb-icon" aria-label="다음 단계" data-tip="다음 단계" data-tip-pos="bottom" disabled={step===steps.length-1&&!extra.length} onClick={()=>go(step+1)}><Icon name="chevron-right"/></button>
      <i className="glb-sep" aria-hidden="true"/>
      <button type="button" className="glb-icon" aria-label={done?'다시 보기':playing?'일시정지':'재생'} data-tip={done?'다시 보기':playing?'일시정지':'재생'} data-tip-pos="bottom" onClick={toggle}><Icon name={done?'arrow-repeat':playing?'pause-fill':'play-fill'}/></button>
      <button type="button" className="glb-icon fab-speed" aria-label={`재생 속도 ${speed}배`} data-tip="재생 속도" data-tip-pos="bottom" onClick={()=>setSpeed(s=>SPEEDS[(SPEEDS.indexOf(s)+1)%SPEEDS.length])}>{speed}×</button>
@@ -75,18 +83,19 @@ export function FabLesson({id,onExit,onMission,onSwitch,onLine,profile}:{id:FabL
      <button type="button" aria-pressed={!three} disabled={!showing} onClick={()=>setThree(false)}>공정 단면</button><button type="button" aria-pressed={three} disabled={!showing} onClick={()=>setThree(true)}>3D 동작</button>
     </div>
     <CanvasToolbar hint={three||m.robot?'끌어서 돌리고, 휠로 확대해 보세요':'단계를 눌러 원하는 장면으로 이동해 보세요'} tiles={[{id:'labels',label:labels?'이름 숨기기':'이름 보기',icon:'chat-left-text',pressed:labels,disabled:!showing||three,onClick:()=>setLabels(v=>!v)},{id:'reset',label:'초기화',icon:'arrow-counterclockwise',onClick:()=>{seek(0);setThree(false);setSpeed(1);setReset(n=>n+1)}}]}/>
+    </>}
    </section>
 
    <section id="shell-panel-left" className="glb-guide shell-left">
     <div className="workbench-panel-title"><PanelToggle side="left"/><button className="shell-back" data-tip="실습 선택" data-tip-pos="bottom" onClick={onExit}><Icon name="chevron-left"/><span className="sr-only">실습 선택</span></button><LessonTitle id={id} fallback={def.title}/><LessonNav current={id} area="8대 공정" onSwitch={onSwitch}/></div>
-    <div className="glb-tabbar"><div className="glb-tabs2" role="tablist" aria-label="학습 보기"><button type="button" role="tab" aria-selected={tab==='steps'} onClick={()=>setTab('steps')}>공정 단계</button><button type="button" role="tab" aria-selected={tab==='signals'} onClick={()=>setTab('signals')}>공정 현황</button></div></div>
+    <div className="glb-tabbar"><div className="glb-tabs2" role="tablist" aria-label="학습 보기"><button type="button" role="tab" aria-selected={tab==='steps'} onClick={()=>setTab('steps')}>공정 단계</button><button type="button" role="tab" aria-selected={tab==='signals'} onClick={()=>{setLab(-1);setTab('signals')}}>공정 현황</button></div></div>
     {tab==='steps'?<>
-     <ol className="guide-items glb-steps" aria-label="학습 단계">{steps.map((s,i)=><li key={s.start}><button type="button" className={i===step?'active':''} aria-current={i===step?'step':undefined} onClick={()=>go(i)}><span>{String(i+1).padStart(2,'0')}</span>{s.title}</button></li>)}</ol>
-     <article className="glb-stage-copy">
+     <ol className="guide-items glb-steps" aria-label="학습 단계">{steps.map((s,i)=><li key={s.start}><button type="button" className={labAt<0&&i===step?'active':''} aria-current={labAt<0&&i===step?'step':undefined} onClick={()=>go(i)}><span>{String(i+1).padStart(2,'0')}</span>{s.title}</button></li>)}{extra.filter((_,i)=>i<4||i===extra.length-1).map((t,j)=>{const at=j<4?j:extra.length-1,on=j===3?labAt>=3&&labAt<extra.length-1:labAt===at;return <li key={t}><button type="button" className={on?'active':''} aria-current={on?'step':undefined} onClick={()=>openLab(at)}><span>{String(steps.length+j+1).padStart(2,'0')}</span>{j===3?'원인 찾기':t}</button></li>})}</ol>
+     {labAt<0&&<article className="glb-stage-copy">
       <h2 ref={heading} tabIndex={-1}>{cur.title}</h2><p>{cur.body}</p>
       {cur.key&&<p className="glb-key"><b>핵심</b>{cur.key}</p>}
       <dl className="glb-terms">{def.terms.map(([t,d])=><div key={t}><dt>{t}</dt><dd>{d}</dd></div>)}</dl>
-     </article>
+     </article>}
     </>:<div className="fab-signals" role="tabpanel">
      <p className="glb-note">{showing?`${def.tool}의 모의 신호예요. 항목을 누르면 그래프가 바뀌어요.`:`지금은 ${cur.title} 장면이에요. 아래 신호는 ${def.tool}가 움직일 때 바뀌어요.`}</p>
      <ul>{signals.map((s,i)=><li key={s.name}><button type="button" aria-pressed={i===slot} onClick={()=>setRow(i)}><span>{s.name}</span><b>{num(s.value,s.places)}<small>{s.unit}</small></b><em>참고 {s.ref}</em></button></li>)}</ul>
