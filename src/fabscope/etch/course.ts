@@ -1,10 +1,10 @@
-import type { Flaw, Knob, Knobs } from './model.ts'
+import type { Cut, Flaw, Knob, Knobs } from './model.ts'
 /* 식각 중급의 글. 모든 문장은 model.ts가 그리는 그림과 같은 방향이어야 해요(tests/fabscope/etch.test.ts) */
 export const knobs: { id: Knob; name: string; what: string; ends: [string, string]; words: string[]; up: string; down: string }[] = [
   {
     id: 'p', name: '압력', what: '챔버 안에 기체가 얼마나 빽빽한지예요.', ends: ['낮음', '높음'],
     words: ['아주 낮음', '낮음', '기준', '높음', '아주 높음'],
-    up: '이온이 기체와 자주 부딪혀 방향이 흩어져요. 그래서 마스크 아래가 옆으로 깎이고, 작은 구멍 바닥에는 덜 닿아요.',
+    up: '이온이 기체와 자주 부딪혀 방향이 흩어져요. 그래서 감광막 아래가 옆으로 깎이고, 작은 구멍 바닥에는 덜 닿아요.',
     down: '이온이 덜 부딪히고 곧게 내려와요. 대신 반응할 기체가 줄어서 느리게 깎여요.',
   },
   {
@@ -31,6 +31,14 @@ export const knobs: { id: Knob; name: string; what: string; ends: [string, strin
     up: '바닥까지 확실히 뚫려요. 대신 뚫린 뒤에도 계속 깎여서 아래 실리콘과 감광막이 닳아요.',
     down: '산화막을 다 깎기 전에 멈춰요. 바닥에 산화막이 남아요.',
   },
+]
+/** 조건 바꾸기에서 하나씩 해 보는 과제. 무엇을 만져야 할지 알 수 있게 쉬운 것부터 */
+export const goals: { ask: string; tip: string; ok: (k: Knobs, c: Cut) => boolean; done: string }[] = [
+  { ask: '압력을 끝까지 높여 보세요', tip: '압력의 + 를 두 번 누르거나 손잡이를 오른쪽 끝으로 끌어요.', ok: (k) => k.p === 2, done: '감광막 바로 아래가 옆으로 파였어요. 이 불량을 언더컷이라고 해요.' },
+  { ask: '언더컷을 없애 보세요', tip: '방금 바꾼 조건을 어떻게 하면 될까요?', ok: (_, c) => !c.flaws.length, done: '압력을 낮추니 이온이 다시 곧게 내려와요.' },
+  { ask: '실리콘이 깎이게 만들어 보세요', tip: '이온을 더 세게 끌어당기면 어떻게 될까요?', ok: (_, c) => c.flaws.includes('silicon'), done: '산화막을 뚫고 나서도 실리콘이 깎였어요. 선택비가 낮아지면 더 많이 깎여요.' },
+  { ask: '벽 가운데를 불룩하게 만들어 보세요', tip: '옆벽을 지키는 보호막을 없애면 돼요. 가스 비율을 바꿔 보세요.', ok: (_, c) => c.flaws.includes('bow'), done: '산소가 보호막을 얇게 만들었어요. 이 불량을 보잉이라고 해요.' },
+  { ask: '불량 없이 가장 빠르게 깎아 보세요', tip: '식각 속도를 “많이 빠름”으로 만들면서 불량이 없어야 해요. 조건을 여러 개 바꿔야 해요.', ok: (_, c) => c.speed > 1.27 && !c.flaws.length, done: '속도를 올린 만큼 시간을 줄여 실리콘을 지켰어요. 실제로도 이렇게 서로 맞바꿔요.' },
 ]
 export const flaws: { id: Flaw; name: string; knobs: Partial<Knobs>; fine?: number; look: string; why: string; fix: string }[] = [
   { id: 'under', name: '덜 뚫림', knobs: { t: -2 }, look: '구멍 바닥에 산화막이 남아 있어요.', why: '시간이 짧거나 식각 속도가 느렸어요.', fix: '식각이 끝난 시점을 확인하고 시간을 늘려요.' },

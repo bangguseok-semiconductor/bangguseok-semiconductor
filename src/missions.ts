@@ -1,13 +1,17 @@
+import {etchQuiz,type EtchFig} from './fabscope/etch/quiz';
+import type {Knobs} from './fabscope/etch/model';
 import {fabLessons,fabLessonIds,type FabLessonId} from './fabscope/fabLessons';
 import {waferConcepts,ffuConcepts,cleanroomConcepts,gowningConcepts} from './conceptTopics';
 
 /* 퀴즈 미션 문제 은행.
    - choice: 하나 고르기 · order: 카드를 올바른 순서로 놓기
-   - 레벨 1은 앞의 3문제, 레벨 2는 5문제, 레벨 3은 전체를 풀어요.
+   - 레벨 1은 앞의 3문제, 레벨 2는 5문제, 레벨 3은 전체를 풀어요. 식각은 레벨마다 다른 문제예요.
    - 공정 수율 = 맞힌 문제 / 전체 문제. 목표는 95%예요. */
 export type MissionQ=
- |{kind:'choice';q:string;sub?:string;options:string[];answer:number;why:string}
- |{kind:'order';q:string;sub?:string;items:string[];why:string};
+ |{kind:'choice';q:string;sub?:string;fig?:EtchFig;options:string[];answer:number;why:string}
+ |{kind:'order';q:string;sub?:string;items:string[];why:string}
+ /* 직접 맞추기: start에서 시작해 limit칸 안에서 불량을 없애면 정답. sample은 예시 답이에요 */
+ |{kind:'tune';q:string;sub?:string;start:Partial<Knobs>;fine?:number;limit:number;sample:Partial<Knobs>;why:string};
 export type MissionLesson=FabLessonId|'photo'|'ffu'|'gown'|'gowning'|'mosfet'|'rie'|'circuit';
 export const TARGET_YIELD=95;
 /* 미션을 보내는 곳 이름(예: 협력 기업명). 실제 기업 이름은 사용 허락을 받은 경우에만 넣어 주세요. 비우면 '긴급 미션 도착!'만 보여요. */
@@ -69,8 +73,8 @@ const gownBank=mix([...gowningConcepts.map(fromConcept),...cleanroomConcepts.map
 banks.gown=gownBank;banks.gowning=gownBank;
 
 export const missionNames:Record<MissionLesson,string>={...(Object.fromEntries(fabLessonIds.map(id=>[id,fabLessons[id].title])) as Record<FabLessonId,string>),rie:'식각 장비 · RIE',circuit:'전기 · 논리 기초',photo:'제3공정 · 포토',ffu:'FFU 장비 탐색',gown:'클린룸 복장 탐색',gowning:'클린룸 착의 체험',mosfet:'MOSFET 설계 기초'};
-export function missionQuestions(lesson:MissionLesson,level:1|2|3){const all=banks[lesson];const n=levels.find(l=>l.id===level)!.count;return all.slice(0,Math.min(all.length,n))}
-export const bankSize=(lesson:MissionLesson)=>banks[lesson].length;
+export function missionQuestions(lesson:MissionLesson,level:1|2|3){if(lesson==='etch')return etchQuiz[level];const all=banks[lesson];const n=levels.find(l=>l.id===level)!.count;return all.slice(0,Math.min(all.length,n))}
+export const bankSize=(lesson:MissionLesson)=>lesson==='etch'?etchQuiz[1].length+etchQuiz[2].length+etchQuiz[3].length:banks[lesson].length;
 
 /* 결과 기록 — 워크스페이스 '학습 기록'에 나타나요 */
 export type MissionResult={id:string;lesson:MissionLesson;level:number;total:number;correct:number;wrong:number;yield:number;date:string};

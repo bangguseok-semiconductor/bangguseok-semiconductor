@@ -38,16 +38,16 @@ export function FabLesson({id,onExit,onMission,onSwitch,onLine,profile}:{id:FabL
  const steps=useMemo<Step[]>(()=>timeline.clips.flatMap(c=>c.kind==='process'?def.stages.map((s,i)=>({...s,start:c.start+i*unitTime,length:unitTime,main:i})):[{...(def.extra?.[c.kind as 'in']??{title:c.title,body:''}),start:c.start,length:c.length,main:-1}]),[timeline,def]);
  const first=Math.min(readStep(id),steps.length-1);
  const[position,setPosition]=useState(()=>steps[first].start+(reduced()?steps[first].length*.52:0)),[playing,setPlaying]=useState(()=>!reduced()),[speed,setSpeed]=useState(1);
- const[three,setThree]=useState(false),[labels,setLabels]=useState(true),[tab,setTab]=useState<'steps'|'signals'>('steps'),[row,setRow]=useState(0),[reset,setReset]=useState(0);
+ const[three,setThree]=useState(false),[labels,setLabels]=useState(true),[tab,setTab]=useState<'steps'|'signals'|'lab'>('steps'),[row,setRow]=useState(0),[reset,setReset]=useState(0);
  const clock=useRef(position),heading=useRef<HTMLHeadingElement>(null);
  const end=timeline.length,done=position>=end;
  const m=useMemo(()=>frameAt(timeline,position),[timeline,position]);
  const found=steps.findIndex(s=>position<s.start+s.length),step=found<0?steps.length-1:found,cur=steps[step];
- /* 식각은 단계 목록 끝에 조건 바꾸기부터 정리까지가 이어져요. -1이면 장비 단면을 보는 중 */
+ /* 식각에는 실전 학습 탭이 있어요(조건 바꾸기부터 정리까지). -1이면 장비 단면을 보는 중 */
  const[labAt,setLab]=useState(-1),extra=id==='etch'?etchPages:[],lab=useEtchLab(labAt,n=>n<0?go(steps.length-1):setLab(Math.min(n,etchPages.length-1)));
- const openLab=(n:number)=>{setPlaying(false);setTab('steps');setLab(n)};
+ const openLab=(n:number)=>{setPlaying(false);setTab('lab');setLab(n)};
  const seek=(t:number)=>{clock.current=Math.min(end,Math.max(0,t));setPosition(clock.current)};
- const go=(i:number)=>{if(i===steps.length&&extra.length){openLab(0);return}if(i<0||i>=steps.length)return;setLab(-1);seek(steps[i].start+(playing?0:steps[i].length*.52));requestAnimationFrame(()=>heading.current?.focus({preventScroll:true}))};
+ const go=(i:number)=>{if(i===steps.length&&extra.length){openLab(0);return}if(i<0||i>=steps.length)return;setLab(-1);if(labAt>=0)setTab('steps');seek(steps[i].start+(playing?0:steps[i].length*.52));requestAnimationFrame(()=>heading.current?.focus({preventScroll:true}))};
  const toggle=()=>{if(clock.current>=end){seek(0);setPlaying(true)}else setPlaying(v=>!v)};
  useEffect(()=>{if(!playing)return;let prev=performance.now(),raf=0;const tick=(now:number)=>{if(now-prev>=(three?54:33)){const dt=(document.hidden?0:Math.min(.45,(now-prev)/1000))*speed;prev=now;seek(clock.current+dt);if(clock.current>=end){setPlaying(false);return}}raf=requestAnimationFrame(tick)};raf=requestAnimationFrame(tick);return()=>cancelAnimationFrame(raf)},[playing,speed,three,end]);
  useEffect(()=>{try{localStorage.setItem(stepKey(id),JSON.stringify({t:'fab',i:step}))}catch{}},[id,step]);
@@ -88,14 +88,18 @@ export function FabLesson({id,onExit,onMission,onSwitch,onLine,profile}:{id:FabL
 
    <section id="shell-panel-left" className="glb-guide shell-left">
     <div className="workbench-panel-title"><PanelToggle side="left"/><button className="shell-back" data-tip="실습 선택" data-tip-pos="bottom" onClick={onExit}><Icon name="chevron-left"/><span className="sr-only">실습 선택</span></button><LessonTitle id={id} fallback={def.title}/><LessonNav current={id} area="8대 공정" onSwitch={onSwitch}/></div>
-    <div className="glb-tabbar"><div className="glb-tabs2" role="tablist" aria-label="학습 보기"><button type="button" role="tab" aria-selected={tab==='steps'} onClick={()=>setTab('steps')}>공정 단계</button><button type="button" role="tab" aria-selected={tab==='signals'} onClick={()=>{setLab(-1);setTab('signals')}}>공정 현황</button></div></div>
-    {tab==='steps'?<>
-     <ol className="guide-items glb-steps" aria-label="학습 단계">{steps.map((s,i)=><li key={s.start}><button type="button" className={labAt<0&&i===step?'active':''} aria-current={labAt<0&&i===step?'step':undefined} onClick={()=>go(i)}><span>{String(i+1).padStart(2,'0')}</span>{s.title}</button></li>)}{extra.filter((_,i)=>i<4||i===extra.length-1).map((t,j)=>{const at=j<4?j:extra.length-1,on=j===3?labAt>=3&&labAt<extra.length-1:labAt===at;return <li key={t}><button type="button" className={on?'active':''} aria-current={on?'step':undefined} onClick={()=>openLab(at)}><span>{String(steps.length+j+1).padStart(2,'0')}</span>{j===3?'원인 찾기':t}</button></li>})}</ol>
-     {labAt<0&&<article className="glb-stage-copy">
+    <div className="glb-tabbar"><div className="glb-tabs2" role="tablist" aria-label="학습 보기"><button type="button" role="tab" aria-selected={tab==='steps'} onClick={()=>{setLab(-1);setTab('steps')}}>공정 단계</button><button type="button" role="tab" aria-selected={tab==='signals'} onClick={()=>{setLab(-1);setTab('signals')}}>공정 현황</button>{extra.length>0&&<button type="button" role="tab" aria-selected={tab==='lab'} onClick={()=>{if(tab!=='lab')openLab(0)}}>실전 학습</button>}</div></div>
+    {tab==='lab'?<>
+     <ol className="guide-items glb-steps" aria-label="실전 학습">{extra.filter((_,i)=>i<4||i===extra.length-1).map((t,j)=>{const at=j<4?j:extra.length-1,on=j===3?labAt>=3&&labAt<extra.length-1:labAt===at;return <li key={t}><button type="button" className={on?'active':''} aria-current={on?'step':undefined} onClick={()=>openLab(at)}><span>{String(j+1).padStart(2,'0')}</span>{j===3?'원인 찾기':t}</button></li>})}</ol>
+     <article className="glb-stage-copy"><p>조건을 바꾸고, 불량을 측정하고, 원인을 찾아요. 8대 공정 라인의 공정 배우기와 같은 내용이라, 푼 문제는 어디서 하든 이어져요.</p></article>
+    </>:tab==='steps'?<>
+     <ol className="guide-items glb-steps" aria-label="학습 단계">{steps.map((s,i)=><li key={s.start}><button type="button" className={labAt<0&&i===step?'active':''} aria-current={labAt<0&&i===step?'step':undefined} onClick={()=>go(i)}><span>{String(i+1).padStart(2,'0')}</span>{s.title}</button></li>)}</ol>
+     <article className="glb-stage-copy">
       <h2 ref={heading} tabIndex={-1}>{cur.title}</h2><p>{cur.body}</p>
       {cur.key&&<p className="glb-key"><b>핵심</b>{cur.key}</p>}
+      {extra.length>0&&step===steps.length-1&&<button type="button" className="fab-to-lab" onClick={()=>openLab(0)}>실전 학습으로 이어서 하기</button>}
       <dl className="glb-terms">{def.terms.map(([t,d])=><div key={t}><dt>{t}</dt><dd>{d}</dd></div>)}</dl>
-     </article>}
+     </article>
     </>:<div className="fab-signals" role="tabpanel">
      <p className="glb-note">{showing?`${def.tool}의 모의 신호예요. 항목을 누르면 그래프가 바뀌어요.`:`지금은 ${cur.title} 장면이에요. 아래 신호는 ${def.tool}가 움직일 때 바뀌어요.`}</p>
      <ul>{signals.map((s,i)=><li key={s.name}><button type="button" aria-pressed={i===slot} onClick={()=>setRow(i)}><span>{s.name}</span><b>{num(s.value,s.places)}<small>{s.unit}</small></b><em>참고 {s.ref}</em></button></li>)}</ul>

@@ -65,3 +65,5 @@ export function glow(c: Cut, t: number) {
     return sum + share * 0.72 * (1 / (1 + Math.exp((t - end) * 34)))
   }, 0.2)
 }
+/** 두 조건 사이를 몇 칸 움직였는지 */
+export const moves = (a: Knobs, b: Knobs) => (Object.keys(base) as Knob[]).reduce((n, id) => n + Math.abs(a[id] - b[id]), 0)

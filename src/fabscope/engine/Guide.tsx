@@ -266,12 +266,12 @@ export function Guide({ k, close, change, free, slide }: { k: number; close: () 
               </figure>
             </div>
             <p className="gdPlan">
-              {deep ? `장면 ${count}개를 보고, 조건을 직접 바꿔 본 뒤 불량 5개의 원인을 찾아요.` : `장면 ${count}개를 차례로 보고, 문제 ${def.quiz.length}개로 확인해요.`}
+              {deep ? `장면 ${count}개를 보고, 실전 학습에서 조건을 바꾸며 불량 5개의 원인을 찾아요.` : `장면 ${count}개를 차례로 보고, 문제 ${def.quiz.length}개로 확인해요.`}
             </p>
             {deep && (
               <p>
                 <button className="gdLink" onClick={() => go(count + 1)}>
-                  원리를 알고 있다면 조건 바꾸기부터
+                  원리를 알고 있다면 바로 실전 학습으로
                 </button>
               </p>
             )}
@@ -334,7 +334,7 @@ export function Guide({ k, close, change, free, slide }: { k: number; close: () 
           </button>
         )}
         <button className="gdMain" disabled={!ready} onClick={next}>
-          {page === 0 ? '배우기 시작' : inLab && page < last ? lab.label : page < last ? (page === count ? (deep ? '조건 바꿔 보기' : '문제 풀기') : page === last - 1 ? '정리 보기' : '다음') : k < 7 ? `다음 공정 · ${names[k + 1]}` : '라인으로 돌아가기'}
+          {page === 0 ? '배우기 시작' : inLab && page < last ? lab.label : page < last ? (page === count ? (deep ? '실전 학습' : '문제 풀기') : page === last - 1 ? '정리 보기' : '다음') : k < 7 ? `다음 공정 · ${names[k + 1]}` : '라인으로 돌아가기'}
         </button>
       </div>
     </dialog>

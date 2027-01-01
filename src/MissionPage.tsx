@@ -11,13 +11,22 @@ import {readLessonNote,writeLessonNote} from './lessonNoteStore';
 import {Preview} from './SelectionCatalog';
 import {MISSION_ISSUER} from './missions';
 import './mission.css';
+import './fabscope/etch/etch-lab.css';
+import {QuizFigure,TuneTask} from './fabscope/etch/EtchLab';
+import {base,etch,moves,type Knobs} from './fabscope/etch/model';
+import {knobs} from './fabscope/etch/course';
 
 /* 퀴즈 미션 페이지
    안내(미션 도착) → 레벨 선택 → 문제 풀기 → 결과(공정 수율)
    오른쪽 끝 '메모' 탭을 누르면 학습 때 쓴 메모와 AI 어시스턴스를 꺼내 볼 수 있어요. */
-type Answer=number|string[]|null;
+type Answer=number|string[]|Knobs|null;
+const isKnobs=(a:Answer):a is Knobs=>!!a&&typeof a==='object'&&!Array.isArray(a);
+/* 바꾼 조건을 말로: '압력 기준 → 낮음' */
+const tuned=(q:Extract<MissionQ,{kind:'tune'}>,a:Knobs)=>knobs.filter(x=>a[x.id]!==({...base,...q.start})[x.id]).map(x=>`${x.name} ${x.words[({...base,...q.start})[x.id]+2]} → ${x.words[a[x.id]+2]}`).join(', ')||'바꾸지 않음';
+const answerText=(q:MissionQ)=>q.kind==='choice'?q.options[q.answer]:q.kind==='order'?q.items.join(' → '):`예: ${tuned(q,{...base,...q.start,...q.sample})}`;
+const pickedText=(q:MissionQ,a:Answer)=>q.kind==='choice'?(typeof a==='number'?q.options[a]:'—'):q.kind==='tune'?(isKnobs(a)?tuned(q,a):'—'):(Array.isArray(a)&&a.length?a.join(' → '):'—');
 const shuffle=<T,>(list:T[],seed:number)=>{const a=[...list];let x=seed||1;for(let i=a.length-1;i>0;i--){x=(x*9301+49297)%233280;const j=Math.floor(x/233280*(i+1));[a[i],a[j]]=[a[j],a[i]]}if(a.every((v,i)=>v===list[i])&&a.length>1)a.push(a.shift()!);return a};
-const isRight=(q:MissionQ,a:Answer)=>q.kind==='choice'?a===q.answer:Array.isArray(a)&&a.length===q.items.length&&a.every((v,i)=>v===q.items[i]);
+const isRight=(q:MissionQ,a:Answer)=>q.kind==='choice'?a===q.answer:q.kind==='tune'?isKnobs(a)&&!etch(a,q.fine).flaws.length&&moves({...base,...q.start},a)<=q.limit:Array.isArray(a)&&a.length===q.items.length&&a.every((v,i)=>v===q.items[i]);
 
 export function MissionPage({lesson,profile,onExit,onLearn}:{lesson:MissionLesson;profile:ReactNode;onExit:()=>void;onLearn:()=>void}){
  const name=lessonTitle(lesson,missionNames[lesson]);
@@ -43,7 +52,7 @@ export function MissionPage({lesson,profile,onExit,onLearn}:{lesson:MissionLesso
  const finish=()=>{const c=questions.filter((qq,i)=>isRight(qq,answers[i]??null)).length,y=Math.round(c/questions.length*100);
   saveMissionResult({id:Date.now().toString(36),lesson,level,total:questions.length,correct:c,wrong:questions.length-c,yield:y,date:new Date().toISOString()});
   if(c===questions.length)recordPass(`mission:${lesson}:${level}`);setPhase('result')};
- const ready=q?.kind==='choice'?a!==null:Array.isArray(a)&&q&&a.length===(q.kind==='order'?q.items.length:0);
+ const ready=q?.kind==='choice'?a!==null:q?.kind==='tune'?isKnobs(a)&&moves({...base,...q.start},a)>0&&moves({...base,...q.start},a)<=q.limit:Array.isArray(a)&&q&&a.length===(q.kind==='order'?q.items.length:0);
  const finalCorrect=questions.filter((qq,i)=>isRight(qq,answers[i]??null)).length,finalYield=Math.round(finalCorrect/Math.max(1,questions.length)*100),success=finalYield>=TARGET_YIELD;
  const lv=levels.find(l=>l.id===level)!;
  /* 키보드로 풀기: 선택지는 A·B·C(또는 1·2·3), 순서 문제는 박스 순서대로 갈 자리 숫자를 입력(예: 4213), Enter로 정답 확인 · 다음 */
@@ -55,6 +64,7 @@ export function MissionPage({lesson,profile,onExit,onLearn}:{lesson:MissionLesso
   if(e.key==='Enter'){if(t&&t.tagName==='BUTTON'&&!t.closest('.mission-choices,.mission-order'))return;e.preventDefault();if(!k.done){if(k.ready)k.check()}else if(k.at<k.total-1)setAt(i=>i+1);else k.finish();return}
   if(k.done)return;
   if(k.q.kind==='choice'){const n=/^[a-z]$/i.test(e.key)?e.key.toLowerCase().charCodeAt(0)-97:/^[1-9]$/.test(e.key)?+e.key-1:-1;if(n>=0&&n<k.q.options.length){e.preventDefault();k.setA(n)}return}
+  if(k.q.kind==='tune')return;
   const n=k.q.items.length;
   if(e.key==='Backspace'){e.preventDefault();setTyped(x=>x.slice(0,-1));return}
   if(e.key==='Escape'){setTyped([]);k.setA([]);return}
@@ -77,8 +87,9 @@ export function MissionPage({lesson,profile,onExit,onLearn}:{lesson:MissionLesso
     <div className="mission-meta"><span>{lv.name} · {at+1} / {questions.length}</span><span>현재 공정 수율 <b>{yieldNow}%</b></span></div>
     <h1 ref={heading} tabIndex={-1} className="mission-q">Q. {q.q}</h1>
     {q.sub&&<p className="mission-sub">{q.sub}</p>}
-    {q.kind==='choice'?<Choice key={round+'-'+at} q={q} value={a as number|null} locked={done} onPick={setA}/>:<Order key={round+'-'+at} q={q} value={(a as string[]|null)??[]} locked={done} seed={round*31+at} typed={typed} onChange={v=>{setTyped([]);setA(v)}}/>}
-    {done&&<div className={'mission-feedback '+(isRight(q,a)?'is-right':'is-wrong')} role="status"><strong>{isRight(q,a)?'정답이에요':'아쉬워요'}</strong>{!isRight(q,a)&&<span>정답 · {q.kind==='choice'?q.options[q.answer]:q.items.join(' → ')}</span>}<p>{q.why}</p></div>}
+    {q.kind==='choice'&&q.fig&&<QuizFigure key={'fig'+at} fig={q.fig}/>}
+    {q.kind==='tune'?<TuneTask key={round+'-'+at} start={q.start} fine={q.fine} limit={q.limit} value={isKnobs(a)?a:null} locked={!!done} onChange={setA}/>:q.kind==='choice'?<Choice key={round+'-'+at} q={q} value={a as number|null} locked={done} onPick={setA}/>:<Order key={round+'-'+at} q={q} value={(a as string[]|null)??[]} locked={done} seed={round*31+at} typed={typed} onChange={v=>{setTyped([]);setA(v)}}/>}
+    {done&&<div className={'mission-feedback '+(isRight(q,a)?'is-right':'is-wrong')} role="status"><strong>{isRight(q,a)?'정답이에요':'아쉬워요'}</strong>{!isRight(q,a)&&<span>정답 · {answerText(q)}</span>}<p>{q.why}</p></div>}
     <div className="mission-actions">
      <button type="button" className="btn btn--secondary" disabled={at===0} onClick={()=>setAt(i=>i-1)}>이전</button>
      {!done?<button type="button" className="btn btn--primary" disabled={!ready} onClick={check}>정답 확인</button>
@@ -114,8 +125,8 @@ export function MissionPage({lesson,profile,onExit,onLearn}:{lesson:MissionLesso
    </div>
    <ol className="mission-review">{questions.map((qq,i)=>{const ans=answers[i]??null,ok=isRight(qq,ans);if(onlyWrong&&ok)return null;return <li key={i}>
     <div className="mission-review-head"><span className="mission-review-num">{String(i+1).padStart(2,'0')}</span><h2>{qq.q}</h2><span className={'mission-tag '+(ok?'is-right':'is-wrong')}>{ok?'정답':'오답'}</span></div>
-    <dl><div><dt>내가 고른 답</dt><dd>{qq.kind==='choice'?(typeof ans==='number'?qq.options[ans]:'—'):(Array.isArray(ans)&&ans.length?ans.join(' → '):'—')}</dd></div>
-    {!ok&&<div><dt>정답</dt><dd>{qq.kind==='choice'?qq.options[qq.answer]:qq.items.join(' → ')}</dd></div>}
+    <dl><div><dt>내가 고른 답</dt><dd>{pickedText(qq,ans)}</dd></div>
+    {!ok&&<div><dt>정답</dt><dd>{answerText(qq)}</dd></div>}
     <div><dt>해설</dt><dd>{qq.why}</dd></div></dl>
    </li>})}</ol>
   </div></div>}
