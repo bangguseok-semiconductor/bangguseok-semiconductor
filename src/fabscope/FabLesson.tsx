@@ -91,7 +91,7 @@ export function FabLesson({id,onExit,onMission,onSwitch,onLine,profile}:{id:FabL
     <div className="glb-tabbar"><div className="glb-tabs2" role="tablist" aria-label="학습 보기"><button type="button" role="tab" aria-selected={tab==='steps'} onClick={()=>{setLab(-1);setTab('steps')}}>공정 단계</button><button type="button" role="tab" aria-selected={tab==='signals'} onClick={()=>{setLab(-1);setTab('signals')}}>공정 현황</button>{extra.length>0&&<button type="button" role="tab" aria-selected={tab==='lab'} onClick={()=>{if(tab!=='lab')openLab(0)}}>실전 학습</button>}</div></div>
     {tab==='lab'?<>
      <ol className="guide-items glb-steps" aria-label="실전 학습">{extra.filter((_,i)=>i<4||i===extra.length-1).map((t,j)=>{const at=j<4?j:extra.length-1,on=j===3?labAt>=3&&labAt<extra.length-1:labAt===at;return <li key={t}><button type="button" className={on?'active':''} aria-current={on?'step':undefined} onClick={()=>openLab(at)}><span>{String(j+1).padStart(2,'0')}</span>{j===3?'원인 찾기':t}</button></li>})}</ol>
-     <article className="glb-stage-copy"><p>8대 공정 라인의 공정 배우기에서 하던 실전 학습이에요. 푼 문제가 그대로 이어져요.</p></article>
+     <article className="glb-stage-copy"><p>8대 공정 라인의 공정 배우기에서 하던 실전 학습이에요. 푼 문제가 그대로 이어져요. 산화막을 깎는 상황이라 CCP 식각기로 해요.</p></article>
     </>:tab==='steps'?<>
      <ol className="guide-items glb-steps" aria-label="학습 단계">{steps.map((s,i)=><li key={s.start}><button type="button" className={labAt<0&&i===step?'active':''} aria-current={labAt<0&&i===step?'step':undefined} onClick={()=>go(i)}><span>{String(i+1).padStart(2,'0')}</span>{s.title}</button></li>)}</ol>
      <article className="glb-stage-copy">

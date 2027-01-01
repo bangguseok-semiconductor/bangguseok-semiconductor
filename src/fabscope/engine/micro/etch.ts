@@ -1,7 +1,7 @@
 import * as T from 'three'
-import { E, clamp, h, holed, kit, looks, mix, type V3, type World } from './kit.ts'
+import { E, clamp, glaze, h, holed, kit, looks, mix, type V3, type World } from './kit.ts'
 /* 식각: 반응 입자가 붙고 → 이온이 때리고 → 조각이 날아가요.
-   산화막 구멍 바닥을 원자로 채워서, 맞은 자리의 원자가 정말로 떨어져 나가요 */
+   실리콘 구멍 바닥을 원자로 채워서, 맞은 자리의 원자가 정말로 떨어져 나가요 */
 export function etching(): World {
   const k = kit(),
     TH = 2.1,
@@ -15,16 +15,18 @@ export function etching(): World {
   for (let r = 0; r < 5; r++) for (let i = -5; i <= 5; i++) spots.push([i * GAP + (r % 2 ? GAP / 2 : 0), r * 2.5, R])
   const W = 18,
     DEEP = 16
-  k.put(new T.BoxGeometry(2 * W, 8, DEEP), looks.silicon(), 0, -4, -DEEP / 2)
-  k.plate(holed(W, DEEP, spots), 0, TH, looks.oxide(), 0.012)
+  /* 이 장면의 주인공이라 다른 장면의 실리콘보다 조금 밝게 */
+  const si = () => glaze(0x8796b2, { metalness: 0.35, roughness: 0.4, rim: 0.2, rimColor: 0xa9bde0 })
+  k.put(new T.BoxGeometry(2 * W, 8, DEEP), si(), 0, -4, -DEEP / 2)
+  k.plate(holed(W, DEEP, spots), 0, TH, si(), 0)
   k.plate(holed(W, DEEP, spots), TH, MASK, looks.resist(), 0.07)
-  /* 구멍 속에 아직 남은 산화막 */
+  /* 구멍 속에 아직 남은 실리콘 */
   const half = new T.Shape()
   half.absarc(0, 0, R + 0.03, 0, Math.PI, false)
   half.closePath()
   const body = new T.ExtrudeGeometry(half, { depth: 1, bevelEnabled: false, curveSegments: 40 })
   body.rotateX(-Math.PI / 2)
-  const ox = looks.oxide(),
+  const ox = si(),
     plugs = spots.map(([x, d]) => {
       const m = d === 0 ? k.put(body, ox, x, 0, 0.004) : k.put(new T.CylinderGeometry(R - 0.004, R - 0.004, 1, 40).translate(0, 0.5, 0), ox, x, 0, -d)
       return m
@@ -56,21 +58,22 @@ export function etching(): World {
       }
     }
   }
-  const grains = k.swarm(atoms.length, looks.atom(0xb9dcff, 0.35)),
+  const grains = k.swarm(atoms.length, looks.atom(0xa9b8d4, 0.35)),
     fluor = k.swarm(atoms.length, looks.atom(0x1fd1b2, 0.9)),
     ion = k.swarm(hits.length, k.light(0xff9a3c, 3.2)),
     streak = k.swarm(hits.length, k.trail(0xff7a1e, 1.5), 'tail'),
-    burst = k.swarm(hits.length, k.light(0xffb061, 0.8, { transparent: true, opacity: 0.3, blending: T.AdditiveBlending, depthWrite: false })),
+    burst = k.swarm(hits.length, k.light(0xffb061, 0.8, { transparent: true, opacity: 0.12, blending: T.AdditiveBlending, depthWrite: false })),
     flash = k.lamp(0xff9a4a, 5)
   /* 가운데 가스 분자 하나가 주인공이고, 나머지는 뒤에서 흐리게 */
   const mol = Array.from({ length: 9 }, (_, i) => ({ x: i ? (i - 4.5) * 1.75 + (h(i) - 0.5) : 0, y: i ? 4.3 + h(i, 1) * 1.3 : 4.35, z: i ? -1.2 - h(i, 2) * 3.5 : 0.2, t: i ? 1.2 + h(i, 3) * 1.8 : 1.9 })),
-    core = k.swarm(mol.length, looks.atom(0x4a5568, 0.5)),
-    arms = k.swarm(mol.length * 4, looks.atom(0x1fd1b2, 0.9)),
-    bonds = k.swarm(mol.length * 4, looks.steel(), 'rod'),
+    core = k.swarm(mol.length, looks.atom(0xf2cf4a, 0.5)),
+    arms = k.swarm(mol.length * 6, looks.atom(0x1fd1b2, 0.9)),
+    bonds = k.swarm(mol.length * 6, looks.steel(), 'rod'),
     hero = k.swarm(1, k.light(0xff9a3c, 3)),
     halo = k.puff(0xff8a2e, 0, 0, 0, 1.6, 1.6, 0)
   const dirs: V3[] = [
-    [0.94, 0.33, 0], [-0.94, 0.33, 0], [0, -0.33, 0.94], [0, 0.6, -0.8],
+    /* 육불화황(SF₆): 가운데 황 하나에 불소 여섯 */
+    [0.87, 0.28, 0.4], [-0.87, -0.28, -0.4], [-0.35, 0.28, 0.89], [0.35, -0.28, -0.89], [0, 1, 0], [0, -1, 0],
   ]
   const clouds = Array.from({ length: 7 }, (_, i) => k.puff(i % 2 ? 0x8a5cff : 0xb06bff, (i - 3) * 2.6, 6 + h(i) * 1.1, -3 - h(i, 1) * 3, 9, 4.6, 0.3))
   return {
@@ -89,13 +92,12 @@ export function etching(): World {
     ],
     tags: [
       { text: '가스', at: [0, 4.75, 0.2], from: 0, to: 1.9, line: 1 },
-      { text: '반응 입자', at: [1.55, 4.55, 0.4], from: 2.6, to: 5 },
+      { text: '불소 입자', at: [1.55, 4.55, 0.4], from: 2.6, to: 5 },
       { text: '이온', at: [-1.15, 4.0, 0.3], from: 2.9, to: 5 },
       { text: '감광막', at: [-1.15, TH + 0.25, 0.1], from: 6, to: 9.6 },
-      { text: '산화막', at: [0, 1.0, 0.1], from: 6, to: 9.6 },
+      { text: '실리콘', at: [0, 1.25, 0.1], from: 6, to: 9.6 },
       { text: '감광막 · 남아요', at: [1.55, TH + 0.25, 0.1], from: 10.8, to: 15 },
       { text: '구멍이 생겨요', at: [0, 0.95, 0.1], from: 12.6, to: 15 },
-      { text: '실리콘', at: [1.55, -0.45, 0.1], from: 12.6, to: 15 },
     ],
     step(s) {
       /* 지금까지 사라진 층만큼 속이 내려가요 */
@@ -180,8 +182,8 @@ export function etching(): World {
             ax = x + dx * q,
             ay = y + d[1] * q - open * 0.35 * h(i, 9 + j),
             az = m.z + dz * q
-          arms.set(4 * i + j, ax, ay, az, 0.17 * big * fade)
-          bonds.link(4 * i + j, x, y, m.z, ax, ay, az, open < 0.12 ? 0.045 * big * fade : 0)
+          arms.set(6 * i + j, ax, ay, az, 0.17 * big * fade)
+          bonds.link(6 * i + j, x, y, m.z, ax, ay, az, open < 0.12 ? 0.045 * big * fade : 0)
         })
       })
       core.done()

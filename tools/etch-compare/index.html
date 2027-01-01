@@ -1,0 +1,15 @@
+<body style="margin:0;background:#000"><canvas id="c"></canvas><script type="module">
+import { microStage } from '/src/fabscope/engine/micro/stage.ts'
+import { makers } from '/tools/etch-compare/scenes.ts'
+/* 무대가 위아래 84px을 비워 두니, 그만큼 크게 그린 뒤 잘라요 */
+const W = 960, H = 600, C = document.getElementById('c')
+C.style.cssText = `width:${W}px;height:${H + 168}px;display:block`
+const st = microStage(C, makers), cut = document.createElement('canvas')
+cut.width = W; cut.height = H
+window.shot = (k, s) => {
+  const t = st.draw(k, s, W, H + 168, 84)
+  cut.getContext('2d').drawImage(C, 0, 84, W, H, 0, 0, W, H)
+  return { img: cut.toDataURL('image/png'), tags: st.tags(k).map((g, i) => [g.text, +(t[i].x / W).toFixed(3), +((t[i].y - 84) / H).toFixed(3)]) }
+}
+window.ok = 1
+</script></body>

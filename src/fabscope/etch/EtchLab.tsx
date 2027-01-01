@@ -1,7 +1,8 @@
 import React, { useEffect, useId, useRef, useState } from 'react'
 import { base, etch, filmOf, glow, moves, results, windowOf, type Flaw, type Knob, type Knobs } from './model.ts'
 import type { EtchFig } from './quiz.ts'
-import { cases, checks, flaws, knobs, match, sample, sources, steps, tools, whyMeasure, wrap, type Chain, type Fact, type Fixed, type Tool } from './course.ts'
+import { Compare, Which } from './Compare.tsx'
+import { versus, cases, checks, flaws, knobs, match, sample, sources, steps, tools, whyMeasure, wrap, type Chain, type Fact, type Fixed, type Tool } from './course.ts'
 /* 식각 중급: 조건 바꾸기 → 불량 → 측정 → 원인 찾기 5문제 → 정리.
    라인의 공정 배우기와 학습 화면이 같은 것을 써요. 다음·이전 단추는 바깥 화면이 그려요 */
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -372,9 +373,10 @@ const FlawLine = ({ list }: { list: Flaw[] }) => (
   </p>
 )
 /* 1. 조건 바꾸기 */
+type Task = Exclude<(typeof steps)[number], { kind: 'gear' | 'which' }>
 function Tune({ at, done, pass, again }: { at: number; done: boolean; pass: () => void; again: () => void }) {
-  const s = steps[at]
-  const first = full(s.kind === 'find' ? s.start : s.kind === 'intro' && s.focus === 'board' ? { t: -1.4 } : {})
+  const s = steps[at] as Task
+  const first = full(s.kind === 'find' ? s.start : {})
   const [k, set] = useState<Knobs>(first),
     [open, show] = useState<Knob | null>(s.kind === 'try' ? s.knob : null),
     /* 알아보기에서는 내 예상, 찾기에서는 고른 원인 */
@@ -387,7 +389,6 @@ function Tune({ at, done, pass, again }: { at: number; done: boolean; pass: () =
   const c = etch(k),
     def = open && knobs.find((x) => x.id === open)!,
     here = open ? k[open] : 0,
-    focus = s.kind === 'intro' ? s.focus : undefined,
     clean = !c.flaws.length,
     /* 답을 고르기 전에는 조절판을 보여 주지 않아요 */
     ready = s.kind === 'free' || (s.kind === 'try' && pick >= 0) || (s.kind === 'find' && pick === s.answer),
@@ -404,10 +405,10 @@ function Tune({ at, done, pass, again }: { at: number; done: boolean; pass: () =
   const reasons = s.kind === 'find' ? knobs.flatMap((x) => (k[x.id] > first[x.id] ? (x.raised ? [x.raised] : []) : k[x.id] < first[x.id] && x.lowered ? [x.lowered] : [])) : []
   const film = (s.kind === 'try' && s.knob === 'o') || (s.kind === 'find' && s.show.includes('o') && ready) || (s.kind === 'free' && open === 'o')
   return (
-    <div className="etGrid etTune" data-focus={focus} ref={root}>
+    <div className="etGrid etTune" ref={root}>
       <div className="etLeft">
         <div className="etTop">
-          <Figure tag="식각 단면" sub={clean ? '이해를 돕기 위한 교육용 모형' : '점선은 합격한 모양'}>
+          <Figure tag="산화막 식각 단면" sub={clean ? '이해를 돕기 위한 교육용 모형' : '점선은 합격한 모양'}>
             <Section k={k} ghost={!clean} mark={c.flaws} film={film} />
           </Figure>
           {s.kind !== 'intro' && <FlawLine list={c.flaws} />}
@@ -423,7 +424,7 @@ function Tune({ at, done, pass, again }: { at: number; done: boolean; pass: () =
             )}
           </div>
         )}
-        {(s.kind !== 'try' || ready) && <Checks c={c} hint={s.kind === 'free'} all={focus === 'check'} />}
+        {(s.kind !== 'try' || ready) && <Checks c={c} hint={s.kind === 'free'} all={s.kind === 'intro'} />}
       </div>
       <div className="etRight">
         <small>
@@ -432,7 +433,7 @@ function Tune({ at, done, pass, again }: { at: number; done: boolean; pass: () =
         </small>
         <h3>{s.kind === 'find' && ready ? (passed ? '합격이에요' : s.fix) : s.ask}</h3>
         {(s.kind === 'intro' || s.kind === 'free') && <p>{s.body}</p>}
-        {s.kind === 'intro' && s.list && (
+        {s.kind === 'intro' && (
           <ol>
             {s.list.map((t) => (
               <li key={t}>{t}</li>
@@ -825,19 +826,21 @@ export function useEtchLab(page: number, go: (n: number) => void) {
     save({ tune: t })
   }
   /* 아직 못 한 과제는 건너뛸 수 있어요. 이때 단추는 회색이에요 */
-  const quiet = ((!!step && (step.kind === 'try' || step.kind === 'find')) || matching) && !done
+  const quiet = ((!!step && (step.kind === 'which' || step.kind === 'try' || step.kind === 'find')) || matching) && !done
   const after = step && steps[tune + 1]
   return {
     ready,
     quiet,
+    /** 바깥 화면의 제목 */
+    title: step && (step.kind === 'gear' || step.kind === 'which') ? 'ICP와 CCP' : 'CCP 식각기 · 산화막 식각',
     next: () => (m && m.step < 3 ? ready && put({ ...m, step: m.step + 1 }) : step && after ? turn(tune + 1) : sub < subs - 1 ? jump(sub + 1) : go(page + 1)),
     back: () => (m && m.step > 0 ? put({ ...m, step: m.step - 1 }) : step && tune > 0 ? turn(tune - 1) : sub > 0 ? jump(sub - 1) : go(page - 1)),
     label: quiet
       ? '건너뛰기'
       : step && after
         ? step.kind === after.kind
-          ? { intro: '다음', try: '다음 조건', find: '다음 문제', free: '' }[step.kind]
-          : { intro: '다음', try: '조건 알아보기', find: '합격 조건 찾기', free: '마무리' }[after.kind]
+          ? { gear: '', which: '', intro: '다음', try: '다음 조건', find: '다음 문제', free: '' }[step.kind]
+          : { gear: '다음', which: '확인 문제', intro: '조건 바꾸기', try: '조건 알아보기', find: '합격 조건 찾기', free: '마무리' }[after.kind]
         : !m
           ? page === 1 && !matching
             ? sub < flaws.length - 1
@@ -857,7 +860,9 @@ export function useEtchLab(page: number, go: (n: number) => void) {
                 : '정리 보기',
     node: (
       <div className="etLab">
-        {page === 0 && <Tune key={tune} at={tune} done={done} pass={() => hit(true)} again={() => turn(0)} />}
+        {step?.kind === 'gear' && <Compare of={versus.tool} />}
+        {step?.kind === 'which' && <Which pass={() => hit(true)} />}
+        {step && step.kind !== 'gear' && step.kind !== 'which' && <Tune key={tune} at={tune} done={done} pass={() => hit(true)} again={() => turn(steps.findIndex((s) => s.kind === 'intro'))} />}
         {page === 1 && !matching && <Flaws key={sub} at={sub} go={jump} />}
         {matching && <Match pass={() => hit(true)} />}
         {page === 2 && (sub === 0 ? <WhyMeasure go={jump} /> : <Measure key={sub} at={sub - 1} go={(n) => jump(n + 1)} />)}

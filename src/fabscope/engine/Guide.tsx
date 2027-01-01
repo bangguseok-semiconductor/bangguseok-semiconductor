@@ -7,6 +7,8 @@ import { section } from './section.ts'
 import { profiles, signalsAt } from './process.ts'
 import { names } from './line.ts'
 import { etchPages, useEtchLab } from '../etch/EtchLab.tsx'
+import { Compare } from '../etch/Compare.tsx'
+import { versus } from '../etch/course.ts'
 import { guides, guideLine, boxOf, type Ask } from './guides.ts'
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 type Line = ReturnType<typeof guideLine>
@@ -177,11 +179,14 @@ export function Guide({ k, close, change, slide }: { k: number; close: () => voi
     body = useRef<HTMLDivElement>(null)
   /* 식각은 중급: 쉬운 문제 대신 조건 바꾸기 · 불량 · 측정 · 원인 찾기로 이어져요. 쉬운 문제는 입문용으로 guides.ts에 남겨 뒀어요 */
   const deep = k === 3,
-    last = count + (deep ? etchPages.length : def.quiz.length + 1),
+    /* 장면을 다 본 뒤, 다른 방법과 나란히 비교하는 한 쪽 */
+    side = deep ? 1 : 0,
+    last = count + side + (deep ? etchPages.length : def.quiz.length + 1),
     scene = page >= 1 && page <= count ? line.scenes[page - 1] : null,
-    quiz = page - count - 1,
+    quiz = page - count - side - 1,
+    comparing = deep && page === count + 1,
     asking = !deep && quiz >= 0 && quiz < def.quiz.length,
-    lab = useEtchLab(deep ? quiz : -1, (n) => go(n + count + 1)),
+    lab = useEtchLab(deep ? quiz : -1, (n) => go(n + count + side + 1)),
     inLab = deep && quiz >= 0
   const ready = inLab ? lab.ready : !asking || answers[quiz] === def.quiz[quiz].answer
   useLayoutEffect(() => {
@@ -222,7 +227,7 @@ export function Guide({ k, close, change, slide }: { k: number; close: () => voi
     <dialog
       ref={dialog}
       className={'processHMI gdPanel' + (slide ? ' slide' : '')}
-      data-wide={inLab || undefined}
+      data-wide={inLab || comparing || undefined}
       tabIndex={-1}
       aria-label={names[k] + ' 따라 배우기'}
       onCancel={(e) => {
@@ -236,7 +241,7 @@ export function Guide({ k, close, change, slide }: { k: number; close: () => voi
           <small>
             {k + 1}. {names[k]}
           </small>
-          <h2>{profiles[k].name}</h2>
+          <h2>{inLab ? lab.title : comparing ? '건식과 습식' : profiles[k].name}</h2>
         </div>
         <button title="이전 공정" aria-label="이전 공정" onClick={() => change((k + 7) % 8)}>
           <ChevronLeft size={20} />
@@ -268,7 +273,7 @@ export function Guide({ k, close, change, slide }: { k: number; close: () => voi
             {deep ? (
               <dl className="gdCourse">
                 <dt>원리 배우기</dt>
-                <dd>식각기 안에서 일어나는 일을 장면 {count}개로 봐요</dd>
+                <dd>식각기 안에서 일어나는 일을 장면 {count}개로 보고, 다른 방법과 비교해요</dd>
                 <dt>실전 학습</dt>
                 <dd>조건을 바꿔 합격 조건을 찾고, 불량의 원인을 풀어요</dd>
               </dl>
@@ -313,6 +318,11 @@ export function Guide({ k, close, change, slide }: { k: number; close: () => voi
             back={() => go(def.quiz[quiz].back + 1)}
           />
         )}
+        {comparing && (
+          <div className="etLab">
+            <Compare of={versus.way} />
+          </div>
+        )}
         {inLab && lab.node}
         {page === last && !deep && (
           <div className="gdPage">
@@ -328,7 +338,7 @@ export function Guide({ k, close, change, slide }: { k: number; close: () => voi
       </div>
       <div className="gdFoot">
         {deep && page === 0 && (
-          <button className="gdText" onClick={() => go(count + 1)}>
+          <button className="gdText" onClick={() => go(count + side + 1)}>
             실전 학습부터
           </button>
         )}
@@ -338,7 +348,7 @@ export function Guide({ k, close, change, slide }: { k: number; close: () => voi
           </button>
         )}
         <button className="gdMain" data-quiet={(inLab && lab.quiet) || undefined} disabled={!ready} onClick={next}>
-          {page === 0 ? (deep ? '원리부터 배우기' : '배우기 시작') : inLab && page < last ? lab.label : page < last ? (page === count ? (deep ? '실전 학습' : '문제 풀기') : page === last - 1 ? '정리 보기' : '다음') : k < 7 ? `다음 공정 · ${names[k + 1]}` : '라인으로 돌아가기'}
+          {page === 0 ? (deep ? '원리부터 배우기' : '배우기 시작') : inLab && page < last ? lab.label : page < last ? (page === count + side ? (deep ? '실전 학습' : '문제 풀기') : page === last - 1 ? '정리 보기' : '다음') : k < 7 ? `다음 공정 · ${names[k + 1]}` : '라인으로 돌아가기'}
         </button>
       </div>
     </dialog>

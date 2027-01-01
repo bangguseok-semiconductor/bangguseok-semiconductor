@@ -10,7 +10,7 @@ export function photo(): World {
     TH = 1,
     N = 8
   k.put(new T.BoxGeometry(2 * W, 8, DEEP), looks.silicon(), 0, -4.8, -DEEP / 2)
-  k.block(0, -0.8, -DEEP / 2, 2 * W, 0.8, DEEP, looks.oxide(), 0.01)
+  k.block(0, -0.8, -DEEP / 2, 2 * W, 0.8, DEEP, looks.silicon(), 0.01)
   const keep = looks.resist(),
     hit = looks.resist(),
     was = hit.color.clone(),

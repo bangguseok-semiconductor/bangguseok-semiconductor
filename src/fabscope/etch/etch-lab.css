@@ -38,7 +38,6 @@
 .etLab .etSides p{margin-top:12px;color:var(--c-ink-2);font-size:14px;line-height:20px}.etSides b,.etRight>p b{color:var(--c-ink);font-weight:600}
 .etWhy .etIdle{color:var(--c-muted)}.etTop .etFlaw{display:none}
 /* 배우는 방법: 지금 설명하는 곳만 또렷하게 */
-.etGrid[data-focus] :is(.etTop,.etCheck){transition:opacity .24s}.etGrid[data-focus=check] .etTop,.etGrid[data-focus=shape] .etCheck{opacity:.28}
 .etRight{min-width:0}.etRight>small{display:block;color:var(--c-muted);font:500 13px/20px var(--font-sans)}
 .etRight h3{margin-top:4px!important;font:600 18px/28px var(--font-sans)!important;letter-spacing:-.01em;color:var(--c-ink)}.etRight>p{margin-top:8px;color:var(--c-ink-2)}
 .etRight h4{margin-top:20px!important;font:600 15px/24px var(--font-sans)!important;color:var(--c-ink)}
@@ -86,3 +85,16 @@
 @container (max-width:720px){.etGrid[data-wide]{row-gap:16px}.etGrid[data-wide] .etRight{margin-top:0}.etGrid[data-wide] .etPick{order:3}}
 @container (max-width:720px){.etGrid>.etWhen{order:3;margin-top:16px}.etLeft>.etMon{margin-bottom:4px}}
 @container (max-width:440px){.etLab .etWhen button{grid-template-columns:96px minmax(0,1fr);gap:12px}}
+/* 둘 다 쓰는 것 비교. 연한 주황 바탕은 '현업에서는'에만 써요 */
+.etVersus{max-width:960px;margin:0 auto;padding:24px}.etVersus>small{display:block;color:var(--c-muted);font:500 13px/20px var(--font-sans)}
+.etLab .etVersus>h3{margin-top:4px;font:600 18px/28px var(--font-sans)!important;letter-spacing:-.01em;color:var(--c-ink)}.etLab .etVersus>p{margin-top:4px;color:var(--c-ink-2)}
+.etPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-top:20px}.etPair section{min-width:0}
+.etClip{position:relative;display:block;overflow:hidden;border-radius:12px;background:#14122a}.etLab .etClip :is(video,img){display:block;width:100%;height:auto;max-width:none;margin:0;aspect-ratio:8/5;object-fit:cover}.etLab .etClip video{position:absolute;inset:0;visibility:hidden}.etLab .etClip video[data-on]{visibility:visible}
+.etLab .etClip>i{position:absolute;width:auto;height:auto;margin:0;padding:2px 8px;border:0;border-radius:8px;background:#11141bcc;color:#fff;font:500 13px/20px var(--font-sans);white-space:nowrap;transform:translate(-50%,-50%);box-shadow:none}
+.etLab .etPair h4{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;margin-top:12px;font:600 16px/24px var(--font-sans)!important;color:var(--c-ink)}.etPair h4 span{color:var(--c-muted);font-weight:400;font-size:14px}
+.etLab .etPair dl{margin-top:4px}.etPair dl>div{display:grid;grid-template-columns:80px minmax(0,1fr);gap:8px;padding:8px 0}.etPair dl>div+div{border-top:1px solid var(--c-line)}.etPair dt{color:var(--c-muted);font-size:13px;line-height:24px}.etPair dd{color:var(--c-ink);font-size:15px;line-height:24px}
+.etField{margin-top:16px;padding:16px 20px;border-radius:12px;background:#fff1e2}.etLab .etField h4{font:600 13px/20px var(--font-sans)!important;color:#a34a00}.etLab .etField b{display:block;margin-top:4px;color:var(--c-ink);font-weight:600;font-size:16px;line-height:24px}.etLab .etField span{display:block;margin-top:4px;color:var(--c-ink-2);font-size:14px;line-height:20px}
+.etLab .etWhich button{padding:8px 8px 12px;border-radius:16px;background:#fff;box-shadow:inset 0 0 0 1px var(--c-line);text-align:center}.etWhich button b{display:block;margin-top:8px;font-weight:600;font-size:16px;line-height:24px}
+.etLab .etWhich button:hover:enabled{background:var(--c-hover)}.etLab .etWhich button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--c-ink-2)}.etLab .etWhich button[data-right]{box-shadow:inset 0 0 0 2px var(--c-accent)}.etLab .etWhich button:disabled{opacity:.5;cursor:default}
+.etLab .etVersus>.etSay{min-height:48px;margin-top:16px}.etSay b{color:var(--c-ink);font-weight:600}
+@container (max-width:560px){.etVersus{padding:20px}.etPair{grid-template-columns:minmax(0,1fr);gap:24px;margin-top:16px}.etWhich{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}

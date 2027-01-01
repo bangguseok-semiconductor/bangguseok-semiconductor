@@ -83,7 +83,8 @@ function backdrop(k: World['sky']) {
   return t
 }
 export type Spot = { x: number; y: number; on: boolean }
-export function microStage(canvas: HTMLCanvasElement) {
+/** scenes를 주면 그 장면을 대신 그려요(비교 그림을 미리 그려 둘 때 써요) */
+export function microStage(canvas: HTMLCanvasElement, scenes = makers) {
   let gl: T.WebGLRenderer
   try {
     gl = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
@@ -134,7 +135,7 @@ export function microStage(canvas: HTMLCanvasElement) {
   const get = (k: number) => {
     let c = cache.get(k)
     if (!c) {
-      const w = makers[k]()
+      const w = scenes[k]()
       cache.set(k, (c = { w, bg: backdrop(w.sky) }))
     }
     return c

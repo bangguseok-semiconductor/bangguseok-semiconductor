@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { statSync } from 'node:fs'
 import { base, etch, filmOf, glow, moves, results, windowOf, type Knobs } from '../../src/fabscope/etch/model.ts'
-import { cases, checks, flaws, match, steps, knobs, sample, tools } from '../../src/fabscope/etch/course.ts'
+import { versus, which, cases, checks, flaws, match, steps, knobs, sample, tools } from '../../src/fabscope/etch/course.ts'
 import { ETCH_SETS, etchQuiz, etchSet } from '../../src/fabscope/etch/quiz.ts'
 const at = (k: Partial<Knobs>, fine = 1) => etch({ ...base, ...k }, fine)
 const zero = at({})
@@ -63,7 +64,7 @@ test('식각 중급: 측정 그림이 설명과 맞아요', () => {
   assert.ok(results(at({ p: 2 }))[3].changed && !results(at({ b: 2 }))[3].changed)
 })
 test('식각 중급: 튜토리얼 → 조건 알아보기 → 합격 조건 찾기가 설명대로 움직여요', () => {
-  assert.deepEqual([...new Set(steps.map((s) => s.kind))], ['intro', 'try', 'find', 'free'])
+  assert.deepEqual([...new Set(steps.map((s) => s.kind))], ['gear', 'which', 'intro', 'try', 'find', 'free'])
   assert.deepEqual(steps.flatMap((s) => (s.kind === 'try' ? [s.knob] : [])).sort(), ['b', 'o', 'p', 's', 't'])
   const want: Record<string, string[]> = { p: ['undercut'], s: ['silicon'], b: ['under', 'undercut'], o: ['bow'], t: ['under'] }
   const nearest = (k: Knobs) => {
@@ -160,4 +161,18 @@ test('식각 중급: 이름 맞히기는 다섯 불량을 한 번씩 묻고, 한
   for (const list of [match.tiles, match.asks]) assert.deepEqual([...list].sort(), [0, 1, 2, 3, 4])
   for (const f of flaws) assert.ok(f.mean.endsWith('모양') && f.word && f.facts.length === 3, f.name)
   for (const k of knobs) for (const x of [k.raised, k.lowered]) if (x) assert.equal(x.length, 4)
+})
+
+test('식각 비교: 두 쪽의 항목이 같고, 현업에서 언제 쓰는지에 재료나 상황이 함께 나와요', () => {
+  for (const v of Object.values(versus)) {
+    assert.deepEqual(v.sides[0].rows.map((r) => r[0]), v.sides[1].rows.map((r) => r[0]))
+    for (const s of v.sides) {
+      for (const f of ['mp4', 'jpg']) assert.ok(statSync(`public/fabscope/etch/${s.clip}.${f}`).size < 300_000, s.clip)
+      assert.ok(s.tags.length <= 4 && s.tags.every(([, x, y]) => x > 0 && x < 1 && y > 0 && y < 1))
+    }
+  }
+  assert.match(versus.tool.field, /산화막.*CCP.*실리콘.*ICP/)
+  assert.equal(versus.tool.sides[which.answer].name, 'CCP')
+  assert.equal(which.whys.length, 2)
+  assert.equal(steps.filter((s) => s.kind === 'intro').length, 1)
 })

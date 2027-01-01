@@ -33,7 +33,7 @@ export const knobs: KnobText[] = [
     lowered: ['압력을 낮췄어요', '이온이 곧게 내려와요', '벽 위쪽이 곧아졌어요', '벽이 곧아야 옆 구멍과 붙지 않아요.'],
   },
   {
-    id: 's', name: '소스 파워', what: '플라즈마를 얼마나 진하게 만들지 정하는 전력이에요.', ends: ['낮음', '높음'], words: step5,
+    id: 's', name: '소스 파워', what: '전극판에 거는 높은 주파수의 전력이에요. 플라즈마를 얼마나 진하게 만들지 정해요.', ends: ['낮음', '높음'], words: step5,
     up: ['소스 파워가 높아요', '플라즈마가 진해져요', '빠르지만 실리콘도 깎이기 쉬워요'],
     down: ['소스 파워가 낮아요', '깎는 입자가 줄어요', '같은 시간에 덜 깎여요'],
     low: ['실리콘이 덜 깎여요', '느려서 덜 뚫려요'],
@@ -41,7 +41,7 @@ export const knobs: KnobText[] = [
     so: '빠르기와 실리콘 보호를 함께 보고 정해요.',
   },
   {
-    id: 'b', name: '바이어스 파워', what: '이온을 웨이퍼 쪽으로 끌어당기는 전력이에요.', ends: ['낮음', '높음'], words: step5,
+    id: 'b', name: '바이어스 파워', what: '아래쪽 전극판에 거는 낮은 주파수의 전력이에요. 이온이 때리는 세기를 정해요.', ends: ['낮음', '높음'], words: step5,
     up: ['바이어스가 높아요', '이온이 세게 부딪혀요', '빨리 뚫리고 실리콘도 깎이기 쉬워요'],
     down: ['바이어스가 낮아요', '이온이 약하게 내려와요', '덜 뚫리고 벽 위쪽이 파여요'],
     low: ['감광막과 실리콘이 덜 닳아요', '덜 뚫리고 벽 위쪽이 파여요'],
@@ -71,18 +71,69 @@ export const knobs: KnobText[] = [
     raised: ['시간을 늘렸어요', '산화막을 끝까지 깎았어요', '구멍이 모두 뚫렸어요', '바닥까지 뚫려야 금속이 아래 실리콘과 이어져요.'],
   },
 ]
-/* 조건 바꾸기의 순서: 배우는 방법 → 조건 하나씩 알아보기 → 합격 조건 찾기 → 다섯 조건 함께.
+/* 둘 다 쓰는 것을 나란히 비교하는 틀. ① 둘 다 무엇인지 ② 차이 ③ 현업은 언제 무엇을 쓰는지 ④ 그 이유.
+   그림은 tools/etch-compare에서 만든 짧은 영상이에요. 이름표 자리는 그림 안의 비율(0~1) */
+export type Clip = 'icp' | 'ccp' | 'dry' | 'wet'
+export type Side = { clip: Clip; name: string; full: string; alt: string; tags: [text: string, x: number, y: number][]; rows: [label: string, text: string][] }
+export type Versus = { title: string; ask: string; body: string; sides: [Side, Side]; field: string; why: string }
+export const versus: Record<'tool' | 'way', Versus> = {
+  way: {
+    title: '방법 비교', ask: '꼭 플라즈마로만 깎을까요?', body: '약액에 담가서 깎는 방법도 있어요. 다 깎인 뒤 벽 모양이 어떻게 다른지 보세요.',
+    sides: [
+      {
+        clip: 'dry', name: '건식 식각', full: '플라즈마로 깎아요', alt: '이온이 곧게 내려와 가림막이 열린 곳만 아래로 깎여요', tags: [['가림막', 0.2, 0.28], ['깎을 막', 0.2, 0.62]],
+        rows: [['깎이는 방향', '주로 아래로만 깎여서 벽이 곧아요'], ['쓰는 곳', '작고 촘촘한 회로 모양 만들기']],
+      },
+      {
+        clip: 'wet', name: '습식 식각', full: '약액에 담가 녹여요', alt: '약액이 닿는 곳이 사방으로 깎여서 가림막 아래까지 파여요', tags: [['약액', 0.5, 0.12], ['가림막', 0.2, 0.28], ['깎을 막', 0.13, 0.84]],
+        rows: [['깎이는 방향', '사방으로 깎여서 가림막 아래까지 파여요'], ['쓰는 곳', '세정하거나 한 가지 막만 골라 없애기']],
+      },
+    ],
+    field: '작은 회로 모양은 건식으로 만들어요. 습식은 세정하거나 한 가지 막만 골라 없앨 때 써요.',
+    why: '옆으로 깎이면 촘촘한 회로끼리 붙어 버리기 때문이에요.',
+  },
+  tool: {
+    title: '장비 비교', ask: '같은 식각인데 왜 장비가 두 가지일까요?', body: '플라즈마를 만드는 방법이 달라서, 잘 깎는 재료도 달라요.',
+    sides: [
+      {
+        clip: 'icp', name: 'ICP', full: '유도 결합 플라즈마', alt: '챔버 위쪽 코일 아래에 플라즈마가 넓게 생겨요', tags: [['코일', 0.5, 0.1], ['플라즈마', 0.5, 0.36], ['웨이퍼', 0.5, 0.76]],
+        rows: [['만드는 방법', '위쪽 코일이 플라즈마를 만들어요'], ['주로 깎는 것', '실리콘, 금속'], ['잘 맞는 이유', '플라즈마 진하기와 때리는 세기를 따로 맞추기 쉬워요']],
+      },
+      {
+        clip: 'ccp', name: 'CCP', full: '용량 결합 플라즈마', alt: '마주 보는 두 전극판 사이에 플라즈마가 생기고 이온이 많이 내려와요', tags: [['위쪽 전극판', 0.5, 0.28], ['플라즈마', 0.5, 0.44], ['아래쪽 전극판', 0.5, 0.78]],
+        rows: [['만드는 방법', '마주 보는 두 전극판 사이에 만들어요'], ['주로 깎는 것', '산화막, 질화막'], ['잘 맞는 이유', '이온을 세게 때려야 깎이는 막에 잘 맞아요']],
+      },
+    ],
+    field: '산화막은 주로 CCP, 실리콘과 금속은 주로 ICP로 깎아요. 그래서 둘 다 써요.',
+    why: '라인에서 본 장비는 실리콘을 깎는 ICP였어요. 실전 학습은 산화막에 구멍을 뚫으니 CCP로 해요.',
+  },
+}
+/** 장비 비교 바로 뒤의 확인 문제 */
+export const which = {
+  ask: '산화막에 깊은 구멍을 뚫어야 해요. 어떤 장비가 더 어울릴까요?',
+  answer: 1,
+  whys: [
+    'ICP는 실리콘과 금속을 깎을 때 주로 써요. 산화막은 이온을 세게 때려야 잘 깎이는 막이에요.',
+    '산화막은 원자끼리 단단히 붙어 있어서 이온을 세게 때려야 잘 깎여요. 두 전극판 사이에서 이온을 세게 때리는 CCP가 잘 맞아요.',
+  ],
+}
+/* 조건 바꾸기의 순서: 장비 비교 → 확인 문제 → 배우는 방법 → 조건 하나씩 알아보기 → 합격 조건 찾기 → 다섯 조건 함께.
    알아보기는 예상 → 바꿔 보기 → 이유, 찾기는 원인 고르기 → 고치기 → 왜 합격인지.
    한 쪽에서 할 일은 하나뿐이고, 그때 필요한 것만 화면에 보여요 */
 export type Step =
-  | { kind: 'intro'; focus: 'shape' | 'check' | 'board'; ask: string; body: string; list?: string[] }
+  | { kind: 'gear' }
+  | { kind: 'which' }
+  | { kind: 'intro'; ask: string; body: string; list: string[] }
   | { kind: 'try'; knob: Knob; to: number; ask: string; guess: [string, string]; right: 0 | 1; go: string }
   | { kind: 'find'; start: Partial<Knobs>; show: Knob[]; ask: string; options: [text: string, why: string][]; answer: number; fix: string; done: string }
   | { kind: 'free'; ask: string; body: string }
 export const steps: Step[] = [
-  { kind: 'intro', focus: 'shape', ask: '무엇을 배우나요?', body: '조건을 바꾸면 구멍 모양이 왜 달라지는지 배워요. 이 구멍에는 금속을 채워서, 위쪽 회로와 아래 실리콘을 잇는 전기 통로를 만들어요.' },
-  { kind: 'intro', focus: 'check', ask: '맞는 값은 어떻게 알까요?', body: '외워야 하는 정답 숫자는 없어요. 전기 통로가 잘 만들어질 모양이면 합격이에요. 네 가지를 봐요.' },
-  { kind: 'intro', focus: 'board', ask: '이 순서로 찾아요', body: '그림은 불합격한 예시예요.', list: ['어디가 불합격인지 봐요', '원인이 되는 조건을 골라요', '그 조건을 고치고, 왜 나아졌는지 확인해요'] },
+  { kind: 'gear' },
+  { kind: 'which' },
+  {
+    kind: 'intro', ask: '조건을 바꿔 구멍을 합격시켜요', body: '산화막에 구멍을 뚫고 금속을 채우면, 위쪽 회로와 아래 실리콘이 이어져요. 외워야 하는 정답 숫자는 없고, 그림 아래 네 가지가 맞으면 합격이에요.',
+    list: ['어디가 불합격인지 봐요', '원인이 되는 조건을 골라요', '그 조건을 고치고, 왜 나아졌는지 확인해요'],
+  },
   { kind: 'try', knob: 'p', to: 2, ask: '압력을 높이면 벽은 어떻게 될까요?', guess: ['옆으로 파여요', '더 곧아져요'], right: 0, go: '+ 를 눌러 압력을 끝까지 높여 보세요.' },
   { kind: 'try', knob: 's', to: 2, ask: '소스 파워를 높이면 실리콘은 어떻게 될까요?', guess: ['그대로 남아요', '함께 깎여요'], right: 1, go: '+ 를 눌러 소스 파워를 끝까지 높여 보세요.' },
   { kind: 'try', knob: 'b', to: -2, ask: '바이어스를 낮추면 구멍은 어떻게 될까요?', guess: ['덜 뚫려요', '더 깊어져요'], right: 0, go: '− 를 눌러 바이어스를 끝까지 낮춰 보세요.' },
@@ -312,6 +363,9 @@ export const sources = [
   ['텍사스대 플라즈마 식각 강의 1일차 (램리서치 강사, 2017)', 'https://willson.cm.utexas.edu/Teaching/LithoClass2017/Files/Introduction%20to%20Plasma%20Etching_Lecture_101917_Day1_Sntzd.pdf'],
   ['텍사스대 플라즈마 식각 강의 2일차 (램리서치 강사, 2017)', 'https://willson.cm.utexas.edu/Teaching/LithoClass2017/Files/Introduction%20to%20Plasma%20Etching_Lecture_102417_Day2_sntzd.pdf'],
   ['MIT 6.152J 17강 (2005)', 'https://ocw.mit.edu/courses/6-152j-micro-nano-processing-technology-fall-2005/59b9f31d836355a3380aa156925508bc_lecture17.pdf'],
+  ['CCP와 ICP 식각 비교 (semirai)', 'https://semirai.com/en/compare/icp-vs-ccp'],
+  ['CCP 산화막 식각 (성균관대, 2011)', 'https://spl.skku.ac.kr/_res/pnpl/etc/2011-10.pdf'],
+  ['건식·습식 식각 칼럼 (SK하이닉스 뉴스룸)', 'https://news.skhynix.co.kr/post/etching-pattern-down'],
   ['바이어스 전압이 감광막 식각에 미치는 영향 (서울대, 2006)', 'https://koreascience.or.kr/article/JAKO200610103448060.page?lang=ko'],
   ['식각공정 모니터링 기술 연구 (대전대, 2024)', 'https://koreascience.kr/article/JAKO202422057651595.pdf'],
 ]
