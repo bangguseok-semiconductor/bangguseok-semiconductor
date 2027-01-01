@@ -118,8 +118,7 @@ export default function EquipStudy({equip:e,profile,menu,hidden,onQuiz}:{equip:E
       <ul aria-label="핵심 부품">{core.map((n,i)=>row(n,i+1))}</ul>
       {rest.length>0&&<details className="equip-rest" key={rest.includes(e.part)?'on':'off'} open={rest.includes(e.part)}><summary>그 밖의 부품 {rest.length}개</summary><ul aria-label="그 밖의 부품">{rest.map(n=>row(n,0))}</ul></details>}</>
       :<ul aria-label="구성 부품">{rest.map(n=>row(n,0))}</ul>}
-     <div className="equip-links">{e.exploded>0&&<label className="equip-gap">부품 사이 벌리기<input type="range" min={.1} max={1.3} step={.1} value={e.exploded} onChange={x=>act.spread(+x.target.value)}/></label>}
-      {e.removed.length>1&&<button type="button" className="equip-link" onClick={()=>act.assemble()}>모두 다시 붙이기</button>}
+     <div className="equip-links">{e.removed.length>1&&<button type="button" className="equip-link" onClick={()=>act.assemble()}>모두 다시 붙이기</button>}
       {e.cycle!==null&&<button type="button" className="equip-link" onClick={()=>act.cycle()}>{e.cycle?'움직임 멈추기':'움직이는 모습 보기'}</button>}
       {e.step===8&&<button type="button" className="equip-link" onClick={()=>act.read()}>세정 · 계측 알아보기</button>}
       {e.alert&&<button type="button" className="equip-link" onClick={()=>act.diagnose()}>{e.alert} 진단하기</button>}

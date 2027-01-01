@@ -28,7 +28,6 @@ export type EquipActs = {
   part: (name: string) => void
   detach: (name: string) => void
   assemble: () => void
-  spread: (gap: number) => void
   process: (k: number) => void
   cycle: () => void
   list: () => void

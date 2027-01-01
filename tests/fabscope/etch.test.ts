@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { base, etch, glow, moves, results, windowOf, type Knobs } from '../../src/fabscope/etch/model.ts'
+import { base, etch, filmOf, glow, moves, results, windowOf, type Knobs } from '../../src/fabscope/etch/model.ts'
 import { cases, checks, flaws, steps, knobs, sample, tools } from '../../src/fabscope/etch/course.ts'
 import { etchQuiz } from '../../src/fabscope/etch/quiz.ts'
 const at = (k: Partial<Knobs>, fine = 1) => etch({ ...base, ...k }, fine)
@@ -17,8 +17,10 @@ test('식각 중급: 조건마다 쓴 설명과 그림의 방향이 같아요', 
   assert.ok(up('s').speed > zero.speed && up('s').sel < zero.sel && up('s', -2).run < zero.run)
   assert.ok(up('b').speed > zero.speed && up('b').mask < zero.mask && up('b').wide > zero.wide && up('b').sel < zero.sel)
   assert.ok(up('b', -2).speed < zero.speed && up('b', -2).undercut > zero.undercut)
-  assert.ok(up('c', 1).sel > zero.sel && up('c', 1).wide < zero.wide && up('c').flaws.includes('under'))
-  assert.ok(up('c', -1).bow > zero.bow && up('c', -1).sel < zero.sel)
+  assert.ok(up('o', -1).sel > zero.sel && up('o', -1).wide < zero.wide && up('o', -2).flaws.includes('under'))
+  assert.ok(up('o', 1).bow > zero.bow && up('o', 1).sel < zero.sel)
+  /* 산소가 많을수록 보호막이 얇아요 */
+  for (let v = -2; v < 2; v++) assert.ok(filmOf({ ...base, o: v }) > filmOf({ ...base, o: v + 1 }))
   assert.ok(up('t').wide > zero.wide && up('t').mask < zero.mask && up('t', -1).flaws.includes('under'))
   for (const k of knobs) {
     assert.equal(k.words.length, 5)
@@ -27,7 +29,7 @@ test('식각 중급: 조건마다 쓴 설명과 그림의 방향이 같아요', 
   /* 어떤 조합에서도 그림이 깨지지 않아요 */
   for (let i = 0; i < 3125; i++) {
     const v = [0, 1, 2, 3, 4].map((j) => (Math.floor(i / 5 ** j) % 5) - 2),
-      c = at({ p: v[0], s: v[1], b: v[2], c: v[3], t: v[4] })
+      c = at({ p: v[0], s: v[1], b: v[2], o: v[3], t: v[4] })
     for (const n of [c.wide, c.narrow, c.edge, c.undercut, c.bow, c.mask, c.sel]) assert.ok(Number.isFinite(n) && n >= 0, v.join())
     assert.ok(c.wide < 3.2 && c.narrow <= c.wide, v.join() + ' ' + c.wide)
   }
@@ -62,10 +64,10 @@ test('식각 중급: 측정 그림이 설명과 맞아요', () => {
 })
 test('식각 중급: 튜토리얼 → 조건 알아보기 → 합격 조건 찾기가 설명대로 움직여요', () => {
   assert.deepEqual([...new Set(steps.map((s) => s.kind))], ['intro', 'try', 'find', 'free'])
-  assert.deepEqual(steps.flatMap((s) => (s.kind === 'try' ? [s.knob] : [])).sort(), ['b', 'c', 'p', 's', 't'])
-  const want: Record<string, string[]> = { p: ['undercut'], s: ['silicon'], b: ['under', 'undercut'], c: ['bow'], t: ['under'] }
+  assert.deepEqual(steps.flatMap((s) => (s.kind === 'try' ? [s.knob] : [])).sort(), ['b', 'o', 'p', 's', 't'])
+  const want: Record<string, string[]> = { p: ['undercut'], s: ['silicon'], b: ['under', 'undercut'], o: ['bow'], t: ['under'] }
   const nearest = (k: Knobs) => {
-    const all = Array.from({ length: 3125 }, (_, i) => { const v = [0, 1, 2, 3, 4].map((j) => (Math.floor(i / 5 ** j) % 5) - 2); return { p: v[0], s: v[1], b: v[2], c: v[3], t: v[4] } })
+    const all = Array.from({ length: 3125 }, (_, i) => { const v = [0, 1, 2, 3, 4].map((j) => (Math.floor(i / 5 ** j) % 5) - 2); return { p: v[0], s: v[1], b: v[2], o: v[3], t: v[4] } })
     return Math.min(...all.filter((x) => !etch(x).flaws.length).map((x) => moves(k, x)))
   }
   const need = steps.flatMap((s) => {
@@ -86,7 +88,7 @@ test('식각 중급: 불합격 항목에 적힌 "먼저 볼 조건"을 바꾸면
   }
 })
 test('식각 중급: 합격 범위(공정 창)는 양 끝까지 합격이고 바로 밖은 불합격이에요', () => {
-  for (const id of ['p', 's', 'b', 'c', 't'] as const) {
+  for (const id of ['p', 's', 'b', 'o', 't'] as const) {
     const [a, b] = windowOf(base, id)!
     assert.ok(a <= 0 && b >= 0 && b - a >= 1, id + a + b)
     for (let v = a; v <= b; v++) assert.deepEqual(at({ [id]: v }).flaws, [])
@@ -112,5 +114,27 @@ test('식각 퀴즈: 레벨마다 다른 문제이고, 직접 맞추기는 예�
     }
   }
   for (const l of [1, 2, 3] as const) assert.ok(new Set(etchQuiz[l].flatMap((q) => (q.kind === 'choice' ? [q.answer] : []))).size >= 3)
-  assert.equal(at({ c: -1, t: -1 }).flaws.length, 2)
+  assert.equal(at({ o: 1, t: -1 }).flaws.length, 2)
+})
+
+test('식각 중급: 합격 조건 찾기는 보여 준 조건만으로 풀리고, 어떤 길로 풀어도 바꾼 조건마다 이유가 나와요', () => {
+  for (const s of steps) if (s.kind === 'find') {
+    const from = { ...base, ...s.start }
+    assert.ok(s.options.length === 3 && s.options.every(([t, w]) => t.length > 8 && w.length > 12))
+    let pass = 0
+    for (const a of [-2, -1, 0, 1, 2]) for (const b of s.show.length > 1 ? [-2, -1, 0, 1, 2] : [0]) {
+      const k = { ...from, [s.show[0]]: a, ...(s.show[1] ? { [s.show[1]]: b } : {}) }
+      if (etch(k).flaws.length) continue
+      pass++
+      for (const x of knobs) {
+        if (k[x.id] > from[x.id]) assert.ok(x.raised, s.ask + JSON.stringify(k))
+        if (k[x.id] < from[x.id]) assert.ok(x.lowered, s.ask + JSON.stringify(k))
+      }
+    }
+    assert.ok(pass > 0, s.ask)
+  }
+  assert.ok(new Set(steps.flatMap((s) => (s.kind === 'find' ? [s.answer] : []))).size === 3)
+  /* 답이 아닌 보기의 설명도 그림과 맞아요 */
+  assert.ok(at({ p: 2 }).flaws.includes('undercut') && at({ o: 1 }).flaws.includes('bow') && at({ t: 2 }).flaws.includes('silicon'))
+  assert.ok(at({ p: 2, t: -1 }).flaws.includes('undercut') && at({ b: -1, o: -1 }).narrow < 1 && !at({ b: -1, o: -1 }).flaws.includes('bow'))
 })

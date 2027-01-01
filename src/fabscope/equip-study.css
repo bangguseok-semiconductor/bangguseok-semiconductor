@@ -11,15 +11,14 @@
 .equip-id{padding:0 0 var(--sp-4);border-bottom:1px solid var(--c-line)}
 .equip-id b{display:block;color:var(--c-ink);font-size:var(--fs-heading);font-weight:var(--fw-bold);line-height:1.4}.equip-id span{color:var(--c-ink-2);font-size:var(--fs-ui)}
 .shell-page .equip-id p{margin:var(--sp-2) 0 0!important;font-size:var(--fs-ui);line-height:1.65}
-.equip-gap{display:grid;gap:var(--sp-2);width:100%;margin-bottom:4px;color:var(--c-ink-2);font-size:var(--fs-ui)}
 .equip-parts ul{margin:var(--sp-3) 0 0;padding:0;list-style:none}
 .equip-parts li>button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:36px;padding:8px 12px;border:0;border-radius:var(--r-sm);background:transparent;color:var(--c-ink-2);font:inherit;font-size:var(--fs-ui);text-align:left;cursor:pointer}
 .equip-parts li>button:hover{background:var(--c-hover);color:var(--c-ink)}.equip-parts li>button[aria-pressed=true]{background:var(--c-selected);color:var(--c-ink);font-weight:var(--fw-semibold)}
 .equip-parts li>button small{color:var(--c-muted);font-size:var(--fs-caption);font-weight:var(--fw-regular)}
 .equip-part{padding:8px 12px 12px}.shell-page .equip-part p{margin:0 0 4px!important;font-size:var(--fs-ui);line-height:1.65}
-.equip-link{height:32px;margin:0 0 0 -8px;padding:0 8px;border:0;border-radius:var(--r-sm);background:none;color:var(--c-ink);font:inherit;font-size:var(--fs-ui);font-weight:var(--fw-medium);text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--c-dot);cursor:pointer}
+.equip-link{height:36px;margin:0;padding:0 12px;border:0;border-radius:var(--r-sm);background:var(--c-surface);box-shadow:inset 0 0 0 1px var(--c-line);color:var(--c-ink);font:inherit;font-size:var(--fs-ui);font-weight:var(--fw-medium);cursor:pointer}
 .equip-link:hover{background:var(--c-hover)}.equip-link:active{background:var(--c-pressed,var(--c-selected))}
-.equip-links{display:flex;flex-direction:column;align-items:flex-start;gap:4px;margin-top:var(--sp-4);padding:var(--sp-3) 12px 0;border-top:1px solid var(--c-line)}
+.equip-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:var(--sp-4);padding:var(--sp-3) 12px 0;border-top:1px solid var(--c-line)}
 .equip-parts button:focus-visible,.equip-link:focus-visible{outline:2px solid var(--c-accent);outline-offset:-2px}
 .equip-study:not(:has(.global-menu)) .shell-chip-right{right:var(--sp-3)!important}
 .shell-page.equip-study .shell-left .equip-id p{margin:var(--sp-2) 0 0!important}
