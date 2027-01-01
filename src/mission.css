@@ -58,20 +58,9 @@
 
 /* 안내 · 레벨 · 결과 */
 .mission-scrim{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:24px;background:color-mix(in srgb,var(--gray-950) 55%,transparent);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);animation:pop-in .2s var(--ease) both}
-.mission-dialog{width:min(480px,100%);box-sizing:border-box;padding:32px;border-radius:var(--r-xl);background:color-mix(in srgb,var(--gray-850) 92%,transparent);box-shadow:0 30px 80px -24px #000000a6,inset 0 0 0 1px #ffffff1a;color:var(--gray-0);text-align:center;display:flex;flex-direction:column;align-items:center}
 .mission-alert{font-size:var(--fs-ui);font-weight:var(--fw-semibold);color:var(--orange-500)}
-.mission-dialog h1{margin:8px 0;font-size:var(--fs-title);font-weight:var(--fw-semibold);line-height:1.35;outline:none}
-.mission-dialog p{margin:0;font-size:var(--fs-body);line-height:1.7;color:var(--gray-300)}
 .mission-chip{margin-top:16px;padding:4px 12px;border-radius:var(--r-pill);background:#ffffff14;font-size:var(--fs-caption);color:var(--gray-200)}
-.mission-dialog-actions{display:flex;justify-content:center;gap:8px;margin-top:24px;width:100%}
-.mission-dialog-actions .btn{flex:1}
 .mission-scrim{--btn3-fg:var(--gray-200);--btn3-hover:#ffffff1a;--btn3-press:#ffffff29;--btn-dis-bg:#ffffff12;--btn-dis-fg:#ffffff59;--btn-dis-line:#ffffff1f}
-.mission-levels{display:flex;flex-direction:column;gap:8px;width:100%;margin-top:16px}
-.mission-levels button{display:flex;align-items:center;justify-content:space-between;height:56px;padding:0 20px;border:1px solid #ffffff26;border-radius:var(--r-md);background:#ffffff0d;color:var(--gray-0);font:inherit;cursor:pointer;transition:background-color .15s var(--ease),border-color .15s var(--ease)}
-.mission-levels button:hover{background:#ffffff1a}
-.mission-levels button[aria-checked=true]{border-color:var(--gray-0);background:#ffffff1f;box-shadow:inset 0 0 0 1px var(--gray-0)}
-.mission-levels strong{font-size:var(--fs-body);font-weight:var(--fw-semibold)}
-.mission-levels span{font-size:var(--fs-ui);color:var(--gray-300)}
 
 .mission-result{width:min(960px,100%);max-height:calc(calc(100dvh / var(--z,1)) - 48px);box-sizing:border-box;display:grid;grid-template-columns:320px minmax(0,1fr);border-radius:var(--r-xl);background:var(--c-surface);box-shadow:0 30px 80px -24px #000000a6;overflow:hidden;color:var(--c-ink)}
 .mission-result-side{display:flex;flex-direction:column;align-items:center;gap:16px;padding:32px 24px;border-right:1px solid var(--c-line);text-align:center;--btn3-fg:var(--c-ink-2);--btn3-hover:var(--c-hover);--btn3-press:var(--c-pressed);--btn-dis-bg:var(--gray-100);--btn-dis-fg:var(--gray-400);--btn-dis-line:var(--gray-200)}
@@ -128,16 +117,8 @@
 
 /* ── 참고 화면 흐름 맞춤 ── */
 /* 1) 안내·레벨: 학습 장비 그림을 배경에 깔고 어둡게 */
-.mission-backdrop{position:fixed;inset:0;z-index:0;overflow:hidden;background:var(--gray-100)}
-.mission-backdrop .catalog-preview{position:absolute!important;inset:0;width:100%;height:100%!important;margin:0;border-radius:0!important;background:linear-gradient(180deg,var(--gray-50),var(--gray-200))!important}
-.mission-backdrop .catalog-preview .scene,.mission-backdrop .catalog-preview .mos-three{position:absolute;inset:0;height:100%!important;min-height:0}
-.mission-backdrop .catalog-preview svg{display:block;width:min(calc(92vw / var(--z,1)),1100px);height:100%;margin:0 auto}
-.mission-backdrop .catalog-glyph svg.bi{width:160px!important;height:160px!important;color:var(--gray-400)}
-.mission-backdrop .model-badge{display:none}
 .mission-page>.mission-board[hidden]{display:none}
 /* 2) 레벨: 가로로 세 개, 고른 레벨을 아래에 한 줄로 */
-.mission-dialog .mission-levels{flex-direction:row;gap:8px}
-.mission-dialog .mission-levels button{flex:1;flex-direction:column;justify-content:center;gap:4px;height:72px;padding:0 8px}
 .mission-level-pick{margin-top:12px!important;font-size:var(--fs-ui)!important;color:var(--gray-300)!important}
 /* 3) 메모를 열면 문제 화면을 어둡게 덮고 오른쪽에 패널 */
 .mission-page[data-memo]{padding-right:24px}
@@ -150,27 +131,6 @@
 
 /* ── 게임형 레벨 타일 (듀오링고처럼 두툼한 입체 버튼) ──
    기본: 흰 타일 + 회색 받침 6px · 선택: 주황 타일 + 진한 주황 받침 · 누르면 받침만큼 내려감 */
-.mission-dialog{width:min(560px,100%)}
-.game-levels{display:flex;gap:12px;width:100%;margin-top:20px}
-.game-tile{--ledge:6px;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:132px;padding:16px 8px;border:2px solid var(--gray-600);border-radius:var(--r-lg);background:var(--gray-700);color:var(--gray-0);font:inherit;cursor:pointer;box-shadow:0 var(--ledge) 0 var(--gray-900);transform:translateY(0);transition:transform .08s ease,box-shadow .08s ease,background-color .15s ease,border-color .15s ease}
-.game-tile:hover{background:var(--gray-600)}
-.game-tile:active{transform:translateY(var(--ledge));box-shadow:0 0 0 var(--gray-900)}
-.game-tile[aria-checked=true]{border-color:var(--orange-600);background:var(--orange-500);color:var(--gray-0);box-shadow:0 var(--ledge) 0 var(--btn-ledge-c,#a9520c)}
-.game-tile[aria-checked=true]:active{box-shadow:0 0 0 var(--btn-ledge-c,#a9520c)}
-.game-tile strong{font-size:18px;font-weight:800;letter-spacing:0}
-.game-tile>span:last-child{font-size:var(--fs-ui);font-weight:var(--fw-semibold);color:var(--gray-300)}
-.game-tile[aria-checked=true]>span:last-child{color:#ffffffd9}
-.game-tile-stars{display:flex;gap:2px;margin-bottom:6px;color:var(--orange-500)}
-.game-tile-stars svg.bi{width:18px!important;height:18px!important}
-.game-tile[aria-checked=true] .game-tile-stars{color:var(--gray-0)}
-.game-tile:not([aria-checked=true]) .game-tile-stars svg.bi:not(:first-child){opacity:1}
-.game-tile:focus-visible{outline:3px solid var(--gray-0);outline-offset:3px}
-.mission-dialog .mission-alert{font-weight:var(--fw-bold)}
-.mission-brief{display:flex;flex-direction:column;gap:2px;margin-top:4px!important}
-.mission-goal{margin-top:16px!important;padding:6px 14px;border-radius:var(--r-pill);background:#ffffff14;font-size:var(--fs-ui)!important;color:var(--gray-200)!important}
-.mission-goal b{color:var(--orange-500);font-weight:var(--fw-bold)}
-@media(max-width:540px){.game-levels{gap:8px}.game-tile{min-height:116px}.game-tile strong{font-size:16px}}
-@media(prefers-reduced-motion:reduce){.game-tile{transition:none}}
 /* 메모 패널: 화면 안에 꼭 맞게 + 왼쪽 가장자리로 너비 조절 */
 .mission-memo{top:72px!important;bottom:12px!important;height:auto!important;max-height:calc(calc(100dvh / var(--z,1)) - 84px)!important;max-width:calc(calc(100vw / var(--z,1)) - 24px)}
 .mission-memo .study-hub{min-height:0;flex:1}
@@ -179,7 +139,6 @@
 .mission-memo-resizer:hover::after,.mission-memo-resizer:focus-visible::after,.mission-memo-resizer[data-dragging]::after{opacity:1}
 .mission-memo-resizer[data-dragging]::after{background:var(--gray-400)}
 .mission-memo-resizer:focus-visible{outline:none}
-.game-tile{min-height:104px}.game-tile strong{font-size:20px}
 .mission-result-side{justify-content:center;align-self:stretch}
 
 /* 결과 팝업: 높이를 화면 안에 묶고, 왼쪽 요약은 남는 높이 안에서 가운데 · 넘치면 스크롤 (잘리지 않게) */
@@ -193,14 +152,6 @@
 /* 결과 팝업 '나가기': 회색 글자만 있는 텍스트 버튼 (가운데) */
 .mission-result-actions .mission-result-exit{align-self:center;margin-top:var(--sp-1)}
 /* 레벨 색: 워크스페이스 레벨 칩과 같은 색 (입문 초록 · 기본 파랑 · 심화 주황) */
-.game-tile[data-level="1"]{--lv:#2f9e5f;--lv-ledge:#1d6b3f;--lv-ink:#7fd6a2}
-.game-tile[data-level="2"]{--lv:#3a74d9;--lv-ledge:#234c96;--lv-ink:#8fb6f5}
-.game-tile[data-level="3"]{--lv:var(--orange-500);--lv-ledge:#a9520c;--lv-ink:var(--orange-300,#ffb072)}
-.game-tile[data-level]>span:last-child{color:var(--lv-ink)}
-.game-tile[data-level]:hover:not([aria-checked=true]){border-color:color-mix(in srgb,var(--lv) 55%,var(--gray-600))}
-.game-tile[data-level][aria-checked=true]{border-color:var(--lv);background:var(--lv);box-shadow:0 var(--ledge) 0 var(--lv-ledge)}
-.game-tile[data-level][aria-checked=true]:active{box-shadow:0 0 0 var(--lv-ledge)}
-.game-tile[data-level][aria-checked=true]>span:last-child{color:#ffffffe6}
 /* 축하 색종이: 화면 전체 맨 위, 클릭은 통과 */
 .confetti{position:fixed;inset:0;z-index:400;width:100vw;height:100vh;pointer-events:none}
 /* 키보드로 풀기 표시 */
@@ -216,3 +167,7 @@
 .mission-keyhint{color:var(--c-muted)!important}
 .mission-keyhint b{color:var(--c-ink)}
 .mission-keyhint kbd,.mission-actions kbd{background:var(--c-selected);color:var(--c-ink-2)}
+
+/* 그림으로 고르는 문제. 이름은 정답을 확인한 뒤에 보여요 */
+.mission-choices.etPics{display:grid;background:none}.mission-choices.etPics button{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px 8px;padding:12px;border:1px solid var(--c-line);border-radius:12px;background:#fff}.mission-choices.etPics button[aria-checked=true]{border-color:var(--c-ink);box-shadow:inset 0 0 0 1px var(--c-ink)}.mission-choices.etPics button[data-state=right]{border-color:var(--c-accent);box-shadow:inset 0 0 0 1px var(--c-accent)}.mission-choices.etPics button[data-state=wrong]{text-decoration:none}
+.mission-pic{display:contents}.mission-pic .etSvg{grid-column:1/-1;order:-1;border-radius:8px}.etPics .etSvg text{display:none}.mission-pic b{font-weight:600;font-size:15px;line-height:20px;word-break:keep-all}.mission-choices.etPics button svg.bi{margin:0}

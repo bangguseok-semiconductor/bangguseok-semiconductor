@@ -26,8 +26,6 @@ export type EquipActs = {
   /** 부품을 벌려 놓은 모습으로 */
   explode: () => void
   part: (name: string) => void
-  detach: (name: string) => void
-  assemble: () => void
   process: (k: number) => void
   cycle: () => void
   list: () => void

@@ -6,18 +6,16 @@ import {Icon} from './Icon';
 import {StudyHub} from './StudyHub';
 import {recordPass} from './grade';
 import {lessonTitle} from './LessonTitle';
-import {levels,missionQuestions,missionNames,TARGET_YIELD,saveMissionResult,type MissionLesson,type MissionQ} from './missions';
+import {missionSets,missionQuestions,missionNames,TARGET_YIELD,saveMissionResult,type MissionLesson,type MissionQ} from './missions';
 import {readLessonNote,writeLessonNote} from './lessonNoteStore';
-import {Preview} from './SelectionCatalog';
-import {MISSION_ISSUER} from './missions';
 import './mission.css';
 import './fabscope/etch/etch-lab.css';
-import {QuizFigure,TuneTask} from './fabscope/etch/EtchLab';
+import {HolePic,QuizFigure,TuneTask} from './fabscope/etch/EtchLab';
 import {base,etch,moves,type Knobs} from './fabscope/etch/model';
-import {knobs} from './fabscope/etch/course';
+import {flaws,knobs} from './fabscope/etch/course';
 
 /* 퀴즈 미션 페이지
-   안내(미션 도착) → 레벨 선택 → 문제 풀기 → 결과(공정 수율)
+   퀴즈 풀기를 누르면 바로 문제 풀기 → 결과(공정 수율)
    오른쪽 끝 '메모' 탭을 누르면 학습 때 쓴 메모와 AI 어시스턴스를 꺼내 볼 수 있어요. */
 type Answer=number|string[]|Knobs|null;
 const isKnobs=(a:Answer):a is Knobs=>!!a&&typeof a==='object'&&!Array.isArray(a);
@@ -30,9 +28,9 @@ const isRight=(q:MissionQ,a:Answer)=>q.kind==='choice'?a===q.answer:q.kind==='tu
 
 export function MissionPage({lesson,profile,onExit,onLearn}:{lesson:MissionLesson;profile:ReactNode;onExit:()=>void;onLearn:()=>void}){
  const name=lessonTitle(lesson,missionNames[lesson]);
- const[phase,setPhase]=useState<'intro'|'level'|'play'|'result'>('level'),[level,setLevel]=useState<1|2|3>(1),[round,setRound]=useState(1);
- const questions=useMemo(()=>missionQuestions(lesson,level),[lesson,level]);
- const[at,setAt]=useState(0),[answers,setAnswers]=useState<Answer[]>([]),[checked,setChecked]=useState<boolean[]>([]);
+ const[phase,setPhase]=useState<'play'|'result'>('play'),[set,setSet]=useState(0),[round,setRound]=useState(1),sets=missionSets(lesson);
+ const questions=useMemo(()=>missionQuestions(lesson,set),[lesson,set]);
+ const[at,setAt]=useState(0),[answers,setAnswers]=useState<Answer[]>(()=>questions.map(()=>null)),[checked,setChecked]=useState<boolean[]>(()=>questions.map(()=>false));
  const[memoOpen,setMemoOpen]=useState(false),[onlyWrong,setOnlyWrong]=useState(false);
  const[note,setNote]=useState(()=>readLessonNote(lesson));
  const heading=useRef<HTMLHeadingElement>(null);
@@ -42,7 +40,7 @@ export function MissionPage({lesson,profile,onExit,onLearn}:{lesson:MissionLesso
  const memoDrag=useRef<{x:number;w:number}|null>(null);
  const saveW=(w:number)=>{setMemoW(w);try{localStorage.setItem('semilab.mission.memoW',String(w))}catch{}};
  useEffect(()=>{heading.current?.focus({preventScroll:true})},[phase,at]);
- const start=()=>{setAnswers(questions.map(()=>null));setChecked(questions.map(()=>false));setAt(0);setOnlyWrong(false);setRound(r=>r+1);setPhase('play')};
+ const start=(n=set)=>{const list=missionQuestions(lesson,n);setSet(n);setAnswers(list.map(()=>null));setChecked(list.map(()=>false));setAt(0);setOnlyWrong(false);setRound(r=>r+1);setPhase('play')};
  const q=questions[at],a=answers[at]??null,done=checked[at];
  const correct=questions.filter((qq,i)=>checked[i]&&isRight(qq,answers[i]??null)).length;
  const solved=checked.filter(Boolean).length;
@@ -50,11 +48,11 @@ export function MissionPage({lesson,profile,onExit,onLearn}:{lesson:MissionLesso
  const setA=(v:Answer)=>setAnswers(list=>list.map((x,i)=>i===at?v:x));
  const check=()=>setChecked(list=>list.map((x,i)=>i===at?true:x));
  const finish=()=>{const c=questions.filter((qq,i)=>isRight(qq,answers[i]??null)).length,y=Math.round(c/questions.length*100);
-  saveMissionResult({id:Date.now().toString(36),lesson,level,total:questions.length,correct:c,wrong:questions.length-c,yield:y,date:new Date().toISOString()});
-  if(c===questions.length)recordPass(`mission:${lesson}:${level}`);setPhase('result')};
+  saveMissionResult({id:Date.now().toString(36),lesson,level:0,total:questions.length,correct:c,wrong:questions.length-c,yield:y,date:new Date().toISOString()});
+  /* 등급은 예전과 같은 기준으로 세요: 전부 맞히면 그 공정의 예전 레벨 1~3을 모두 통과한 것과 같아요 */
+  if(c===questions.length)(sets>1?[set+1]:[1,2,3]).forEach(n=>recordPass(`mission:${lesson}:${n}`));setPhase('result')};
  const ready=q?.kind==='choice'?a!==null:q?.kind==='tune'?isKnobs(a)&&moves({...base,...q.start},a)>0&&moves({...base,...q.start},a)<=q.limit:Array.isArray(a)&&q&&a.length===(q.kind==='order'?q.items.length:0);
  const finalCorrect=questions.filter((qq,i)=>isRight(qq,answers[i]??null)).length,finalYield=Math.round(finalCorrect/Math.max(1,questions.length)*100),success=finalYield>=TARGET_YIELD;
- const lv=levels.find(l=>l.id===level)!;
  /* 키보드로 풀기: 선택지는 A·B·C(또는 1·2·3), 순서 문제는 박스 순서대로 갈 자리 숫자를 입력(예: 4213), Enter로 정답 확인 · 다음 */
  const[typed,setTyped]=useState<number[]>([]);
  useEffect(()=>{setTyped([])},[at,round]);
@@ -81,10 +79,9 @@ export function MissionPage({lesson,profile,onExit,onLearn}:{lesson:MissionLesso
    </div>}
   </header>
 
-  {(phase==='intro'||phase==='level')&&<div className="mission-backdrop" aria-hidden="true"><Preview id={lesson==='gowning'?'gown':lesson} live gid="mission-wafer"/></div>}
-  <section className="mission-board" aria-hidden={phase!=='play'} hidden={phase==='intro'||phase==='level'}>
+  <section className="mission-board" aria-hidden={phase!=='play'}>
    {(phase==='play'||phase==='result')&&q?<>
-    <div className="mission-meta"><span>{lv.name} · {at+1} / {questions.length}</span><span>현재 공정 수율 <b>{yieldNow}%</b></span></div>
+    <div className="mission-meta"><span>{at+1} / {questions.length}</span><span>현재 공정 수율 <b>{yieldNow}%</b></span></div>
     <h1 ref={heading} tabIndex={-1} className="mission-q">Q. {q.q}</h1>
     {q.sub&&<p className="mission-sub">{q.sub}</p>}
     {q.kind==='choice'&&q.fig&&<QuizFigure key={'fig'+at} fig={q.fig}/>}
@@ -99,29 +96,13 @@ export function MissionPage({lesson,profile,onExit,onLearn}:{lesson:MissionLesso
    </>:<div className="mission-board-empty" aria-hidden="true"><Icon name="check2-circle" size={48}/></div>}
   </section>
 
-  {(phase==='intro'||phase==='level')&&<div className="mission-scrim"><div className="mission-dialog" role="dialog" aria-modal="true" aria-labelledby="mission-dialog-title">
-   {phase==='intro'?<>
-    <span className="mission-alert">{MISSION_ISSUER?`${MISSION_ISSUER} `:''}{lv.alert}</span>
-    <h1 id="mission-dialog-title" ref={heading} tabIndex={-1}>{lv.title}</h1>
-    <p className="mission-brief">{lv.brief.split('\n').map((l,i)=><span key={i}>{l}</span>)}</p>
-    <p className="mission-goal">{name} · {questions.length}문제 · 목표 수율 <b>{TARGET_YIELD}%</b></p>
-    <div className="mission-dialog-actions"><button type="button" className="btn btn--secondary btn--lg" onClick={()=>setPhase('level')}>레벨 바꾸기</button><button type="button" className="btn btn--primary btn--lg" onClick={start}>미션 시작</button></div>
-   </>:<>
-    <span className="mission-alert">{name}</span>
-    <h1 id="mission-dialog-title" ref={heading} tabIndex={-1}>레벨을 골라 주세요</h1>
-    <div className="game-levels" role="radiogroup" aria-label="레벨">{levels.map(l=>{const n=missionQuestions(lesson,l.id).length;return <button key={l.id} type="button" role="radio" className="game-tile" data-level={l.id} aria-checked={level===l.id} onClick={()=>setLevel(l.id)} onDoubleClick={()=>{setLevel(l.id);setPhase('intro')}}>
-     <strong>{l.name}</strong><span>{l.label} · {n}문제</span></button>})}</div>
-    <div className="mission-dialog-actions"><button type="button" className="btn btn--secondary btn--lg" onClick={onExit}>나가기</button><button type="button" className="btn btn--primary btn--lg" onClick={()=>setPhase('intro')}>다음으로</button></div>
-   </>}
-  </div></div>}
-
   {phase==='result'&&success&&<Confetti/>}
   {phase==='result'&&<div className="mission-scrim"><div className="mission-result" role="dialog" aria-modal="true" aria-labelledby="mission-result-title">
    <div className="mission-result-side">
     <h1 id="mission-result-title" ref={heading} tabIndex={-1}>{success?'미션 성공':'미션 실패'}</h1>
     <div className="mission-gauge" style={{'--p':finalYield} as React.CSSProperties}><div><small>공정 수율</small><strong>{finalYield}%</strong></div></div>
-    <p>총 {questions.length}개의 공정 미션 중 <b>{finalCorrect}개</b>를 해결했어요.<br/>{success?'목표 수율을 달성했어요. 다음 레벨에도 도전해 보세요.':`목표 수율 ${TARGET_YIELD}%까지 ${TARGET_YIELD-finalYield}%가 남았어요. 오답 피드백을 확인하고 다시 도전해 보세요.`}</p>
-    <div className="mission-result-actions"><button type="button" className="btn btn--secondary btn--lg" aria-pressed={onlyWrong} disabled={finalCorrect===questions.length} onClick={()=>setOnlyWrong(v=>!v)}>{onlyWrong?'전체 보기':'오답 다시 보기'}</button><button type="button" className="btn btn--primary btn--lg" onClick={start}>다시 도전하기</button><button type="button" className="btn btn--tertiary mission-result-exit" onClick={onExit}>나가기</button></div>
+    <p>총 {questions.length}개의 공정 미션 중 <b>{finalCorrect}개</b>를 해결했어요.<br/>{success?'목표 수율을 달성했어요.':`목표 수율 ${TARGET_YIELD}%까지 ${TARGET_YIELD-finalYield}%가 남았어요. 오답 피드백을 확인하고 다시 도전해 보세요.`}</p>
+    <div className="mission-result-actions"><button type="button" className="btn btn--secondary btn--lg" aria-pressed={onlyWrong} disabled={finalCorrect===questions.length} onClick={()=>setOnlyWrong(v=>!v)}>{onlyWrong?'전체 보기':'오답 다시 보기'}</button><button type="button" className="btn btn--primary btn--lg" onClick={()=>success&&sets>1?start((set+1)%sets):start()}>{success&&sets>1?'새 문제 풀기':'다시 도전하기'}</button><button type="button" className="btn btn--tertiary mission-result-exit" onClick={onExit}>나가기</button></div>
    </div>
    <ol className="mission-review">{questions.map((qq,i)=>{const ans=answers[i]??null,ok=isRight(qq,ans);if(onlyWrong&&ok)return null;return <li key={i}>
     <div className="mission-review-head"><span className="mission-review-num">{String(i+1).padStart(2,'0')}</span><h2>{qq.q}</h2><span className={'mission-tag '+(ok?'is-right':'is-wrong')}>{ok?'정답':'오답'}</span></div>
@@ -147,8 +128,8 @@ export function MissionPage({lesson,profile,onExit,onLearn}:{lesson:MissionLesso
 }
 
 function Choice({q,value,locked,onPick}:{q:Extract<MissionQ,{kind:'choice'}>;value:number|null;locked:boolean;onPick:(n:number)=>void}){
- return <div className="mission-choices" role="radiogroup">{q.options.map((o,i)=>{const state=locked?(i===q.answer?'right':i===value?'wrong':undefined):undefined;
-  return <button key={i} type="button" role="radio" aria-checked={value===i} data-state={state} disabled={locked} onClick={()=>onPick(i)}><span className="mission-choice-key" title={`키보드 ${String.fromCharCode(65+i)} 또는 ${i+1}`}>{String.fromCharCode(65+i)}</span><span>{o}</span>{state==='right'&&<Icon name="check2"/>}</button>})}</div>;
+ return <div className={'mission-choices'+(q.pics?' etLab etPics':'')} role="radiogroup">{q.options.map((o,i)=>{const state=locked?(i===q.answer?'right':i===value?'wrong':undefined):undefined;
+  return <button key={i} type="button" role="radio" aria-checked={value===i} data-state={state} disabled={locked} onClick={()=>onPick(i)}><span className="mission-choice-key" title={`키보드 ${String.fromCharCode(65+i)} 또는 ${i+1}`}>{String.fromCharCode(65+i)}</span>{q.pics?<span className="mission-pic"><HolePic k={q.pics[i].knobs} fine={q.pics[i].fine} label={`그림 ${String.fromCharCode(65+i)}. ${flaws.find(f=>f.name===o)?.mean??'바닥까지 곧게 뚫린 모양'}`}/>{locked&&<b>{o}</b>}</span>:<span>{o}</span>}{state==='right'&&<Icon name="check2"/>}</button>})}</div>;
 }
 
 /* 순서 문제: 위 카드를 눌러(또는 끌어) 아래 칸에 차례로 놓아요. 놓인 칸을 누르면 다시 빠져요. */

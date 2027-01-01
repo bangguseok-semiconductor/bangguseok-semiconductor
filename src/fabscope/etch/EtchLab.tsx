@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react'
 import { base, etch, filmOf, glow, moves, results, windowOf, type Flaw, type Knob, type Knobs } from './model.ts'
 import type { EtchFig } from './quiz.ts'
-import { cases, checks, flaws, knobs, sample, sources, steps, tools, wrap, type Chain, type Tool } from './course.ts'
+import { cases, checks, flaws, knobs, match, sample, sources, steps, tools, wrap, type Chain, type Fact, type Fixed, type Tool } from './course.ts'
 /* 식각 중급: 조건 바꾸기 → 불량 → 측정 → 원인 찾기 5문제 → 정리.
    라인의 공정 배우기와 학습 화면이 같은 것을 써요. 다음·이전 단추는 바깥 화면이 그려요 */
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -61,7 +61,7 @@ const looks = {
   plain: { bg: '#fff', si: '#b4bcc5', ox: '#e3e7ec', mask: '#7b848f', edge: '#4d545e', text: '#5b636e' },
   sem: { bg: '#15181c', si: '#5a6068', ox: '#383d44', mask: '#7a8089', edge: '#eef1f4', text: '#ffffffb8' },
 }
-export function Section({ k, fine = 1, ghost = false, mark, sem = false, film = false, label }: { k: Knobs; fine?: number; ghost?: boolean; film?: boolean; mark?: Flaw | Flaw[]; sem?: boolean; label?: string }) {
+export function Section({ k, fine = 1, ghost = false, mark, sem = false, film = false, crop = false, label }: { k: Knobs; fine?: number; ghost?: boolean; film?: boolean; crop?: boolean; mark?: Flaw | Flaw[]; sem?: boolean; label?: string }) {
   const v = useEased(k, fine),
     c = etch(v, v.fine),
     z = etch(base),
@@ -86,7 +86,7 @@ export function Section({ k, fine = 1, ghost = false, mark, sem = false, film = 
   const marks = [mark ?? []].flat().filter((m) => c.flaws.includes(m))
   const tilt = 3 + Math.max(0, v.p) * 7
   return (
-    <svg className="etSvg" viewBox="0 0 600 352" role="img" aria-label={label ?? `식각 단면. ${c.flaws.length ? c.flaws.map(nameOf).join(', ') : '불량 없음'}`}>
+    <svg className="etSvg" viewBox={crop ? '24 72 288 228' : '0 0 600 352'} role="img" aria-label={label ?? `식각 단면. ${c.flaws.length ? c.flaws.map(nameOf).join(', ') : '불량 없음'}`}>
       <rect width="600" height="352" fill={p.bg} />
       <rect x="0" y={TOP + DEEP} width="600" height="52" fill={p.si} />
       <rect x="0" y={TOP} width="600" height={DEEP} fill={p.ox} />
@@ -268,7 +268,7 @@ export function Board({ k, set, open, show, locked = false, only, bands = false,
 }
 const knobName = (id: Knob) => knobs.find((x) => x.id === id)!.name
 /* 합격 기준. 지금 모습과, 불합격이면 어떻게 되어야 하는지를 말로 적어요 */
-function Checks({ c, hint = false }: { c: Cut; hint?: boolean }) {
+function Checks({ c, hint = false, all = false }: { c: Cut; hint?: boolean; all?: boolean }) {
   const rows = checks.map((x) => {
     const hit = c.flaws.find((f) => x.bad[f])
     return { ...x, hit: hit ? x.bad[hit]! : null }
@@ -285,7 +285,7 @@ function Checks({ c, hint = false }: { c: Cut; hint?: boolean }) {
             <span>{r.name}</span>
             <p>
               <b>{r.hit ? r.hit[0] : r.good}</b>
-              {r.hit && <em>{hint ? `먼저 볼 조건: ${r.hit[1].map(knobName).join(', ')}` : r.goal}</em>}
+              {(r.hit || all) && <em>{hint && r.hit ? `먼저 볼 조건: ${r.hit[1].map(knobName).join(', ')}` : r.why}</em>}
             </p>
             <strong>{r.hit ? '불합격' : '합격'}</strong>
           </li>
@@ -294,16 +294,19 @@ function Checks({ c, hint = false }: { c: Cut; hint?: boolean }) {
     </div>
   )
 }
-/* 원인 → 안에서 생긴 일 → 결과. 글 대신 세 칸으로 나눠 한눈에 */
-const Why = ({ title, list }: { title: string; list: Chain[] }) => (
+/* 원인 → 안에서 생긴 일 → 결과. 네 번째가 있으면 왜 그래야 하는지를 아래에 붙여요 */
+const Why = ({ title, list }: { title: string; list: (Chain | Fixed)[] }) => (
   <div className="etChain">
     <h4>{title}</h4>
     {list.map((x) => (
-      <ol key={x[0]}>
-        {x.map((t) => (
-          <li key={t}>{t}</li>
-        ))}
-      </ol>
+      <div key={x[0]}>
+        <ol>
+          {x.slice(0, 3).map((t) => (
+            <li key={t}>{t}</li>
+          ))}
+        </ol>
+        {x[3] && <p>{x[3]}</p>}
+      </div>
     ))}
   </div>
 )
@@ -406,7 +409,7 @@ function Tune({ at, done, pass, again }: { at: number; done: boolean; pass: () =
             )}
           </div>
         )}
-        {(s.kind !== 'try' || ready) && <Checks c={c} hint={s.kind === 'free'} />}
+        {(s.kind !== 'try' || ready) && <Checks c={c} hint={s.kind === 'free'} all={focus === 'check'} />}
       </div>
       <div className="etRight">
         <small>
@@ -488,75 +491,116 @@ function Tune({ at, done, pass, again }: { at: number; done: boolean; pass: () =
     </div>
   )
 }
-/* 2. 불량 5종 */
-function Flaws() {
-  const [at, go] = useState(0),
-    f = flaws[at]
+/* 이름표 · 굵은 핵심 · 짧은 이유. 굵은 글씨만 훑어도 뜻이 통해요 */
+const Facts = ({ list }: { list: Fact[] }) => (
+  <dl className="etFacts">
+    {list.map(([t, key, sub]) => (
+      <div key={t}>
+        <dt>{t}</dt>
+        <dd>
+          <b>{key}</b>
+          <span>{sub}</span>
+        </dd>
+      </div>
+    ))}
+  </dl>
+)
+/* 다음 쪽으로 넘어가면 맨 위부터 */
+function useTop<T extends HTMLElement>() {
+  const el = useRef<T>(null)
+  useEffect(() => {
+    el.current?.closest('.fab-lab-body,.gdBody')?.scrollTo(0, 0)
+  }, [])
+  return el
+}
+/* 2. 불량 5종: 그림으로 고르고, 한 번에 하나만 읽어요 */
+function Flaws({ at, go }: { at: number; go: (n: number) => void }) {
+  const f = flaws[at]
   return (
-    <div className="etGrid">
+    <div className="etGrid" ref={useTop<HTMLDivElement>()}>
       <div className="etLeft">
-        <Figure tag={f.name} sub="점선은 정상일 때의 모양">
+        <Figure tag={f.name} sub="점선은 합격한 모양">
           <Section k={full(f.knobs)} fine={f.fine} ghost mark={f.id} />
         </Figure>
-      </div>
-      <div className="etRight">
-        <small>불량 알아보기</small>
-        <h3>자주 만나는 불량 5가지</h3>
-        <div className="etList" role="group" aria-label="불량 고르기">
+        <div className="etPick" role="group" aria-label="불량 고르기">
           {flaws.map((x, i) => (
-            <div key={x.id}>
-              <button aria-pressed={i === at} onClick={() => go(i)}>
-                {x.name}
-              </button>
-              {i === at && (
-                <dl>
-                  <dt>모습</dt>
-                  <dd>{x.look}</dd>
-                  <dt>원인</dt>
-                  <dd>{x.why}</dd>
-                  <dt>먼저 할 일</dt>
-                  <dd>{x.fix}</dd>
-                </dl>
-              )}
-            </div>
+            <button key={x.id} aria-pressed={i === at} onClick={() => go(i)}>
+              <Section k={full(x.knobs)} fine={x.fine} crop label="" />
+              {x.short ?? x.name}
+            </button>
           ))}
         </div>
+      </div>
+      <div className="etRight">
+        <small>
+          불량 알아보기 {at + 1} / {flaws.length}
+        </small>
+        <h3>{f.name}</h3>
+        <p className="etMean">{f.mean}</p>
+        <p className="etWord">{f.word}</p>
+        <Facts list={f.facts} />
+      </div>
+    </div>
+  )
+}
+/* 그림만 보고 이름 맞히기 */
+function Match({ pass }: { pass: () => void }) {
+  const [n, next] = useState(0),
+    [miss, slip] = useState(-1)
+  const over = n >= match.asks.length,
+    want = match.asks[n],
+    found = match.asks.slice(0, n)
+  const pick = (i: number) => {
+    if (i !== want) return slip(i)
+    slip(-1)
+    next(n + 1)
+    if (n + 1 === match.asks.length) pass()
+  }
+  return (
+    <div className="etGrid" data-wide="" ref={useTop<HTMLDivElement>()}>
+      <div className="etRight">
+        <small>이름 맞히기 {Math.min(n + 1, flaws.length)} / {flaws.length}</small>
+        <h3>{over ? '다섯 가지를 모두 찾았어요' : `“${flaws[want].name}”은 어느 그림일까요?`}</h3>
+        <p role="status">{over ? '이제 그림만 봐도 무슨 불량인지 알 수 있어요.' : miss >= 0 ? `그건 ${flaws[miss].name}이에요. ${flaws[miss].mean}이에요.` : n ? `맞아요. ${flaws[found[n - 1]].mean}이에요.` : '그림을 눌러 보세요.'}</p>
+      </div>
+      <div className="etPick" data-big="" role="group" aria-label="그림 고르기">
+        {match.tiles.map((i) => (
+          <button key={i} disabled={found.includes(i)} data-miss={miss === i || undefined} onClick={() => pick(i)}>
+            <Section k={full(flaws[i].knobs)} fine={flaws[i].fine} crop mark={found.includes(i) ? flaws[i].id : undefined} label={found.includes(i) ? '' : flaws[i].mean} />
+            {found.includes(i) || miss === i ? flaws[i].name : <i aria-hidden="true">?</i>}
+          </button>
+        ))}
       </div>
     </div>
   )
 }
 /* 3. 측정: 같은 웨이퍼를 세 가지로 */
-function Measure() {
-  const [at, go] = useState(0),
-    t = tools[at]
+function Measure({ at, go }: { at: number; go: (n: number) => void }) {
+  const t = tools[at]
   return (
-    <div className="etGrid">
+    <div className="etGrid" ref={useTop<HTMLDivElement>()}>
       <div className="etLeft">
-        <Figure tag={t.name} sub={t.full} note={t.found}>
+        <Figure tag={t.name} sub={t.full}>
           <View tool={t.id} k={full(sample)} mark="bow" />
         </Figure>
-      </div>
-      <div className="etRight">
-        <small>측정하기</small>
-        <h3>같은 웨이퍼를 세 가지로 재 봐요</h3>
-        <p>이 웨이퍼에는 불량이 하나 숨어 있어요. 어디서 보이는지 찾아보세요.</p>
-        <div className="etList" role="group" aria-label="측정 고르기">
+        <div className="etPick" data-three="" role="group" aria-label="측정 고르기">
           {tools.map((x, i) => (
-            <div key={x.id}>
-              <button aria-pressed={i === at} onClick={() => go(i)}>
-                {x.name}
-              </button>
-              {i === at && (
-                <dl>
-                  <dt>알 수 있는 것</dt>
-                  <dd>{x.see}</dd>
-                  <dt>알기 어려운 것</dt>
-                  <dd>{x.miss}</dd>
-                </dl>
-              )}
-            </div>
+            <button key={x.id} aria-pressed={i === at} onClick={() => go(i)}>
+              <View tool={x.id} k={full(sample)} />
+              {x.name}
+              <span>{x.ask}</span>
+            </button>
           ))}
         </div>
+      </div>
+      <div className="etRight">
+        <small>
+          측정하기 {at + 1} / {tools.length}
+        </small>
+        <h3>{t.name}</h3>
+        <p className="etMean">{t.mean}</p>
+        <p className="etWord">{t.word}</p>
+        <Facts list={t.facts} />
       </div>
     </div>
   )
@@ -707,6 +751,15 @@ export function useEtchLab(page: number, go: (n: number) => void) {
   const { marks, text, tune } = saved,
     [done, hit] = useState(false),
     step = page === 0 ? steps[tune] : null
+  /* 불량 5종 + 이름 맞히기, 측정 3종은 한 쪽에 하나씩 */
+  const [spot, seek] = useState({ page: 0, at: 0 }),
+    sub = spot.page === page ? spot.at : 0,
+    subs = page === 1 ? flaws.length + 1 : page === 2 ? tools.length : 1,
+    matching = page === 1 && sub === flaws.length
+  const jump = (at: number) => {
+    hit(false)
+    seek({ page, at })
+  }
   const n = page - 3,
     solving = n >= 0 && n < cases.length,
     m = solving ? marks[n] : null
@@ -717,13 +770,13 @@ export function useEtchLab(page: number, go: (n: number) => void) {
     save({ tune: t })
   }
   /* 아직 못 한 과제는 건너뛸 수 있어요. 이때 단추는 회색이에요 */
-  const quiet = !!step && (step.kind === 'try' || step.kind === 'find') && !done
+  const quiet = ((!!step && (step.kind === 'try' || step.kind === 'find')) || matching) && !done
   const after = step && steps[tune + 1]
   return {
     ready,
     quiet,
-    next: () => (m && m.step < 3 ? ready && put({ ...m, step: m.step + 1 }) : step && after ? turn(tune + 1) : go(page + 1)),
-    back: () => (m && m.step > 0 ? put({ ...m, step: m.step - 1 }) : step && tune > 0 ? turn(tune - 1) : go(page - 1)),
+    next: () => (m && m.step < 3 ? ready && put({ ...m, step: m.step + 1 }) : step && after ? turn(tune + 1) : sub < subs - 1 ? jump(sub + 1) : go(page + 1)),
+    back: () => (m && m.step > 0 ? put({ ...m, step: m.step - 1 }) : step && tune > 0 ? turn(tune - 1) : sub > 0 ? jump(sub - 1) : go(page - 1)),
     label: quiet
       ? '건너뛰기'
       : step && after
@@ -731,7 +784,13 @@ export function useEtchLab(page: number, go: (n: number) => void) {
           ? { intro: '다음', try: '다음 조건', find: '다음 문제', free: '' }[step.kind]
           : { intro: '다음', try: '조건 알아보기', find: '합격 조건 찾기', free: '마무리' }[after.kind]
         : !m
-          ? ['불량 알아보기', '측정하기', '문제 풀기'][page]
+          ? page === 1 && !matching
+            ? sub < flaws.length - 1
+              ? '다음 불량'
+              : '이름 맞히기'
+            : page === 2 && sub < subs - 1
+              ? '다음 측정'
+              : ['불량 알아보기', '측정하기', '문제 풀기'][page]
           : m.step < 2
             ? '다음'
             : m.step === 2
@@ -742,8 +801,9 @@ export function useEtchLab(page: number, go: (n: number) => void) {
     node: (
       <div className="etLab">
         {page === 0 && <Tune key={tune} at={tune} done={done} pass={() => hit(true)} again={() => turn(0)} />}
-        {page === 1 && <Flaws />}
-        {page === 2 && <Measure />}
+        {page === 1 && !matching && <Flaws key={sub} at={sub} go={jump} />}
+        {matching && <Match pass={() => hit(true)} />}
+        {page === 2 && <Measure key={sub} at={sub} go={jump} />}
         {m && <Solve key={n} n={n} mark={m} pick={(o) => put({ ...m, picks: m.picks.map((x, i) => (i === m.step ? o : x)) })} />}
         {page === etchPages.length - 1 && <Wrap text={text} write={(t) => save({ text: t })} />}
       </div>
@@ -817,3 +877,5 @@ export function TuneTask({ start, fine, limit, value, locked, onChange }: { star
     </div>
   )
 }
+/** 퀴즈의 그림 보기 하나 */
+export const HolePic = ({ k, fine, label }: { k: Partial<Knobs>; fine?: number; label: string }) => <Section k={full(k)} fine={fine} crop label={label} />

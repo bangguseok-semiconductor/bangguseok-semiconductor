@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { base, etch, filmOf, glow, moves, results, windowOf, type Knobs } from '../../src/fabscope/etch/model.ts'
-import { cases, checks, flaws, steps, knobs, sample, tools } from '../../src/fabscope/etch/course.ts'
-import { etchQuiz } from '../../src/fabscope/etch/quiz.ts'
+import { cases, checks, flaws, match, steps, knobs, sample, tools } from '../../src/fabscope/etch/course.ts'
+import { ETCH_SETS, etchQuiz, etchSet } from '../../src/fabscope/etch/quiz.ts'
 const at = (k: Partial<Knobs>, fine = 1) => etch({ ...base, ...k }, fine)
 const zero = at({})
 test('식각 중급: 기준 조건은 불량이 없고, 결과 다섯 가지가 모두 기준이에요', () => {
@@ -137,4 +137,27 @@ test('식각 중급: 합격 조건 찾기는 보여 준 조건만으로 풀리�
   /* 답이 아닌 보기의 설명도 그림과 맞아요 */
   assert.ok(at({ p: 2 }).flaws.includes('undercut') && at({ o: 1 }).flaws.includes('bow') && at({ t: 2 }).flaws.includes('silicon'))
   assert.ok(at({ p: 2, t: -1 }).flaws.includes('undercut') && at({ b: -1, o: -1 }).narrow < 1 && !at({ b: -1, o: -1 }).flaws.includes('bow'))
+})
+
+test('식각 퀴즈: 10문제씩 세 묶음이면 모든 문제가 나오고, 한 묶음 안에서 겹치지 않아요', () => {
+  const sets = Array.from({ length: ETCH_SETS }, (_, n) => etchSet(n))
+  for (const s of sets) {
+    assert.equal(s.length, 10)
+    assert.equal(new Set(s.map((q) => q.q)).size, 10)
+  }
+  assert.equal(new Set(sets.flat().map((q) => q.q)).size, [1, 2, 3].flatMap((l) => etchQuiz[l as 1]).length)
+  /* 그림 보기: 이름과 그림의 불량이 같아요 */
+  for (const q of etchQuiz[1]) if (q.kind === 'choice' && q.pics) {
+    assert.equal(q.pics.length, q.options.length)
+    q.options.forEach((name, i) => {
+      const got = at(q.pics![i].knobs, q.pics![i].fine).flaws, f = flaws.find((x) => x.name === name)
+      if (f) assert.ok(got.includes(f.id), name)
+      else assert.deepEqual(got, [], name)
+    })
+  }
+})
+test('식각 중급: 이름 맞히기는 다섯 불량을 한 번씩 묻고, 한 줄 뜻과 핵심이 모두 있어요', () => {
+  for (const list of [match.tiles, match.asks]) assert.deepEqual([...list].sort(), [0, 1, 2, 3, 4])
+  for (const f of flaws) assert.ok(f.mean.endsWith('모양') && f.word && f.facts.length === 3, f.name)
+  for (const k of knobs) for (const x of [k.raised, k.lowered]) if (x) assert.equal(x.length, 4)
 })

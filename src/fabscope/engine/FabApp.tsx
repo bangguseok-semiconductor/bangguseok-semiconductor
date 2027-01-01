@@ -357,11 +357,6 @@ export function App({ start, onExit, onDiagnosis }: AppProps) {
       patch({ play: false, cycle: undefined, cut: false, xray: false, exploded: 1, removed: [] })
     },
     part: (part) => patch({ part }),
-    detach: (n) =>
-      patch({
-        removed: v.removed.includes(n) ? v.removed.filter((x) => x !== n) : v.removed.concat(n),
-      }),
-    assemble: () => patch({ removed: [] }),
     process: (k) => select(order[k], true),
     cycle: () => {
       if (v.cycle !== undefined) return patch({ cycle: undefined })

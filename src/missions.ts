@@ -1,28 +1,19 @@
-import {etchQuiz,type EtchFig} from './fabscope/etch/quiz';
+import {etchSet,ETCH_SETS,type EtchFig} from './fabscope/etch/quiz';
 import type {Knobs} from './fabscope/etch/model';
 import {fabLessons,fabLessonIds,type FabLessonId} from './fabscope/fabLessons';
 import {waferConcepts,ffuConcepts,cleanroomConcepts,gowningConcepts} from './conceptTopics';
 
 /* 퀴즈 미션 문제 은행.
    - choice: 하나 고르기 · order: 카드를 올바른 순서로 놓기
-   - 레벨 1은 앞의 3문제, 레벨 2는 5문제, 레벨 3은 전체를 풀어요. 식각은 레벨마다 다른 문제예요.
+   - 레벨은 고르지 않아요. 그 공정의 문제를 쉬운 것부터 풀어요. 식각은 10문제씩 세 묶음이에요.
    - 공정 수율 = 맞힌 문제 / 전체 문제. 목표는 95%예요. */
 export type MissionQ=
- |{kind:'choice';q:string;sub?:string;fig?:EtchFig;options:string[];answer:number;why:string}
+ |{kind:'choice';q:string;sub?:string;fig?:EtchFig;/** 보기를 그림으로. 이름(options)은 정답을 확인한 뒤에 보여요 */pics?:{knobs:Partial<Knobs>;fine?:number}[];options:string[];answer:number;why:string}
  |{kind:'order';q:string;sub?:string;items:string[];why:string}
  /* 직접 맞추기: start에서 시작해 limit칸 안에서 불량을 없애면 정답. sample은 예시 답이에요 */
  |{kind:'tune';q:string;sub?:string;start:Partial<Knobs>;fine?:number;limit:number;sample:Partial<Knobs>;why:string};
 export type MissionLesson=FabLessonId|'photo'|'ffu'|'gown'|'gowning'|'mosfet'|'rie'|'circuit';
 export const TARGET_YIELD=95;
-/* 미션을 보내는 곳 이름(예: 협력 기업명). 실제 기업 이름은 사용 허락을 받은 경우에만 넣어 주세요. 비우면 '긴급 미션 도착!'만 보여요. */
-export const MISSION_ISSUER='';
-/* 레벨마다 미션 이야기가 달라져요: 첫 출근 → 라인 점검 → 수율 회복 */
-export const levels=[
- {id:1,name:'Level 1',label:'입문',count:3,alert:'새 미션 도착!',title:'첫 출근 미션',brief:'신입 공정 엔지니어로 첫 출근한 날이에요.\n기본 개념 문제로 라인을 한 바퀴 점검해 보세요.'},
- {id:2,name:'Level 2',label:'기본',count:5,alert:'점검 요청 도착!',title:'라인 점검 미션',brief:'생산 라인에서 이상 신호가 감지됐어요.\n공정 미션을 해결해서 수율을 지켜 내세요.'},
- {id:3,name:'Level 3',label:'심화',count:Infinity,alert:'긴급 미션 도착!',title:'수율 회복 미션',brief:'수율이 급격히 떨어졌어요!\n모든 공정 미션을 해결해 라인을 정상으로 되돌리세요.'},
-] as const;
-
 const fromConcept=(t:typeof waferConcepts[number]):MissionQ=>({kind:'choice',q:t.question.prompt,sub:t.title,options:t.question.options,answer:t.question.answer,why:t.question.explanation});
 /* 개념 문제 사이사이에 순서 문제를 섞어 둬요 */
 const mix=(choices:MissionQ[],orders:MissionQ[])=>{const out:MissionQ[]=[];let o=0;choices.forEach((c,i)=>{out.push(c);if(i%2===0&&o<orders.length)out.push(orders[o++])});while(o<orders.length)out.push(orders[o++]);return out};
@@ -73,8 +64,8 @@ const gownBank=mix([...gowningConcepts.map(fromConcept),...cleanroomConcepts.map
 banks.gown=gownBank;banks.gowning=gownBank;
 
 export const missionNames:Record<MissionLesson,string>={...(Object.fromEntries(fabLessonIds.map(id=>[id,fabLessons[id].title])) as Record<FabLessonId,string>),rie:'식각 장비 · RIE',circuit:'전기 · 논리 기초',photo:'제3공정 · 포토',ffu:'FFU 장비 탐색',gown:'클린룸 복장 탐색',gowning:'클린룸 착의 체험',mosfet:'MOSFET 설계 기초'};
-export function missionQuestions(lesson:MissionLesson,level:1|2|3){if(lesson==='etch')return etchQuiz[level];const all=banks[lesson];const n=levels.find(l=>l.id===level)!.count;return all.slice(0,Math.min(all.length,n))}
-export const bankSize=(lesson:MissionLesson)=>lesson==='etch'?etchQuiz[1].length+etchQuiz[2].length+etchQuiz[3].length:banks[lesson].length;
+export const missionSets=(lesson:MissionLesson)=>lesson==='etch'?ETCH_SETS:1;
+export const missionQuestions=(lesson:MissionLesson,set=0)=>lesson==='etch'?etchSet(set):banks[lesson];
 
 /* 결과 기록 — 워크스페이스 '학습 기록'에 나타나요 */
 export type MissionResult={id:string;lesson:MissionLesson;level:number;total:number;correct:number;wrong:number;yield:number;date:string};

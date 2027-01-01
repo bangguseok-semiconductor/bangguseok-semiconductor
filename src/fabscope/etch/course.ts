@@ -2,6 +2,8 @@ import type { Flaw, Knob, Knobs } from './model.ts'
 /* 식각 중급의 글. 모든 문장은 model.ts가 그리는 그림과 같은 방향이어야 해요(tests/fabscope/etch.test.ts) */
 /** 원인 → 안에서 생긴 일 → 결과 */
 export type Chain = [cause: string, inside: string, result: string]
+/** 고친 이유에는 왜 그래야 하는지(회로에 좋은 점)를 한 줄 더 */
+export type Fixed = [...Chain, good: string]
 type Pair = [good: string, bad: string]
 export type KnobText = {
   id: Knob
@@ -16,8 +18,8 @@ export type KnobText = {
   high: Pair
   so: string
   /** 불합격을 고쳤을 때의 이유 */
-  raised?: Chain
-  lowered?: Chain
+  raised?: Fixed
+  lowered?: Fixed
 }
 const step5 = ['아주 낮음', '낮음', '기준', '높음', '아주 높음']
 export const knobs: KnobText[] = [
@@ -28,7 +30,7 @@ export const knobs: KnobText[] = [
     low: ['벽이 곧아요', '반응할 기체가 적어 느려요'],
     high: ['기체가 많아 조금 빨라요', '이온이 흩어져 벽이 파여요'],
     so: '곧게 뚫으려면 압력을 낮게 둬요. 대신 너무 느려지지 않는지 함께 봐요.',
-    lowered: ['압력을 낮췄어요', '이온이 곧게 내려와요', '벽 위쪽이 곧아졌어요'],
+    lowered: ['압력을 낮췄어요', '이온이 곧게 내려와요', '벽 위쪽이 곧아졌어요', '벽이 곧아야 옆 구멍과 붙지 않아요.'],
   },
   {
     id: 's', name: '소스 파워', what: '플라즈마를 얼마나 진하게 만들지 정하는 전력이에요.', ends: ['낮음', '높음'], words: step5,
@@ -45,8 +47,8 @@ export const knobs: KnobText[] = [
     low: ['감광막과 실리콘이 덜 닳아요', '덜 뚫리고 벽 위쪽이 파여요'],
     high: ['곧고 빠르게 뚫려요', '감광막과 실리콘도 깎여요'],
     so: '바닥까지 뚫릴 만큼만 높이고, 그보다 더 높이지 않아요.',
-    raised: ['바이어스를 높였어요', '이온이 바닥까지 닿아요', '작은 구멍도 뚫렸어요'],
-    lowered: ['바이어스를 낮췄어요', '이온이 덜 세게 부딪혀요', '실리콘이 덜 깎였어요'],
+    raised: ['바이어스를 높였어요', '이온이 바닥까지 닿아요', '작은 구멍도 뚫렸어요', '바닥까지 뚫려야 금속이 아래 실리콘과 이어져요.'],
+    lowered: ['바이어스를 낮췄어요', '이온이 덜 세게 부딪혀요', '실리콘이 덜 깎였어요', '실리콘이 멀쩡해야 전류가 새지 않아요.'],
   },
   {
     id: 'o', name: '산소 양', what: '산화막은 불소·탄소 가스가 깎아요. 산소는 함께 섞어서 옆벽 보호막의 두께를 맞춰요.', ends: ['적음', '많음'],
@@ -56,7 +58,7 @@ export const knobs: KnobText[] = [
     low: ['보호막이 실리콘을 지켜요', '너무 쌓이면 식각이 멈춰요'],
     high: ['바닥이 막히지 않아요', '벽이 불룩해지고 실리콘도 깎여요'],
     so: '깎는 일은 불소·탄소 가스가 해요. 산소는 바닥이 막히지 않고 벽도 지켜질 만큼만 섞어요.',
-    lowered: ['산소를 줄였어요', '보호막이 다시 두꺼워져요', '벽이 곧고 실리콘도 지켜져요'],
+    lowered: ['산소를 줄였어요', '보호막이 다시 두꺼워져요', '벽이 곧고 실리콘도 지켜져요', '벽이 곧아야 금속이 빈틈없이 채워져요.'],
   },
   {
     id: 't', name: '시간', what: '플라즈마를 켜고 깎는 시간이에요.', ends: ['짧음', '긺'],
@@ -66,7 +68,7 @@ export const knobs: KnobText[] = [
     low: ['실리콘이 깎이지 않아요', '바닥에 산화막이 남아요'],
     high: ['작은 구멍까지 확실히 뚫려요', '뚫린 뒤 실리콘이 깎여요'],
     so: '다 뚫린 때를 확인하고, 조금만 더 깎은 뒤 멈춰요.',
-    raised: ['시간을 늘렸어요', '산화막을 끝까지 깎았어요', '구멍이 모두 뚫렸어요'],
+    raised: ['시간을 늘렸어요', '산화막을 끝까지 깎았어요', '구멍이 모두 뚫렸어요', '바닥까지 뚫려야 금속이 아래 실리콘과 이어져요.'],
   },
 ]
 /* 조건 바꾸기의 순서: 배우는 방법 → 조건 하나씩 알아보기 → 합격 조건 찾기 → 다섯 조건 함께.
@@ -78,8 +80,8 @@ export type Step =
   | { kind: 'find'; start: Partial<Knobs>; show: Knob[]; ask: string; options: [text: string, why: string][]; answer: number; fix: string; done: string }
   | { kind: 'free'; ask: string; body: string }
 export const steps: Step[] = [
-  { kind: 'intro', focus: 'shape', ask: '무엇을 배우나요?', body: '식각 조건을 바꾸면 구멍 모양이 왜 달라지는지 배워요. 목표는 산화막만 곧게 뚫고, 아래 실리콘은 남기는 거예요.' },
-  { kind: 'intro', focus: 'check', ask: '맞는 값은 어떻게 알까요?', body: '외워야 하는 정답 숫자는 없어요. 네 가지 기준이 모두 합격이면 그 조건이 맞는 값이에요.' },
+  { kind: 'intro', focus: 'shape', ask: '무엇을 배우나요?', body: '조건을 바꾸면 구멍 모양이 왜 달라지는지 배워요. 이 구멍에는 금속을 채워서, 위쪽 회로와 아래 실리콘을 잇는 전기 통로를 만들어요.' },
+  { kind: 'intro', focus: 'check', ask: '맞는 값은 어떻게 알까요?', body: '외워야 하는 정답 숫자는 없어요. 전기 통로가 잘 만들어질 모양이면 합격이에요. 네 가지를 봐요.' },
   { kind: 'intro', focus: 'board', ask: '이 순서로 찾아요', body: '그림은 불합격한 예시예요.', list: ['어디가 불합격인지 봐요', '원인이 되는 조건을 골라요', '그 조건을 고치고, 왜 나아졌는지 확인해요'] },
   { kind: 'try', knob: 'p', to: 2, ask: '압력을 높이면 벽은 어떻게 될까요?', guess: ['옆으로 파여요', '더 곧아져요'], right: 0, go: '+ 를 눌러 압력을 끝까지 높여 보세요.' },
   { kind: 'try', knob: 's', to: 2, ask: '소스 파워를 높이면 실리콘은 어떻게 될까요?', guess: ['그대로 남아요', '함께 깎여요'], right: 1, go: '+ 를 눌러 소스 파워를 끝까지 높여 보세요.' },
@@ -116,24 +118,53 @@ export const steps: Step[] = [
   { kind: 'free', ask: '다섯 조건을 함께 바꿔 보세요', body: '조건끼리 서로 영향을 줘요. 하나를 바꾸면 다른 조건의 합격 범위도 달라지는지 보세요. 현장에서는 실험 계획(DOE)을 세워 이 범위를 찾아요.' },
 ]
 /** 합격 기준 네 가지. 불합격이면 무엇이 문제인지와 먼저 볼 조건을 알려 줘요 */
-export const checks: { name: string; good: string; goal: string; bad: Partial<Record<Flaw, [state: string, look: Knob[]]>> }[] = [
-  { name: '구멍 깊이', good: '모두 뚫림', goal: '모두 뚫려야 해요', bad: { under: ['덜 뚫림', ['t', 's']], arde: ['작은 구멍이 남음', ['p', 'b']] } },
-  { name: '벽 위쪽', good: '곧음', goal: '곧아야 해요', bad: { undercut: ['옆으로 파임', ['p', 'b']] } },
-  { name: '벽 가운데', good: '곧음', goal: '곧아야 해요', bad: { bow: ['불룩함', ['o']] } },
-  { name: '아래 실리콘', good: '거의 그대로', goal: '남아 있어야 해요', bad: { silicon: ['깎임', ['b', 't']] } },
+export const checks: { name: string; good: string; why: string; bad: Partial<Record<Flaw, [state: string, look: Knob[]]>> }[] = [
+  { name: '구멍 깊이', good: '모두 뚫림', why: '덜 뚫리면 금속이 실리콘에 닿지 못해요', bad: { under: ['덜 뚫림', ['t', 's']], arde: ['작은 구멍이 남음', ['p', 'b']] } },
+  { name: '벽 위쪽', good: '곧음', why: '파이면 옆 구멍과 붙을 수 있어요', bad: { undercut: ['옆으로 파임', ['p', 'b']] } },
+  { name: '벽 가운데', good: '곧음', why: '불룩하면 금속 속이 비어요', bad: { bow: ['불룩함', ['o']] } },
+  { name: '아래 실리콘', good: '거의 그대로', why: '깎이면 전류가 샐 수 있어요', bad: { silicon: ['깎임', ['b', 't']] } },
 ]
-export const flaws: { id: Flaw; name: string; knobs: Partial<Knobs>; fine?: number; look: string; why: string; fix: string }[] = [
-  { id: 'under', name: '덜 뚫림', knobs: { t: -2 }, look: '구멍 바닥에 산화막이 남아 있어요.', why: '시간이 짧거나 식각 속도가 느렸어요.', fix: '식각이 끝난 시점을 확인하고 시간을 늘려요.' },
-  { id: 'undercut', name: '언더컷', knobs: { p: 2 }, look: '감광막 바로 아래가 옆으로 파였어요.', why: '압력이 높아 이온의 방향이 흩어졌어요.', fix: '압력을 낮춰 이온이 곧게 내려오게 해요.' },
-  { id: 'bow', name: '보잉', knobs: { o: 1.5 }, look: '입구는 멀쩡한데 벽 가운데가 불룩해요.', why: '산소가 많아 옆벽 보호막이 얇아졌어요.', fix: '산소를 줄여 보호막을 되살려요.' },
-  { id: 'silicon', name: '아래층 깎임', knobs: { b: 2 }, look: '뚫린 뒤 아래 실리콘까지 파였어요.', why: '바이어스가 세서 선택비가 낮아졌어요.', fix: '바이어스를 낮추고 종점에 맞춰 멈춰요.' },
-  { id: 'arde', name: '작은 구멍만 덜 뚫림', knobs: {}, fine: 1.9, look: '큰 구멍은 뚫렸는데 작은 구멍은 남았어요.', why: '좁은 구멍 바닥에는 이온과 반응 입자가 덜 닿아요. 이 현상을 ARDE라고 해요.', fix: '압력을 조금 낮춰 바닥까지 잘 닿게 해요.' },
+/** 이름표와 굵은 핵심, 그 아래 짧은 이유 */
+export type Fact = [label: string, key: string, sub: string]
+/** mean은 한 줄 뜻('…모양'으로 끝나요), word는 이름을 기억하는 법 */
+export const flaws: { id: Flaw; name: string; short?: string; knobs: Partial<Knobs>; fine?: number; mean: string; word: string; facts: Fact[] }[] = [
+  {
+    id: 'under', name: '덜 뚫림', knobs: { t: -2 }, mean: '바닥까지 못 뚫고 멈춘 모양', word: '현장에서는 언더 에치(under etch)라고도 해요. 덜(under) 깎았다는 뜻이에요.',
+    facts: [['원인', '시간이 짧았어요', '산화막을 다 깎기 전에 멈췄어요'], ['먼저 할 일', '시간을 늘려요', '식각이 끝난 때부터 확인해요'], ['그대로 두면', '위아래가 끊겨요', '금속이 실리콘에 닿지 못해요']],
+  },
+  {
+    id: 'undercut', name: '언더컷', knobs: { p: 2 }, mean: '감광막 바로 아래가 옆으로 파인 모양', word: '아래(under)가 깎였다(cut)는 뜻이에요.',
+    facts: [['원인', '압력이 높았어요', '이온의 방향이 흩어졌어요'], ['먼저 할 일', '압력을 낮춰요', '이온이 곧게 내려와요'], ['그대로 두면', '옆 구멍과 붙어요', '떨어져 있어야 할 회로가 이어져요']],
+  },
+  {
+    id: 'bow', name: '보잉', knobs: { o: 1.5 }, mean: '입구는 멀쩡한데 벽 가운데가 불룩한 모양', word: '활(bow)처럼 휘었다는 뜻이에요.',
+    facts: [['원인', '산소가 많았어요', '옆벽 보호막이 얇아졌어요'], ['먼저 할 일', '산소를 줄여요', '보호막이 다시 벽을 지켜요'], ['그대로 두면', '속에 빈틈이 생겨요', '금속을 채울 때 가운데가 비어요']],
+  },
+  {
+    id: 'silicon', name: '아래층 깎임', knobs: { b: 2 }, mean: '뚫린 뒤 아래 실리콘까지 파인 모양', word: '리세스(recess)라고도 해요. 움푹 들어갔다는 뜻이에요.',
+    facts: [['원인', '바이어스가 높았어요', '이온이 세서 실리콘도 깎였어요'], ['먼저 할 일', '바이어스를 낮춰요', '다 뚫린 때에 맞춰 멈춰요'], ['그대로 두면', '전류가 샐 수 있어요', '전기가 흐르는 자리가 다쳐요']],
+  },
+  {
+    id: 'arde', name: '작은 구멍만 덜 뚫림', short: '작은 구멍만', knobs: {}, fine: 1.9, mean: '큰 구멍은 뚫렸는데 작은 구멍만 남은 모양', word: 'ARDE라고 해요. 좁고 깊은 구멍일수록 느리게 깎인다는 뜻이에요.',
+    facts: [['원인', '구멍이 좁았어요', '이온과 반응 입자가 바닥에 덜 닿아요'], ['먼저 할 일', '압력을 조금 낮춰요', '좁은 바닥까지 더 잘 닿아요'], ['그대로 두면', '작은 구멍만 끊겨요', '큰 구멍은 정상이라 놓치기 쉬워요']],
+  },
 ]
+/** 이름 맞히기: 그림을 놓는 차례와 묻는 차례(flaws의 번호) */
+export const match = { tiles: [3, 1, 4, 0, 2], asks: [2, 0, 1, 4, 3] }
 export type Tool = 'oes' | 'cd' | 'sem'
-export const tools: { id: Tool; name: string; full: string; see: string; miss: string; found: string }[] = [
-  { id: 'oes', name: 'OES', full: '플라즈마 빛을 읽는 장치', see: '산화막이 언제 다 깎였는지 알아요. 이 시점을 종점이라고 해요.', miss: '구멍의 폭과 모양은 몰라요.', found: '빛이 제때 떨어졌어요. 구멍은 뚫렸어요.' },
-  { id: 'cd', name: 'CD-SEM', full: '위에서 폭을 재는 전자현미경', see: '웨이퍼를 자르지 않고 구멍의 폭을 재요. 이 폭을 선폭(CD)이라고 해요.', miss: '옆벽 모양과 깊이는 알기 어려워요.', found: '윗폭은 기준과 거의 같아요. 이것만 보면 정상이에요.' },
-  { id: 'sem', name: '단면 SEM', full: '잘라서 옆을 보는 전자현미경', see: '깊이와 옆벽 모양이 그대로 보여요.', miss: '자른 웨이퍼는 다시 쓸 수 없어요.', found: '벽 가운데가 불룩해요. 잘라 보고서야 보잉을 찾았어요.' },
+export const tools: { id: Tool; name: string; full: string; ask: string; mean: string; word: string; facts: Fact[] }[] = [
+  {
+    id: 'oes', name: 'OES', full: '플라즈마 빛을 읽는 장치', ask: '언제 끝났나', mean: '다 깎인 때를 빛으로 알아요', word: 'O는 Optical, 빛이에요. 산화막이 다 깎이면 플라즈마 빛이 달라져요.',
+    facts: [['좋은 점', '끝난 때를 바로 알아요', '이때를 종점이라고 해요'], ['아쉬운 점', '폭과 모양은 몰라요', '웨이퍼 전체를 합친 신호예요'], ['이 웨이퍼는', '이상 없음', '빛이 제때 떨어졌어요']],
+  },
+  {
+    id: 'cd', name: 'CD-SEM', full: '위에서 폭을 재는 전자현미경', ask: '얼마나 넓나', mean: '위에서 구멍의 폭을 재요', word: 'CD는 꼭 맞춰야 하는 폭, 선폭이에요.',
+    facts: [['좋은 점', '자르지 않고 재요', '웨이퍼를 계속 쓸 수 있어요'], ['아쉬운 점', '속은 안 보여요', '깊이와 옆벽 모양은 알기 어려워요'], ['이 웨이퍼는', '이상 없음', '윗폭이 기준과 거의 같아요']],
+  },
+  {
+    id: 'sem', name: '단면 SEM', full: '잘라서 옆을 보는 전자현미경', ask: '어떤 모양인가', mean: '잘라서 구멍 속 모양을 봐요', word: '단면은 잘라서 본 옆모습이에요.',
+    facts: [['좋은 점', '속이 그대로 보여요', '깊이와 옆벽 모양을 알아요'], ['아쉬운 점', '웨이퍼를 잘라야 해요', '자른 웨이퍼는 다시 못 써요'], ['이 웨이퍼는', '보잉 발견!', '잘라 보고서야 벽이 불룩한 걸 찾았어요']],
+  },
 ]
 /** 측정 장면에서 함께 재 보는 웨이퍼 */
 export const sample: Partial<Knobs> = { o: 1 }

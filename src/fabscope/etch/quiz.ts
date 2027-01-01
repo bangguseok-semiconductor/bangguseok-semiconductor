@@ -1,11 +1,14 @@
 import type { MissionQ } from '../../missions'
 import type { Knobs } from './model.ts'
 import type { Tool } from './course.ts'
-/* 식각 퀴즈. 레벨마다 문제가 달라요: 입문은 개념, 기본은 그림 읽기와 계산, 심화는 상황 판단과 직접 맞추기.
+/* 식각 퀴즈. 1은 개념, 2는 그림 읽기와 계산, 3은 상황 판단과 직접 맞추기예요.
+   학생은 레벨을 고르지 않아요. 한 번에 10문제씩, 쉬운 것부터 어려운 것 순서로 나와요(etchSet).
    계산 문제의 숫자는 모두 교육용 값이에요 */
 export type EtchFig = { tool: Tool; knobs: Partial<Knobs>; fine?: number } | { table: string[][] }
 export const etchQuiz: Record<1 | 2 | 3, MissionQ[]> = {
   1: [
+    { kind: 'choice', q: '합격한 구멍은 어느 것일까요?', pics: [{ knobs: { p: 2 } }, { knobs: { t: -2 } }, { knobs: {} }, { knobs: { o: 1.5 } }], options: ['언더컷', '덜 뚫림', '합격', '보잉'], answer: 2, why: '산화막은 바닥까지 뚫리고, 벽은 곧고, 아래 실리콘은 거의 그대로여야 해요. 그래야 금속을 빈틈없이 채워 전기 통로를 만들 수 있어요.' },
+    { kind: 'choice', q: '보잉은 어느 그림일까요?', pics: [{ knobs: { o: 1.5 } }, { knobs: { p: 2 } }, { knobs: { b: 2 } }, { knobs: { t: -2 } }], options: ['보잉', '언더컷', '아래층 깎임', '덜 뚫림'], answer: 0, why: '보잉은 활(bow)처럼 벽 가운데가 불룩해요. 언더컷은 감광막 바로 아래가 파여요.' },
     { kind: 'choice', q: '소스 파워와 바이어스 파워의 역할을 바르게 짝지은 것은?', options: ['소스는 이온을 끌어당기고, 바이어스는 플라즈마를 만들어요', '소스는 플라즈마를 만들고, 바이어스는 이온을 끌어당겨요', '소스는 압력을 맞추고, 바이어스는 웨이퍼를 식혀요'], answer: 1, why: '소스 파워는 플라즈마의 진하기를, 바이어스 파워는 이온이 웨이퍼에 부딪히는 세기를 정해요.' },
     { kind: 'order', q: '식각 챔버 안의 장면을 순서대로 놓아 보세요.', items: ['척 안착', '가스 안정화', '소스 RF', '바이어스 식각', 'RF 종료 · 배기'], why: '웨이퍼를 고정하고 가스를 채운 뒤 플라즈마를 켜서 깎고, 마지막에 배기해요.' },
     { kind: 'choice', q: '“선택비가 높다”는 무슨 뜻일까요?', options: ['웨이퍼 가운데와 가장자리가 고르게 깎여요', '아래로만 깎이고 옆으로는 안 깎여요', '깎을 막은 잘 깎이고 지킬 막은 덜 깎여요'], answer: 2, why: '선택비는 두 막이 깎이는 속도의 비율이에요. 첫 번째는 균일도, 두 번째는 이방성에 대한 설명이에요.' },
@@ -34,4 +37,10 @@ export const etchQuiz: Record<1 | 2 | 3, MissionQ[]> = {
     { kind: 'choice', q: '웨이퍼 가장자리 구멍에만 산화막이 남았어요. 먼저 비교할 것은?', options: ['감광막을 바른 날짜와 식각한 날짜', '큰 구멍과 작은 구멍의 폭', '가운데와 가장자리의 식각 속도'], answer: 2, why: '위치에 따라 다르다면 균일도 문제부터 봐요. 가운데와 가장자리의 속도 차이를 확인해요.' },
     { kind: 'tune', q: '불량이 두 가지예요. 두 칸 안에서 모두 없애 보세요.', start: { o: 1, t: -1 }, limit: 2, sample: { o: 0, t: 0 }, why: '벽이 불룩한 것은 산소를 줄여서, 덜 뚫린 것은 시간을 늘려서 고쳐요. 불량마다 원인이 달라요.' },
   ],
+}
+/** 한 번에 10문제: 개념 4 → 그림·계산 3 → 상황 3. 세 번이면 모든 문제가 한 번씩은 나와요 */
+export const ETCH_SETS = 3
+export function etchSet(n: number): MissionQ[] {
+  const take = (list: MissionQ[], size: number) => Array.from({ length: size }, (_, i) => list[(n * size + i) % list.length])
+  return [...take(etchQuiz[1], 4), ...take(etchQuiz[2], 3), ...take(etchQuiz[3], 3)]
 }

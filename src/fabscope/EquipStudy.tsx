@@ -77,8 +77,8 @@ export default function EquipStudy({equip:e,profile,menu,hidden,onQuiz}:{equip:E
  if(!looked.has(e.id))looked.set(e.id,new Set());const seen=looked.get(e.id)!;if(e.part)seen.add(e.part);
  const count=core.filter(n=>seen.has(n)).length,here=core.indexOf(e.part),next=here>=0&&here<core.length-1?core[here+1]:core.find(n=>!seen.has(n)),all=core.length>0&&count===core.length&&!(here>=0&&here<core.length-1);
  const toParts=()=>{setTab('parts');setPlaying(false);if(tab!=='parts')act.explode()},toSteps=()=>{if(tab==='steps')return;setTab('steps');start(lesson!.steps.findIndex(s=>s.kind==='in'))};
- const row=(n:string,i:number)=>{const on=e.part===n,off=e.removed.includes(n),text=(lesson&&e.acts?partRole(lesson.k,n):'')||e.note;return <li key={n} data-on={on||undefined}><button type="button" aria-pressed={on} onClick={()=>act.part(on?'':n)}>{i>0&&<i aria-label={seen.has(n)?`${i}번, 봤어요`:`${i}번`}>{seen.has(n)&&!on?<Icon name="check-lg" size={12}/>:i}</i>}<span>{n}</span>{off&&<small>떼어 냄</small>}</button>
-  {on&&<div className="equip-part">{text&&<p aria-live="polite">{text}</p>}<button type="button" className="equip-link" onClick={()=>act.detach(n)}>{off?'다시 붙이기':'떼어 보기'}</button></div>}</li>};
+ const row=(n:string,i:number)=>{const on=e.part===n,text=(lesson&&e.acts?partRole(lesson.k,n):'')||e.note;return <li key={n} data-on={on||undefined}><button type="button" aria-pressed={on} onClick={()=>act.part(on?'':n)}>{i>0&&<i aria-label={seen.has(n)?`${i}번, 봤어요`:`${i}번`}>{seen.has(n)&&!on?<Icon name="check-lg" size={12}/>:i}</i>}<span>{n}</span></button>
+  {on&&text&&<div className="equip-part">{text&&<p aria-live="polite">{text}</p>}</div>}</li>};
 
  /* 가운데 장비와 도구 막대가 패널에 가리지 않게, 남는 자리를 라인 엔진에 알려요 */
  const {left,right}=shell.collapsed;
@@ -118,8 +118,7 @@ export default function EquipStudy({equip:e,profile,menu,hidden,onQuiz}:{equip:E
       <ul aria-label="핵심 부품">{core.map((n,i)=>row(n,i+1))}</ul>
       {rest.length>0&&<details className="equip-rest" key={rest.includes(e.part)?'on':'off'} open={rest.includes(e.part)}><summary>그 밖의 부품 {rest.length}개</summary><ul aria-label="그 밖의 부품">{rest.map(n=>row(n,0))}</ul></details>}</>
       :<ul aria-label="구성 부품">{rest.map(n=>row(n,0))}</ul>}
-     <div className="equip-links">{e.removed.length>1&&<button type="button" className="equip-link" onClick={()=>act.assemble()}>모두 다시 붙이기</button>}
-      {e.cycle!==null&&<button type="button" className="equip-link" onClick={()=>act.cycle()}>{e.cycle?'움직임 멈추기':'움직이는 모습 보기'}</button>}
+     <div className="equip-links">{e.cycle!==null&&<button type="button" className="equip-link" onClick={()=>act.cycle()}>{e.cycle?'움직임 멈추기':'움직이는 모습 보기'}</button>}
       {e.step===8&&<button type="button" className="equip-link" onClick={()=>act.read()}>세정 · 계측 알아보기</button>}
       {e.alert&&<button type="button" className="equip-link" onClick={()=>act.diagnose()}>{e.alert} 진단하기</button>}
       <button type="button" className="equip-link" onClick={()=>act.list()}>다른 장비 보기</button></div>
