@@ -172,7 +172,7 @@ type Props = { lesson: (bay: number) => void; full: boolean; bay: number; close:
 function fmtTime(x: number) {
   return two(Math.floor(x / 60)) + ':' + two(Math.floor(x % 60))
 }
-/* 처음에는 따라 배우기로 열어요. 자유롭게 보기를 고르면 다른 공정으로 가도 그대로 이어져요 */
+/* 처음에는 따라 배우기로 열어요. 자유롭게 보기(FreeView)는 무엇을 배우는지 알기 어려워 단추를 뺐고, 8대 공정 한눈에에서만 써요 */
 let freely = false
 export function ProcessHMI(props: Props) {
   const [free, setFree] = useState(props.full || freely)
@@ -185,7 +185,7 @@ export function ProcessHMI(props: Props) {
   return free ? (
     <FreeView {...props} slide={first.current} learn={props.full ? undefined : () => swap(false)} />
   ) : (
-    <Guide k={props.bay} close={props.close} change={props.change} free={() => swap(true)} slide={!!first.current} />
+    <Guide k={props.bay} close={props.close} change={props.change} slide={!!first.current} />
   )
 }
 function FreeView({ lesson, bay, full, close, change, onBay, slide, learn }: Props & { learn?: () => void }) {

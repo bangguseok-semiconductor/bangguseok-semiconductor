@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { base, etch, glow, moves, results, type Knobs } from '../../src/fabscope/etch/model.ts'
-import { cases, flaws, goals, knobs, sample, tools } from '../../src/fabscope/etch/course.ts'
+import { base, etch, glow, moves, results, windowOf, type Knobs } from '../../src/fabscope/etch/model.ts'
+import { cases, checks, flaws, steps, knobs, sample, tools } from '../../src/fabscope/etch/course.ts'
 import { etchQuiz } from '../../src/fabscope/etch/quiz.ts'
 const at = (k: Partial<Knobs>, fine = 1) => etch({ ...base, ...k }, fine)
 const zero = at({})
@@ -60,13 +60,40 @@ test('식각 중급: 측정 그림이 설명과 맞아요', () => {
   assert.ok(glow(at({ b: 2 }), 0.8) < glow(zero, 0.8) - 0.3, '바이어스가 높으면 종점이 빨라요')
   assert.ok(results(at({ p: 2 }))[3].changed && !results(at({ b: 2 }))[3].changed)
 })
-test('식각 중급: 해 보기 과제는 시작할 때 풀려 있지 않고, 모두 풀 수 있어요', () => {
-  const all = Array.from({ length: 3125 }, (_, i) => { const v = [0, 1, 2, 3, 4].map((j) => (Math.floor(i / 5 ** j) % 5) - 2); return { p: v[0], s: v[1], b: v[2], c: v[3], t: v[4] } })
-  goals.forEach((g, i) => {
-    if (i !== 1) assert.equal(g.ok(base, zero), false, g.ask)
-    assert.ok(all.some((k) => g.ok(k, etch(k))), g.ask)
+test('식각 중급: 튜토리얼 → 조건 알아보기 → 합격 조건 찾기가 설명대로 움직여요', () => {
+  assert.deepEqual([...new Set(steps.map((s) => s.kind))], ['intro', 'try', 'find', 'free'])
+  assert.deepEqual(steps.flatMap((s) => (s.kind === 'try' ? [s.knob] : [])).sort(), ['b', 'c', 'p', 's', 't'])
+  const want: Record<string, string[]> = { p: ['undercut'], s: ['silicon'], b: ['under', 'undercut'], c: ['bow'], t: ['under'] }
+  const nearest = (k: Knobs) => {
+    const all = Array.from({ length: 3125 }, (_, i) => { const v = [0, 1, 2, 3, 4].map((j) => (Math.floor(i / 5 ** j) % 5) - 2); return { p: v[0], s: v[1], b: v[2], c: v[3], t: v[4] } })
+    return Math.min(...all.filter((x) => !etch(x).flaws.length).map((x) => moves(k, x)))
+  }
+  const need = steps.flatMap((s) => {
+    if (s.kind === 'try') for (const f of want[s.knob]) assert.ok(at({ [s.knob]: s.to }).flaws.includes(f as never), s.ask)
+    return s.kind === 'find' ? [{ n: at(s.start).flaws.length, far: nearest({ ...base, ...s.start }) }] : []
   })
-  assert.equal(goals[1].ok({ ...base, p: 2 }, at({ p: 2 })), false)
+  assert.deepEqual(need.map((x) => x.n), [1, 2, 2])
+  assert.ok(need.every((x) => x.far >= 1 && x.far <= 3), JSON.stringify(need))
+})
+test('식각 중급: 불합격 항목에 적힌 "먼저 볼 조건"을 바꾸면 그 불합격이 실제로 풀려요', () => {
+  assert.equal(new Set(checks.flatMap((c) => Object.keys(c.bad))).size, 5)
+  for (const s of steps) if (s.kind === 'find') {
+    const k = { ...base, ...s.start }
+    for (const f of etch(k).flaws) {
+      const look = checks.flatMap((c) => (c.bad[f] ? c.bad[f]![1] : []))
+      assert.ok(look.some((id) => [-2, -1, 0, 1, 2].some((v) => !etch({ ...k, [id]: v }).flaws.includes(f))), s.ask + ' ' + f)
+    }
+  }
+})
+test('식각 중급: 합격 범위(공정 창)는 양 끝까지 합격이고 바로 밖은 불합격이에요', () => {
+  for (const id of ['p', 's', 'b', 'c', 't'] as const) {
+    const [a, b] = windowOf(base, id)!
+    assert.ok(a <= 0 && b >= 0 && b - a >= 1, id + a + b)
+    for (let v = a; v <= b; v++) assert.deepEqual(at({ [id]: v }).flaws, [])
+    if (a > -2) assert.ok(at({ [id]: a - 1 }).flaws.length)
+    if (b < 2) assert.ok(at({ [id]: b + 1 }).flaws.length)
+  }
+  assert.equal(windowOf({ ...base, p: 2 }, 'p'), null)
 })
 test('식각 퀴즈: 레벨마다 다른 문제이고, 직접 맞추기는 예시 답이 통하고 시작은 불량이에요', () => {
   const qs = [1, 2, 3].flatMap((l) => etchQuiz[l as 1])

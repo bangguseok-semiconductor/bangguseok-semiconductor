@@ -61,11 +61,11 @@ export function FabLesson({id,onExit,onMission,onSwitch,onLine,profile}:{id:FabL
  const showing=m.kind==='process';
  return <main className="glb-page lesson-workbench shell-page fab-lesson" data-lab={labAt>=0||undefined} {...shell.attrs}>
   <ShellChips leftId={id} left={def.title} right="메모 · AI"/>
-  <button type="button" className="phone-back" aria-label="실습 선택으로 나가기" onClick={onExit}><Icon name="chevron-left" size={20}/></button>
+  <button type="button" className="phone-back" aria-label="복습 노트 목록으로 나가기" onClick={onExit}><Icon name="chevron-left" size={20}/></button>
   <div className="glb-grid shell-grid">
    <section className="glb-visual shell-center fab-visual" aria-label="공정 시뮬레이션">
     {labAt>=0?<div className="fab-lab"><div className="fab-lab-body" key={labAt}>{lab.node}</div>
-     <div className="fab-lab-foot"><button type="button" className="glb-icon" onClick={lab.back}>이전</button>{labAt<etchPages.length-1?<button type="button" className="fab-lab-next" disabled={!lab.ready} onClick={lab.next}>{lab.label}</button>:<button type="button" className="fab-lab-next" onClick={()=>go(0)}>처음부터 보기</button>}</div>
+     <div className="fab-lab-foot"><button type="button" className="fab-lab-back" onClick={lab.back}>이전</button>{labAt<etchPages.length-1?<button type="button" className="fab-lab-next" data-quiet={lab.quiet||undefined} disabled={!lab.ready} onClick={lab.next}>{lab.label}</button>:<button type="button" className="fab-lab-next" onClick={()=>go(0)}>처음부터 보기</button>}</div>
     </div>:<>
     <div className="fab-canvas" key={reset}>
      {m.robot?<RobotCell s={m.robot} k={def.k}/>:showing?<ModelCanvas key={def.k} f={m.f} three={three} labels={labels}/>:<Supplement m={m} end={false}/>}
@@ -87,11 +87,11 @@ export function FabLesson({id,onExit,onMission,onSwitch,onLine,profile}:{id:FabL
    </section>
 
    <section id="shell-panel-left" className="glb-guide shell-left">
-    <div className="workbench-panel-title"><PanelToggle side="left"/><button className="shell-back" data-tip="실습 선택" data-tip-pos="bottom" onClick={onExit}><Icon name="chevron-left"/><span className="sr-only">실습 선택</span></button><LessonTitle id={id} fallback={def.title}/><LessonNav current={id} area="8대 공정" onSwitch={onSwitch}/></div>
+    <div className="workbench-panel-title"><PanelToggle side="left"/><button className="shell-back" data-tip="복습 노트 목록" data-tip-pos="bottom" onClick={onExit}><Icon name="chevron-left"/><span className="sr-only">복습 노트 목록</span></button><LessonTitle id={id} fallback={def.title}/><LessonNav current={id} area="8대 공정" onSwitch={onSwitch}/></div>
     <div className="glb-tabbar"><div className="glb-tabs2" role="tablist" aria-label="학습 보기"><button type="button" role="tab" aria-selected={tab==='steps'} onClick={()=>{setLab(-1);setTab('steps')}}>공정 단계</button><button type="button" role="tab" aria-selected={tab==='signals'} onClick={()=>{setLab(-1);setTab('signals')}}>공정 현황</button>{extra.length>0&&<button type="button" role="tab" aria-selected={tab==='lab'} onClick={()=>{if(tab!=='lab')openLab(0)}}>실전 학습</button>}</div></div>
     {tab==='lab'?<>
      <ol className="guide-items glb-steps" aria-label="실전 학습">{extra.filter((_,i)=>i<4||i===extra.length-1).map((t,j)=>{const at=j<4?j:extra.length-1,on=j===3?labAt>=3&&labAt<extra.length-1:labAt===at;return <li key={t}><button type="button" className={on?'active':''} aria-current={on?'step':undefined} onClick={()=>openLab(at)}><span>{String(j+1).padStart(2,'0')}</span>{j===3?'원인 찾기':t}</button></li>})}</ol>
-     <article className="glb-stage-copy"><p>조건을 바꾸고, 불량을 측정하고, 원인을 찾아요. 8대 공정 라인의 공정 배우기와 같은 내용이라, 푼 문제는 어디서 하든 이어져요.</p></article>
+     <article className="glb-stage-copy"><p>8대 공정 라인의 공정 배우기에서 하던 실전 학습이에요. 푼 문제가 그대로 이어져요.</p></article>
     </>:tab==='steps'?<>
      <ol className="guide-items glb-steps" aria-label="학습 단계">{steps.map((s,i)=><li key={s.start}><button type="button" className={labAt<0&&i===step?'active':''} aria-current={labAt<0&&i===step?'step':undefined} onClick={()=>go(i)}><span>{String(i+1).padStart(2,'0')}</span>{s.title}</button></li>)}</ol>
      <article className="glb-stage-copy">
@@ -106,7 +106,7 @@ export function FabLesson({id,onExit,onMission,onSwitch,onLine,profile}:{id:FabL
      <figure><figcaption>{which.name}<b>{num(which.value,which.places)} {which.unit}</b></figcaption>
       <svg viewBox="0 0 300 74" preserveAspectRatio="none" role="img" aria-label={`${which.name} 변화 그래프`}><path d={curve} className="is-ghost"/><clipPath id="fab-now"><rect width={cx} height="74"/></clipPath><path d={curve} className="is-now" clipPath="url(#fab-now)"/><path d={`M${cx} 0V74`} className="is-cursor"/></svg></figure>
     </div>}
-    <button type="button" className="btn btn--secondary fab-line-link" onClick={onLine}><Icon name="compass" className="lead"/>8대 공정 라인에서 장비 보기</button>
+    <button type="button" className="btn btn--secondary fab-line-link" onClick={onLine}><Icon name="compass" className="lead"/>8대 공정 라인에서 배우기</button>
     <details className="glb-about"><summary>이 학습에 대해</summary>
      <p>{def.intro}</p><ul>{def.goals.map(g=><li key={g}>{g}</li>)}</ul>
      <p className="glb-note">움직임, 시간, 신호는 이해를 돕기 위한 모의 값이에요. 실제 장비 운전이나 공정 설정에는 쓸 수 없어요.</p>

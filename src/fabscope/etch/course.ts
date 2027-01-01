@@ -1,4 +1,4 @@
-import type { Cut, Flaw, Knob, Knobs } from './model.ts'
+import type { Flaw, Knob, Knobs } from './model.ts'
 /* 식각 중급의 글. 모든 문장은 model.ts가 그리는 그림과 같은 방향이어야 해요(tests/fabscope/etch.test.ts) */
 export const knobs: { id: Knob; name: string; what: string; ends: [string, string]; words: string[]; up: string; down: string }[] = [
   {
@@ -32,13 +32,33 @@ export const knobs: { id: Knob; name: string; what: string; ends: [string, strin
     down: '산화막을 다 깎기 전에 멈춰요. 바닥에 산화막이 남아요.',
   },
 ]
-/** 조건 바꾸기에서 하나씩 해 보는 과제. 무엇을 만져야 할지 알 수 있게 쉬운 것부터 */
-export const goals: { ask: string; tip: string; ok: (k: Knobs, c: Cut) => boolean; done: string }[] = [
-  { ask: '압력을 끝까지 높여 보세요', tip: '압력의 + 를 두 번 누르거나 손잡이를 오른쪽 끝으로 끌어요.', ok: (k) => k.p === 2, done: '감광막 바로 아래가 옆으로 파였어요. 이 불량을 언더컷이라고 해요.' },
-  { ask: '언더컷을 없애 보세요', tip: '방금 바꾼 조건을 어떻게 하면 될까요?', ok: (_, c) => !c.flaws.length, done: '압력을 낮추니 이온이 다시 곧게 내려와요.' },
-  { ask: '실리콘이 깎이게 만들어 보세요', tip: '이온을 더 세게 끌어당기면 어떻게 될까요?', ok: (_, c) => c.flaws.includes('silicon'), done: '산화막을 뚫고 나서도 실리콘이 깎였어요. 선택비가 낮아지면 더 많이 깎여요.' },
-  { ask: '벽 가운데를 불룩하게 만들어 보세요', tip: '옆벽을 지키는 보호막을 없애면 돼요. 가스 비율을 바꿔 보세요.', ok: (_, c) => c.flaws.includes('bow'), done: '산소가 보호막을 얇게 만들었어요. 이 불량을 보잉이라고 해요.' },
-  { ask: '불량 없이 가장 빠르게 깎아 보세요', tip: '식각 속도를 “많이 빠름”으로 만들면서 불량이 없어야 해요. 조건을 여러 개 바꿔야 해요.', ok: (_, c) => c.speed > 1.27 && !c.flaws.length, done: '속도를 올린 만큼 시간을 줄여 실리콘을 지켰어요. 실제로도 이렇게 서로 맞바꿔요.' },
+/* 조건 바꾸기의 순서: 배우는 방법 → 조건 하나씩 알아보기 → 합격 조건 찾기 → 자유롭게.
+   한 쪽에서 할 일은 하나뿐이고, 그때 필요한 것만 화면에 보여요 */
+export type Step =
+  | { kind: 'intro'; focus: 'shape' | 'check' | 'board'; ask: string; body: string; list?: string[] }
+  | { kind: 'try'; knob: Knob; to: number; ask: string; tip: string; done: string }
+  | { kind: 'find'; start: Partial<Knobs>; ask: string; tip: string; done: string }
+  | { kind: 'free'; ask: string; body: string }
+export const steps: Step[] = [
+  { kind: 'intro', focus: 'shape', ask: '무엇을 배우나요?', body: '식각 조건을 바꾸면 구멍 모양이 어떻게 달라지는지 배워요. 목표는 산화막만 곧게 뚫고, 아래 실리콘은 남기는 거예요.' },
+  { kind: 'intro', focus: 'check', ask: '맞는 값은 어떻게 알까요?', body: '외워야 하는 정답 숫자는 없어요. 네 가지 합격 기준을 모두 통과하면 그 조건이 맞는 값이에요.' },
+  { kind: 'intro', focus: 'board', ask: '이 순서로 찾아요', body: '그림은 불합격한 예시예요. 항목 옆에 먼저 볼 조건이 나와요.', list: ['불합격한 항목을 찾아요', '그 항목에 영향을 주는 조건을 골라요', '한 칸만 바꾸고, 합격인지 다시 봐요'] },
+  { kind: 'try', knob: 'p', to: 2, ask: '압력을 끝까지 높여 보세요', tip: '+ 를 두 번 누르거나 손잡이를 오른쪽 끝으로 끌어요.', done: '압력은 벽이 곧은지를 바꿔요. 높으면 이온이 흩어져 벽 위쪽이 파여요.' },
+  { kind: 'try', knob: 's', to: 2, ask: '소스 파워를 끝까지 높여 보세요', tip: '깎이는 빠르기와 아래 실리콘을 보세요.', done: '소스 파워는 깎이는 빠르기를 바꿔요. 너무 높으면 실리콘까지 깎여요.' },
+  { kind: 'try', knob: 'b', to: -2, ask: '바이어스 파워를 끝까지 낮춰 보세요', tip: '이온을 끌어당기는 힘이 약해지면 어떻게 될까요?', done: '바이어스는 아래로 깎는 힘을 바꿔요. 낮으면 덜 뚫리고, 벽도 옆으로 파여요.' },
+  { kind: 'try', knob: 'c', to: -2, ask: '가스를 산소 쪽으로 끝까지 바꿔 보세요', tip: '벽을 지키는 보호막이 얇아져요.', done: '가스 비율은 벽의 보호막을 바꿔요. 산소가 많으면 벽 가운데가 불룩해져요.' },
+  { kind: 'try', knob: 't', to: -2, ask: '시간을 끝까지 줄여 보세요', tip: '바닥까지 뚫리는지 보세요.', done: '시간은 얼마나 깊이 깎는지를 바꿔요. 짧으면 산화막이 남고, 길면 실리콘이 깎여요.' },
+  { kind: 'find', start: { t: -1 }, ask: '합격 조건을 찾아보세요', tip: '불합격 항목이 하나예요. 옆에 적힌 조건부터 바꿔 보세요.', done: '깊이가 모자랄 때는 시간부터 봐요.' },
+  { kind: 'find', start: { p: 2, b: -1 }, ask: '이번에는 불합격이 두 개예요', tip: '두 항목에 함께 영향을 주는 조건이 있어요.', done: '압력은 벽과 깊이에 함께 영향을 줘요. 하나를 고치면 다른 것도 같이 풀릴 때가 있어요.' },
+  { kind: 'find', start: { b: 2, c: -1 }, ask: '원인이 서로 다른 불합격 두 개예요', tip: '한 번에 하나씩 고쳐 보세요.', done: '불합격마다 원인 조건이 달랐어요. 한꺼번에 바꾸지 않아야 무엇이 효과였는지 알 수 있어요.' },
+  { kind: 'free', ask: '이제 자유롭게 바꿔 보세요', body: '현장에서도 이렇게 범위를 좁혀요. 조건이 많을 때는 실험 계획(DOE)을 세워 여러 조건을 함께 시험하고, 잰 값으로 정해요.' },
+]
+/** 합격 기준 네 가지. 불합격이면 무엇이 문제인지와 먼저 볼 조건을 알려 줘요 */
+export const checks: { name: string; good: string; bad: Partial<Record<Flaw, [state: string, look: Knob[]]>> }[] = [
+  { name: '구멍 깊이', good: '모두 뚫림', bad: { under: ['덜 뚫림', ['t', 's']], arde: ['작은 구멍이 남음', ['p', 'b']] } },
+  { name: '벽 위쪽', good: '곧음', bad: { undercut: ['옆으로 파임', ['p', 'b']] } },
+  { name: '벽 가운데', good: '곧음', bad: { bow: ['불룩함', ['c']] } },
+  { name: '아래 실리콘', good: '거의 그대로', bad: { silicon: ['깎임', ['b', 't']] } },
 ]
 export const flaws: { id: Flaw; name: string; knobs: Partial<Knobs>; fine?: number; look: string; why: string; fix: string }[] = [
   { id: 'under', name: '덜 뚫림', knobs: { t: -2 }, look: '구멍 바닥에 산화막이 남아 있어요.', why: '시간이 짧거나 식각 속도가 느렸어요.', fix: '식각이 끝난 시점을 확인하고 시간을 늘려요.' },

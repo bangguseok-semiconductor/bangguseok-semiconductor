@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react'
-import { base, etch, glow, moves, results, type Flaw, type Knob, type Knobs } from './model.ts'
+import { base, etch, glow, moves, results, windowOf, type Flaw, type Knob, type Knobs } from './model.ts'
 import type { EtchFig } from './quiz.ts'
-import { cases, flaws, goals, knobs, sample, sources, tools, wrap, type Tool } from './course.ts'
+import { cases, checks, flaws, knobs, sample, sources, steps, tools, wrap, type Tool } from './course.ts'
 /* 식각 중급: 조건 바꾸기 → 불량 → 측정 → 원인 찾기 5문제 → 정리.
    라인의 공정 배우기와 학습 화면이 같은 것을 써요. 다음·이전 단추는 바깥 화면이 그려요 */
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -207,126 +207,165 @@ function Figure({ tag, sub, note, children }: { tag: string; sub?: string; note?
     </figure>
   )
 }
-/* 조건 조절판. 다섯 조건을 모두 펼쳐 두고, 단추를 누르거나 손잡이를 끌어 한 칸씩 바꿔요.
-   설명은 지금 만지는 조건 하나만 보여요. 퀴즈의 직접 맞추기 문제도 같은 판을 써요 */
-export function Board({ k, set, open, show, locked = false }: { k: Knobs; set: (k: Knobs) => void; open: Knob | null; show: (id: Knob) => void; locked?: boolean }) {
+/* 조건 조절판. 단추를 누르거나 손잡이를 끌어 한 칸씩 바꿔요. only가 있으면 그 조건만 보여요.
+   bands를 켜면 합격 범위를 눈금 뒤에 띠로 그려요. 퀴즈의 직접 맞추기 문제도 같은 판을 써요 */
+export function Board({ k, set, open, show, locked = false, only, bands = false }: { k: Knobs; set: (k: Knobs) => void; open: Knob | null; show: (id: Knob) => void; locked?: boolean; only?: Knob; bands?: boolean }) {
   const put = (id: Knob, v: number) => {
     show(id)
     set({ ...k, [id]: Math.max(-2, Math.min(2, v)) })
   }
   return (
-    <div className="etBoard" role="group" aria-label="조건 조절판">
-      {knobs.map((x) => {
-        const v = k[x.id]
-        return (
-          <div key={x.id} data-open={open === x.id || undefined}>
-            <div className="etName">
-              <b>{x.name}</b>
-              <em data-changed={v !== 0 || undefined}>{x.words[v + 2]}</em>
+    <div className="etBoard" role="group" aria-label="조건 조절판" data-one={only ? '' : undefined}>
+      {knobs
+        .filter((x) => !only || x.id === only)
+        .map((x) => {
+          const v = k[x.id],
+            band = bands ? windowOf(k, x.id) : null
+          return (
+            <div key={x.id}>
+              <div className="etName">
+                <b>{x.name}</b>
+                <em data-changed={v !== 0 || undefined}>{x.words[v + 2]}</em>
+              </div>
+              <div className="etDial">
+                <button disabled={locked || v === -2} aria-label={`${x.name} ${x.ends[0]} 쪽으로 한 칸`} onClick={() => put(x.id, v - 1)}>
+                  {x.id === 'c' ? '산소' : '−'}
+                </button>
+                <span className="etTrack">
+                  {band && <i style={{ left: `calc((100% - 24px) * ${(band[0] + 2) / 4})`, right: `calc((100% - 24px) * ${(2 - band[1]) / 4})` }} />}
+                  <input type="range" min={-2} max={2} step={1} value={v} disabled={locked} aria-label={x.name} aria-valuetext={x.words[v + 2] + (band ? `, 합격 범위 ${x.words[band[0] + 2]}부터 ${x.words[band[1] + 2]}까지` : '')} onPointerDown={() => show(x.id)} onFocus={() => show(x.id)} onChange={(e) => put(x.id, +e.target.value)} />
+                </span>
+                <button disabled={locked || v === 2} aria-label={`${x.name} ${x.ends[1]} 쪽으로 한 칸`} onClick={() => put(x.id, v + 1)}>
+                  {x.id === 'c' ? '탄소' : '+'}
+                </button>
+              </div>
+              {(only || open === x.id) && <p>{x.what}</p>}
             </div>
-            <div className="etDial">
-              <button disabled={locked || v === -2} aria-label={`${x.name} ${x.ends[0]} 쪽으로 한 칸`} onClick={() => put(x.id, v - 1)}>
-                {x.id === 'c' ? '산소' : '−'}
-              </button>
-              <input type="range" min={-2} max={2} step={1} value={v} disabled={locked} aria-label={x.name} aria-valuetext={x.words[v + 2]} onPointerDown={() => show(x.id)} onFocus={() => show(x.id)} onChange={(e) => put(x.id, +e.target.value)} />
-              <button disabled={locked || v === 2} aria-label={`${x.name} ${x.ends[1]} 쪽으로 한 칸`} onClick={() => put(x.id, v + 1)}>
-                {x.id === 'c' ? '탄소' : '+'}
-              </button>
-            </div>
-            {open === x.id && <p>{x.what}</p>}
-          </div>
-        )
-      })}
+          )
+        })}
     </div>
   )
 }
-const Results = ({ c }: { c: Cut }) => (
-  <dl className="etResult">
-    {results(c).map((r) => (
-      <div key={r.name} data-changed={r.changed || undefined}>
-        <dt>{r.name}</dt>
-        <dd>{r.value}</dd>
-      </div>
-    ))}
-  </dl>
-)
+const knobName = (id: Knob) => knobs.find((x) => x.id === id)!.name
+/* 합격 기준. 지금 통과했는지, 아니면 무엇부터 볼지 */
+function Checks({ c, hint = true }: { c: Cut; hint?: boolean }) {
+  const rows = checks.map((x) => {
+    const hit = c.flaws.find((f) => x.bad[f])
+    return { ...x, hit: hit ? x.bad[hit]! : null }
+  })
+  return (
+    <div className="etCheck">
+      <h4>
+        합격 기준 <span>{rows.filter((r) => !r.hit).length} / 4 통과</span>
+      </h4>
+      <ul>
+        {rows.map((r) => (
+          <li key={r.name} data-bad={r.hit ? '' : undefined}>
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path d={r.hit ? 'M4.5 4.5l7 7M11.5 4.5l-7 7' : 'M3.5 8.5l3 3 6-7'} />
+            </svg>
+            <span>{r.name}</span>
+            <b>{r.hit ? r.hit[0] : r.good}</b>
+            {r.hit && hint && <em>먼저 볼 조건: {r.hit[1].map(knobName).join(', ')}</em>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+/* 좁은 화면에서 그림 밑에 붙는 한 줄 */
 const FlawLine = ({ list }: { list: Flaw[] }) => (
   <p className="etFlaw">
     {list.length ? (
       <>
-        생긴 불량 <b>{list.map(nameOf).join(', ')}</b>
+        불합격 <b>{list.map(nameOf).join(', ')}</b>
       </>
     ) : (
-      '생긴 불량 없음'
+      '모두 합격'
     )}
   </p>
 )
 /* 1. 조건 바꾸기 */
-function Tune({ goal, pass }: { goal: number; pass: (n: number) => void }) {
-  /* 언더컷을 없애는 과제는 언더컷이 있는 채로 시작해요 */
-  const [k, set] = useState<Knobs>(goal === 1 ? full({ p: 2 }) : base),
-    [open, show] = useState<Knob | null>(goal === 1 ? 'p' : null),
-    [hit, mark] = useState(false)
+function Tune({ at, done, pass, again }: { at: number; done: boolean; pass: () => void; again: () => void }) {
+  const s = steps[at]
+  const first = full(s.kind === 'find' ? s.start : s.kind === 'intro' && s.focus === 'board' ? { t: -1.4 } : {})
+  const [k, set] = useState<Knobs>(first),
+    [open, show] = useState<Knob | null>(null)
+  /* 다음 과제로 넘어가면 맨 위부터 보이게 */
+  const root = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    root.current?.closest('.fab-lab-body,.gdBody')?.scrollTo(0, 0)
+  }, [])
   const c = etch(k),
     def = open && knobs.find((x) => x.id === open)!,
-    here = open ? k[open] : 0
-  const plain = knobs.every((x) => k[x.id] === 0)
-  const g = goals[goal]
+    here = open ? k[open] : 0,
+    moved = moves(first, k) > 0,
+    focus = s.kind === 'intro' ? s.focus : undefined
   const change = (n: Knobs) => {
     set(n)
-    if (g && g.ok(n, etch(n))) mark(true)
+    if (s.kind === 'try' ? n[s.knob] === s.to : s.kind === 'find' && !etch(n).flaws.length) pass()
   }
+  const side = results(c)
+    .slice(0, 3)
+    .filter((r) => r.changed)
+  const group = steps.filter((x) => x.kind === s.kind)
+  const title = { intro: '배우는 방법', try: '조건 알아보기', find: '합격 조건 찾기', free: '조건 바꾸기' }[s.kind]
+  const passed = s.kind === 'find' && done && !c.flaws.length
   return (
-    <div className="etGrid">
+    <div className="etGrid etTune" data-focus={focus} ref={root}>
       <div className="etLeft">
         <div className="etTop">
-          <Figure tag="식각 단면" sub={plain ? '이해를 돕기 위한 교육용 모형' : '점선은 기준 조건일 때의 모양'}>
-            <Section k={k} ghost={!plain} mark={c.flaws} />
+          <Figure tag="식각 단면" sub={c.flaws.length ? '점선은 합격한 모양' : '이해를 돕기 위한 교육용 모형'}>
+            <Section k={k} ghost={c.flaws.length > 0} mark={c.flaws} />
           </Figure>
-          <div className="etWhy" aria-live="polite">
-            <p>{def && here ? (here > 0 ? def.up : open === 't' && !c.flaws.includes('under') && !c.flaws.includes('arde') ? '깎는 시간이 줄었어요. 식각이 빨라져서 바닥까지는 뚫렸어요.' : def.down) : plain ? '기준 조건이에요. 구멍이 곧게 뚫리고 실리콘은 거의 그대로예요.' : `${def ? def.name : '이 조건'}은 기준 그대로예요.`}</p>
-            <FlawLine list={c.flaws} />
-          </div>
+          {s.kind !== 'intro' && (
+            <div className="etWhy" aria-live="polite">
+              {def && here !== 0 ? <p>{here > 0 ? def.up : open === 't' && !c.flaws.includes('under') && !c.flaws.includes('arde') ? '깎는 시간이 줄었어요. 식각이 빨라져서 바닥까지는 뚫렸어요.' : def.down}</p> : <p className="etIdle">{moved ? '기준 값으로 돌아왔어요.' : '조건을 바꾸면 왜 달라졌는지 여기에 나와요.'}</p>}
+              <FlawLine list={c.flaws} />
+            </div>
+          )}
         </div>
-        <Results c={c} />
+        <Checks c={c} hint={s.kind !== 'try'} />
+        {side.length > 0 && <p className="etSide">{side.map((r) => `${r.name} ${r.value}`).join(' · ')}</p>}
       </div>
       <div className="etRight">
-        <small>조건 바꾸기{g ? ` · 해 보기 ${goal + 1} / ${goals.length}` : ''}</small>
-        <h3>{g ? g.ask : '자유롭게 바꿔 보세요'}</h3>
-        {g && hit ? (
-          <div className="etHit" role="status">
-            <p>
-              <b>해냈어요.</b> {g.done}
-            </p>
-            <button
-              className="etText"
-              onClick={() => {
-                mark(false)
-                pass(goal + 1)
-              }}
-            >
-              {goal + 1 < goals.length ? '다음 해 보기' : '자유롭게 바꿔 보기'}
-            </button>
-          </div>
+        <small>
+          {title}
+          {group.length > 1 && ` ${group.indexOf(s) + 1} / ${group.length}`}
+        </small>
+        <h3>{s.ask}</h3>
+        {s.kind === 'intro' || s.kind === 'free' ? (
+          s.body && <p>{s.body}</p>
+        ) : done ? (
+          <p className="etHit" role="status">
+            <b>{s.kind === 'find' ? '합격이에요.' : '해냈어요.'}</b> {s.done}
+          </p>
         ) : (
-          <p>{g ? g.tip : '산화막에 구멍을 뚫어 아래 실리콘에 닿게 해요. 실리콘은 깎이면 안 돼요.'}</p>
+          <p>{s.tip}</p>
         )}
-        <Board k={k} set={change} open={open} show={show} />
-        <div className="etRow">
-          <button className="etText" disabled={plain} onClick={() => change(base)}>
-            모두 기준으로
+        {s.kind === 'intro' && s.list && (
+          <ol>
+            {s.list.map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ol>
+        )}
+        {s.kind !== 'intro' && <Board k={k} set={change} open={open} show={show} only={s.kind === 'try' ? s.knob : undefined} bands={passed || (s.kind === 'free' && !c.flaws.length)} />}
+        {(passed || (s.kind === 'free' && !c.flaws.length)) && (
+          <p className="etBand">
+            <i /> 주황 띠는 합격 범위예요. 공정 창이라고 해요. 띠의 가운데에 가까울수록 조건이 조금 흔들려도 불량이 안 나요.
+          </p>
+        )}
+        {s.kind === 'find' && moved && !done && (
+          <button className="etBtn" onClick={() => set(first)}>
+            처음 상태로
           </button>
-          {g && !hit && (
-            <button className="etText" onClick={() => pass(goal + 1)}>
-              이 과제 건너뛰기
-            </button>
-          )}
-          {!g && (
-            <button className="etText" onClick={() => pass(0)}>
-              해 보기 다시 하기
-            </button>
-          )}
-        </div>
+        )}
+        {s.kind === 'free' && (
+          <button className="etBtn" onClick={again}>
+            튜토리얼 다시 보기
+          </button>
+        )}
       </div>
     </div>
   )
@@ -421,7 +460,7 @@ function Solve({ n, mark, pick }: { n: number; mark: Mark; pick: (o: number) => 
     <div className="etGrid">
       <div className="etLeft">
         {over ? (
-          <Figure tag={before ? '고치기 전' : '고친 뒤'} note={<button className="etText" onClick={() => flip(!before)}>{before ? '고친 뒤 보기' : '고치기 전과 비교'}</button>}>
+          <Figure tag={before ? '고치기 전' : '고친 뒤'} note={<button className="etBtn" onClick={() => flip(!before)}>{before ? '고친 뒤 보기' : '고치기 전과 비교'}</button>}>
             <Section k={before ? k : full({ ...c.knobs, ...c.fixed })} fine={c.fine} mark={before ? c.flaw : undefined} />
           </Figure>
         ) : (
@@ -498,7 +537,7 @@ function Wrap({ text, write }: { text: string; write: (s: string) => void }) {
             <p>{wrap.answer}</p>
           </div>
         ) : (
-          <button className="etText" onClick={() => show(true)}>
+          <button className="etBtn" onClick={() => show(true)}>
             예시 답과 비교하기
           </button>
         )}
@@ -527,13 +566,13 @@ function Wrap({ text, write }: { text: string; write: (s: string) => void }) {
 }
 export const etchPages = ['조건 바꾸기', '불량 알아보기', '측정하기', ...cases.map((_, i) => `원인 찾기 ${i + 1}`), '정리']
 /* 라인과 학습 화면이 같은 진행을 이어 써요 */
-type Saved = { marks: Mark[]; text: string; goal: number }
+type Saved = { marks: Mark[]; text: string; tune: number }
 const KEY = 'semilab.etch.lab'
-const fresh = (): Saved => ({ marks: cases.map(() => ({ step: 0, picks: [-1, -1, -1] })), text: '', goal: 0 })
+const fresh = (): Saved => ({ marks: cases.map(() => ({ step: 0, picks: [-1, -1, -1] })), text: '', tune: 0 })
 function load(): Saved {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) || 'null')
-    if (v && Array.isArray(v.marks) && v.marks.length === cases.length && v.marks.every((m: Mark) => m.step >= 0 && m.step <= 3 && m.picks?.length === 3) && typeof v.text === 'string' && v.goal >= 0) return v
+    if (v && Array.isArray(v.marks) && v.marks.length === cases.length && v.marks.every((m: Mark) => m.step >= 0 && m.step <= 3 && m.picks?.length === 3) && typeof v.text === 'string') return { marks: v.marks, text: v.text, tune: steps[v.tune] ? v.tune : 0 }
   } catch {}
   return fresh()
 }
@@ -547,20 +586,44 @@ export function useEtchLab(page: number, go: (n: number) => void) {
       localStorage.setItem(KEY, JSON.stringify(next))
     } catch {}
   }
-  const { marks, text, goal } = saved
+  const { marks, text, tune } = saved,
+    [done, hit] = useState(false),
+    step = page === 0 ? steps[tune] : null
   const n = page - 3,
     solving = n >= 0 && n < cases.length,
     m = solving ? marks[n] : null
   const put = (v: Mark) => save({ marks: marks.map((x, i) => (i === n ? v : x)) })
   const ready = !m || m.step >= 3 || m.picks[m.step] === cases[n].asks[m.step].answer
+  const turn = (t: number) => {
+    hit(false)
+    save({ tune: t })
+  }
+  /* 아직 못 한 과제는 건너뛸 수 있어요. 이때 단추는 회색이에요 */
+  const quiet = !!step && (step.kind === 'try' || step.kind === 'find') && !done
+  const after = step && steps[tune + 1]
   return {
     ready,
-    next: () => (m && m.step < 3 ? ready && put({ ...m, step: m.step + 1 }) : go(page + 1)),
-    back: () => (m && m.step > 0 ? put({ ...m, step: m.step - 1 }) : go(page - 1)),
-    label: !m ? ['불량 알아보기', '측정하기', '문제 풀기'][page] : m.step < 2 ? '다음' : m.step === 2 ? '결과 보기' : n < 4 ? '다음 문제' : '정리 보기',
+    quiet,
+    next: () => (m && m.step < 3 ? ready && put({ ...m, step: m.step + 1 }) : step && after ? turn(tune + 1) : go(page + 1)),
+    back: () => (m && m.step > 0 ? put({ ...m, step: m.step - 1 }) : step && tune > 0 ? turn(tune - 1) : go(page - 1)),
+    label: quiet
+      ? '건너뛰기'
+      : step && after
+        ? step.kind === after.kind
+          ? { intro: '다음', try: '다음 조건', find: '다음 문제', free: '' }[step.kind]
+          : { intro: '다음', try: '조건 알아보기', find: '합격 조건 찾기', free: '마무리' }[after.kind]
+        : !m
+          ? ['불량 알아보기', '측정하기', '문제 풀기'][page]
+          : m.step < 2
+            ? '다음'
+            : m.step === 2
+              ? '결과 보기'
+              : n < 4
+                ? '다음 문제'
+                : '정리 보기',
     node: (
       <div className="etLab">
-        {page === 0 && <Tune goal={goal} pass={(g) => save({ goal: g })} />}
+        {page === 0 && <Tune key={tune} at={tune} done={done} pass={() => hit(true)} again={() => turn(0)} />}
         {page === 1 && <Flaws />}
         {page === 2 && <Measure />}
         {m && <Solve key={n} n={n} mark={m} pick={(o) => put({ ...m, picks: m.picks.map((x, i) => (i === m.step ? o : x)) })} />}
@@ -628,7 +691,7 @@ export function TuneTask({ start, fine, limit, value, locked, onChange }: { star
         </div>
         <div className="etRight">
           <Board k={k} set={onChange} open={open} show={show} locked={locked} />
-          <button className="etText" disabled={locked || used === 0} onClick={() => onChange(from)}>
+          <button className="etBtn" disabled={locked || used === 0} onClick={() => onChange(from)}>
             처음 조건으로
           </button>
         </div>

@@ -67,3 +67,13 @@ export function glow(c: Cut, t: number) {
 }
 /** 두 조건 사이를 몇 칸 움직였는지 */
 export const moves = (a: Knobs, b: Knobs) => (Object.keys(base) as Knob[]).reduce((n, id) => n + Math.abs(a[id] - b[id]), 0)
+/** 다른 조건은 그대로 두고 이 조건만 움직일 때 합격인 범위(공정 창). 지금이 불합격이면 없어요 */
+export function windowOf(k: Knobs, id: Knob, fine = 1): [number, number] | null {
+  const ok = (v: number) => !etch({ ...k, [id]: v }, fine).flaws.length
+  if (!ok(k[id])) return null
+  let a = k[id],
+    b = k[id]
+  while (a > -2 && ok(a - 1)) a--
+  while (b < 2 && ok(b + 1)) b++
+  return [a, b]
+}

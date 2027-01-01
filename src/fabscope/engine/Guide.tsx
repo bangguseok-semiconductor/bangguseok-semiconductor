@@ -164,7 +164,7 @@ function Quiz({ ask, picked, pick, back }: { ask: Ask; picked: number; pick: (n:
     </div>
   )
 }
-export function Guide({ k, close, change, free, slide }: { k: number; close: () => void; change: (i: number) => void; free: () => void; slide: boolean }) {
+export function Guide({ k, close, change, slide }: { k: number; close: () => void; change: (i: number) => void; slide: boolean }) {
   const def = guides[k],
     line = useMemo(() => guideLine(k), [k]),
     count = line.scenes.length
@@ -265,14 +265,16 @@ export function Guide({ k, close, change, free, slide }: { k: number; close: () 
                 <figcaption>{def.after}</figcaption>
               </figure>
             </div>
-            <p className="gdPlan">
-              {deep ? `장면 ${count}개를 보고, 실전 학습에서 조건을 바꾸며 불량 5개의 원인을 찾아요.` : `장면 ${count}개를 차례로 보고, 문제 ${def.quiz.length}개로 확인해요.`}
-            </p>
-            {deep && (
-              <p>
-                <button className="gdLink" onClick={() => go(count + 1)}>
-                  원리를 알고 있다면 바로 실전 학습으로
-                </button>
+            {deep ? (
+              <dl className="gdCourse">
+                <dt>원리 배우기</dt>
+                <dd>식각기 안에서 일어나는 일을 장면 {count}개로 봐요</dd>
+                <dt>실전 학습</dt>
+                <dd>조건을 바꿔 합격 조건을 찾고, 불량의 원인을 풀어요</dd>
+              </dl>
+            ) : (
+              <p className="gdPlan">
+                장면 {count}개를 차례로 보고, 문제 {def.quiz.length}개로 확인해요.
               </p>
             )}
           </div>
@@ -325,16 +327,18 @@ export function Guide({ k, close, change, free, slide }: { k: number; close: () 
         )}
       </div>
       <div className="gdFoot">
-        <button className="gdText" onClick={free}>
-          자유롭게 보기
-        </button>
+        {deep && page === 0 && (
+          <button className="gdText" onClick={() => go(count + 1)}>
+            실전 학습부터
+          </button>
+        )}
         {page > 0 && (
           <button className="gdText" onClick={prev}>
             {page === last && !deep ? '처음부터' : '이전'}
           </button>
         )}
-        <button className="gdMain" disabled={!ready} onClick={next}>
-          {page === 0 ? '배우기 시작' : inLab && page < last ? lab.label : page < last ? (page === count ? (deep ? '실전 학습' : '문제 풀기') : page === last - 1 ? '정리 보기' : '다음') : k < 7 ? `다음 공정 · ${names[k + 1]}` : '라인으로 돌아가기'}
+        <button className="gdMain" data-quiet={(inLab && lab.quiet) || undefined} disabled={!ready} onClick={next}>
+          {page === 0 ? (deep ? '원리부터 배우기' : '배우기 시작') : inLab && page < last ? lab.label : page < last ? (page === count ? (deep ? '실전 학습' : '문제 풀기') : page === last - 1 ? '정리 보기' : '다음') : k < 7 ? `다음 공정 · ${names[k + 1]}` : '라인으로 돌아가기'}
         </button>
       </div>
     </dialog>

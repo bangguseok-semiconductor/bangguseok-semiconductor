@@ -51,9 +51,10 @@
 .fab-lab-body{flex:1;min-height:0;overflow:auto;scrollbar-width:thin}
 .fab-lab-foot{flex:none;display:flex;justify-content:flex-end;gap:8px;padding:12px 24px;border-top:1px solid var(--gray-200)}
 .fab-lab-foot button{width:auto!important;height:40px!important;padding:0 16px;border:0;border-radius:8px;background:none;color:var(--gray-700)!important;font:500 14px/20px var(--font-sans);cursor:pointer}.fab-lab-foot button:hover{background:var(--gray-50)}
-.fab-lab-foot .fab-lab-next{min-width:112px;background:var(--orange-500);color:#fff!important;font-weight:600}.fab-lab-foot .fab-lab-next:hover:enabled{background:var(--orange-600)}.fab-lab-foot .fab-lab-next:disabled{background:var(--gray-100);color:var(--gray-600)!important;cursor:default}
+.fab-lab-foot .fab-lab-back,.fab-to-lab{background:#fff!important;box-shadow:inset 0 0 0 1px var(--gray-300)}.fab-lab-foot .fab-lab-back:hover{box-shadow:inset 0 0 0 1px var(--gray-500)}
+.fab-lab-foot .fab-lab-next{min-width:112px;background:var(--orange-500);color:#fff!important;font-weight:600}.fab-lab-foot .fab-lab-next:hover:enabled{background:var(--orange-600)}.fab-lab-foot .fab-lab-next[data-quiet],.fab-lab-foot .fab-lab-next[data-quiet]:hover:enabled{background:var(--gray-100);color:var(--gray-700)!important}.fab-lab-foot .fab-lab-next:disabled{background:var(--gray-100);color:var(--gray-600)!important;cursor:default}
 .fab-lab-foot button:focus-visible{outline:2px solid var(--gray-925);outline-offset:2px}
 .shell-page .shell-center .fab-lab .etLab button{min-width:0}
 /* 휴대폰: 문제를 푸는 동안에는 아래 패널을 접고 화면 전체를 써요. 첫 쪽에서 이전을 누르면 패널이 돌아와요 */
 @media(max-width:600px){.shell-page .shell-center>.fab-lab{top:64px;left:8px;right:8px;bottom:8px}.fab-lab-foot{padding:8px 12px}:root body .shell-page[data-lab] :is(.sheet-tabs,.sheet-handle,.shell-grid>.shell-left,.shell-grid>.shell-right){display:none!important}}
-.fab-to-lab{align-self:flex-start;height:40px;margin-left:-8px;padding:0 8px;border:0;border-radius:8px;background:none;color:var(--c-ink);font:600 14px/20px var(--font-sans);text-decoration:underline;text-underline-offset:4px;cursor:pointer}.fab-to-lab:hover{background:var(--c-hover)}.fab-to-lab:focus-visible{outline:2px solid var(--c-accent);outline-offset:-2px}
+.fab-to-lab{align-self:flex-start;height:40px;padding:0 16px;border:0;border-radius:8px;color:var(--gray-925);font:500 14px/20px var(--font-sans);cursor:pointer}.fab-to-lab:hover{box-shadow:inset 0 0 0 1px var(--gray-500)}.fab-to-lab:focus-visible{outline:2px solid var(--c-accent);outline-offset:2px}
