@@ -136,3 +136,5 @@
 @container (max-width:720px){.etSheets{order:0;grid-template-columns:repeat(2,minmax(0,1fr))}.etLeft:has(.etSheets) .etFig{position:static;box-shadow:none}.etLeft:has(.etSheets)~.etRight{order:-1;margin:0 0 16px}.etEmpty{min-height:160px!important}.etAxis{font-size:20px!important}}
 @container (max-width:440px){.etPaper{min-height:0;padding:8px}.etRecord{font-size:12px}.etRecord th{font-size:12px}.etRecord :is(th,td){padding:8px 4px;letter-spacing:-.02em}.etRecord th{white-space:normal}}
 .etPair[data-n='3'] .etSvg g{font-size:24px}.etPair[data-n='3'] .etSvg[aria-label^='잘라서'] text{display:none}
+/* 앞뒤 공정: 단계 단추 둘이나 셋 */
+.etSeg[data-n='2']{grid-template-columns:repeat(2,minmax(0,1fr))}.etSeg[data-n='3']{grid-template-columns:repeat(3,minmax(0,1fr))}.etSeg[data-n]{margin-top:12px}.etPaper[data-short]{min-height:0}

@@ -3,7 +3,9 @@ import assert from 'node:assert/strict'
 import { statSync } from 'node:fs'
 import { amount, base, dial, etch, film, limit, wear, filmOf, gas0, trench, glow, moves, results, windowOf, type Knobs } from '../../src/fabscope/etch/model.ts'
 import { masks, units, versus, which, oxygen, undercut, cases, checks, flaws, match, steps, knobs, sample, tools, wrap } from '../../src/fabscope/etch/course.ts'
-import { chambers, makeSet, out, shownLots, dies, type Set3 } from '../../src/fabscope/etch/data.ts'
+import { BIAS, chambers, makeSet, out, outPre, spec, shownLots, dies, type Set3 } from '../../src/fabscope/etch/data.ts'
+import { scenes, shapeOf, strip, wide, width } from '../../src/fabscope/etch/link.ts'
+import { fabLessons } from '../../src/fabscope/fabLessons.ts'
 import { checksOf, dataCases, gauges, keep, order, shapes, stop, trends } from '../../src/fabscope/etch/inspect.ts'
 import { progressOf, readStudy, studyTopics, writeStudy } from '../../src/fabscope/study/progress.ts'
 import { ETCH_SETS, etchQuiz, etchSet } from '../../src/fabscope/etch/quiz.ts'
@@ -348,7 +350,7 @@ function solve(x: Set3) {
     bad = shownLots(x).filter((l) => out(l.v))
   if (on.length === 1) return 0
   if (on.length === 3 && new Set(on.map((r) => r.first)).size === 1 && x.recipe?.d === on[0].first) return 1
-  if (!on.length && bad.length && bad.every((l) => out(l.pre))) return 2
+  if (!on.length && bad.length && bad.every((l) => outPre(l.pre))) return 2
   return -1
 }
 test('데이터 문제: 보이는 데이터와 판단 순서만으로 세 상황이 모두 풀려요', () => {
@@ -361,7 +363,7 @@ test('데이터 문제: 보이는 데이터와 판단 순서만으로 세 상황
     assert.equal(x.lots.length, 42)
     assert.ok(bad.length >= 3)
     /* 장비·조건 탓이면 식각 전 폭은 모두 정상이에요 */
-    assert.equal(x.lots.some((l) => out(l.pre)), n === 2)
+    assert.equal(x.lots.some((l) => outPre(l.pre)), n === 2)
   }
   /* 함정: 정비한 챔버가 원인은 아니에요 */
   const b = makeSet(1), c = makeSet(2)
@@ -383,7 +385,7 @@ test('데이터 문제: 글에 적은 숫자와 날짜가 데이터와 같고, �
   assert.deepEqual(shapes.map((s) => dies(s.id, 12).some((d) => d.x === 6 && d.y === 6 && d.v > 155)), [true, false, false, true])
 })
 test('확인 문제: 보기 길이가 비슷하고, 정답과 오답 모두 이유가 있어요', () => {
-  const all = [...dataCases.flatMap((c) => [c.where, c.act]), ...checksOf.material, ...checksOf.measure]
+  const all = [...dataCases.flatMap((c) => [c.where, c.act]), ...checksOf.material, ...checksOf.measure, ...checksOf.link]
   for (const a of all) {
     assert.equal(a.options.length, 3)
     const len = a.options.map(([t]) => t.length)
@@ -400,17 +402,57 @@ test('측정 비교: 같은 항목으로 비교하고, 언제 쓰는지까지 �
   assert.deepEqual(order.rows.map((r) => r[1]), ['장비', '조건', '앞 공정', '균일도와 포커스 링'])
   assert.equal(trends.length, 2)
 })
-test('주제별 학습: 여섯 주제마다 정리가 있고, 예전에 풀던 문제를 이어받고, 진행이 홈 카드와 같아요', () => {
+test('주제별 학습: 일곱 주제마다 정리가 있고, 예전에 풀던 문제를 이어받고, 진행이 홈 카드와 같아요', () => {
   const store = new Map<string, string>()
   ;(globalThis as { localStorage?: unknown }).localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) }
   assert.deepEqual(studyTopics.etch!.map((t) => t.id).sort(), Object.keys(keep).sort())
-  assert.deepEqual(progressOf('etch', 7), { done: 0, total: 6, unit: '주제', state: 'before', now: '장비' })
+  assert.deepEqual(progressOf('etch', 7), { done: 0, total: 7, unit: '주제', state: 'before', now: '장비' })
   store.set('semilab.etch.lab', JSON.stringify({ v: 2, marks: [{ step: 2, picks: [1, 0, -1] }, { step: 0, picks: [-1, -1, -1] }], text: '보잉은' }))
   assert.deepEqual(readStudy('etch').pages, { case1: { step: 2, picks: [1, 0, -1] }, wrap: '보잉은' })
   writeStudy('etch', { topic: 'material', at: { gear: 2, material: 3 }, done: ['gear'], pages: {} })
-  assert.deepEqual(progressOf('etch', 7), { done: 1, total: 6, unit: '주제', state: 'on', now: '방법과 재료' })
+  assert.deepEqual(progressOf('etch', 7), { done: 1, total: 7, unit: '주제', state: 'on', now: '방법과 재료' })
   store.set('semilab.glb.litho.step', JSON.stringify({ t: 'fab', i: 1, m: 3, n: 5, name: '노광' }))
   assert.deepEqual(progressOf('litho', 5), { done: 4, total: 5, unit: '단계', state: 'on', now: '노광' })
   store.set('semilab.study.etch', '{망가진 기록')
   assert.deepEqual(readStudy('etch').done, [])
+})
+
+test('앞뒤 공정: ADI · AEI · 식각 바이어스의 숫자가 그림, 글, 데이터, 문제에서 모두 같아요', () => {
+  assert.equal(width.aei - width.adi, width.bias)
+  assert.equal(width.aei, film.hole)
+  assert.ok(shapeOf.etched.half > shapeOf.photo.half)
+  const text = JSON.stringify(scenes.bias)
+  for (const t of [`${width.adi} nm`, `${width.aei} nm`, `AEI − ADI = ${width.bias} nm`]) assert.ok(text.includes(t), t)
+  assert.match(scenes.bias.word, /바이어스 파워와는 다른 말.*\(W\).*\(nm\)/)
+  /* 문제: 포토 뒤부터 넓었고, 식각은 기준대로 했어요 */
+  const q = checksOf.link[0]
+  assert.equal(wide.aei - wide.adi, BIAS)
+  assert.ok(outPre(wide.adi) && out(wide.aei))
+  assert.match(q.options[q.answer][0], /포토/)
+  assert.ok(q.options[q.answer][1].includes(`${wide.adi - width.adi} nm 넓었고`) && q.options[q.answer][1].includes(`${BIAS} nm로 기준과 같`))
+  /* 데이터 주제의 정상 로트도 같은 만큼 넓어져요 */
+  for (const n of [0, 1, 2] as const) {
+    const ok = makeSet(n).lots.filter((l) => !outPre(l.pre) && !out(l.v)),
+      mean = ok.reduce((a, l) => a + l.pre, 0) / ok.length
+    assert.ok(Math.abs(mean - (spec.mid - BIAS)) < 1, n + ' ' + mean)
+  }
+})
+test('앞뒤 공정: 그림이 글과 같고, 장면이 끊기지 않고 이어져요', () => {
+  const s = shapeOf
+  assert.ok(s.etched.mask < s.photo.mask && s.photo.deep === 0 && s.etched.deep === 1)
+  assert.ok(s.bare.mask === 0 && s.bare.crumb > 0 && s.clean.crumb === 0)
+  assert.ok(s.dirty.metal === 1 && s.dirty.crumb > 0 && s.dirty.flaw === 1)
+  assert.ok(s.filled.over > 0 && s.joined.over === 0 && s.joined.wire === 1 && s.joined.crumb === 0)
+  const list = Object.values(scenes)
+  for (const [i, x] of list.entries()) if (i) assert.equal(x.from, list[i - 1].tabs.at(-1)![0])
+  /* 포토 학습과 같은 말을 써요 */
+  const all = JSON.stringify([scenes, strip, checksOf.link, keep.link]),
+    litho = JSON.stringify(fabLessons.litho)
+  for (const t of ['감광막', '현상', '노광']) assert.ok(all.includes(t) && litho.includes(t), t)
+  assert.ok(!/포토레지스트|마스크|PR|식각액/.test(all))
+})
+test('감광막 제거 비교: 같은 항목으로 비교하고, 언제 무엇을 쓰는지 말해요', () => {
+  assert.deepEqual(strip.sides[0].rows.map((r) => r[0]), strip.sides[1].rows.map((r) => r[0]))
+  assert.match(strip.field, /단단해진 감광막은 애싱.*찌꺼기는 약액.*약액만으로도/)
+  for (const x of strip.sides) for (const f of ['mp4', 'jpg']) assert.ok(statSync(`public/fabscope/etch/${x.clip}.${f}`).size < 300_000, x.clip)
 })

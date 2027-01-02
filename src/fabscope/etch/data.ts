@@ -2,10 +2,14 @@
    구멍 윗폭의 기준 150 nm, 관리 한계 144~156 nm. 3/2~3/15 동안 챔버 셋에서 하루 한 로트씩 깎았어요.
    seed가 정해져 있어 누가 열어도 같은 값이 나와요 */
 export const spec = { mid: 150, low: 144, high: 156 }
+/** 식각 바이어스(AEI − ADI). 식각하면서 넓어지는 폭이에요 */
+export const BIAS = 5
 export const chambers = ['A', 'B', 'C'] as const
 export type Chamber = (typeof chambers)[number]
 export const day = (d: number) => `3/${d + 2}`
 export const out = (v: number) => v < spec.low || v > spec.high
+/** 식각 전 폭(ADI)은 식각에서 넓어질 만큼 작게 만들어 둬요 */
+export const outPre = (v: number) => out(v + BIAS)
 export type Lot = { id: string; d: number; c: Chamber; pre: number; v: number; scanner: number }
 export type Die = { x: number; y: number; v: number }
 export type Set3 = { lots: Lot[]; map: Die[]; service: Record<Chamber, [date: string, ring: number]>; recipe: { d: number; text: string } | null }
@@ -43,7 +47,7 @@ export function makeSet(n: 0 | 1 | 2): Set3 {
       let v = pre + bell(r) * 0.8
       if (n === 0 && c === 'B') v += Math.max(0, d - 3) * 0.95
       if (n === 1 && d >= 8) v += 13
-      lots.push({ id: 'L' + (101 + d * 3 + i), d, c, pre: Math.round(pre), v: Math.round(v), scanner: bad ? 2 : [1, 3][(d + i) % 2] })
+      lots.push({ id: 'L' + (101 + d * 3 + i), d, c, pre: Math.round(pre) - BIAS, v: Math.round(v), scanner: bad ? 2 : [1, 3][(d + i) % 2] })
     })
   return {
     lots,

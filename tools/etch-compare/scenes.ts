@@ -1,4 +1,4 @@
-/* 식각 비교 그림 여덟 개: ICP · CCP · 건식 · 습식 · 실리콘 가스 둘(SF₆, HBr·Cl₂) · 산화막 가스 둘(C₄F₈, C₄F₆).
+/* 식각 비교 그림 열 개: 애싱 · 약액으로 감광막 없애기 · ICP · CCP · 건식 · 습식 · 실리콘 가스 둘(SF₆, HBr·Cl₂) · 산화막 가스 둘(C₄F₈, C₄F₆).
    사이트에서는 미리 그려 둔 짧은 영상을 보여 줘요(render.py). 모형은 모두 여기서 직접 만들어요 */
 import * as T from 'three'
 import { E, glaze, h, kit, looks, mix, type Tag, type World } from '../../src/fabscope/engine/micro/kit.ts'
@@ -434,5 +434,121 @@ function carbon(model: Atom[], t: number, w: (d: number) => Bulge, floor: number
 }
 const c4f8 = () => carbon(C4F8, 0.07, (d) => (v) => 0.17 * d * Math.exp(-(((v - 0.42) / 0.24) ** 2)), 0.02, 2.2, '얇은 보호막', 'C₄F₈')
 const c4f6 = () => carbon(C4F6, 0.2, () => () => 0, 0.16, 2.2, '두꺼운 보호막', 'C₄F₆')
-export const makers: (() => World)[] = [icp, ccp, dry, wet, sf6, hbr, c4f8, c4f6]
+/* ── 감광막 없애기 ── 식각이 끝난 구멍에서 시작해요. 태우면 위에서부터 얇아지고, 약액은 모서리부터 둥글게 녹여요 */
+const RESIST = 0.62
+function done(k: Kit) {
+  const mesh = k.put(new T.BufferGeometry(), oxide()),
+    coat = [-1, 1].map(() => k.put(new T.BufferGeometry(), looks.resist())),
+    s = new T.Shape()
+  k.put(new T.BoxGeometry(2 * W, 4, DEEP), looks.silicon(), 0, TH - FULL - 2, -DEEP / 2)
+  s.moveTo(-W, TH - FULL - 0.01)
+  s.lineTo(-OPEN, TH - FULL - 0.01)
+  s.lineTo(-OPEN, TH)
+  s.lineTo(-W, TH)
+  s.closePath()
+  const r = new T.Shape(s.getPoints().map((p) => new T.Vector2(-p.x, p.y)).reverse()),
+    opt = { depth: DEEP, bevelEnabled: false }
+  mesh.geometry = new T.ExtrudeGeometry([s, r], opt).translate(0, 0, -DEEP)
+  /* left: 남은 두께(0~1), back: 모서리가 물러난 정도 */
+  return (left: number, back: number) =>
+    coat.forEach((m, i) => {
+      const e = i ? 1 : -1,
+        t = Math.max(0.0001, RESIST * left),
+        b = Math.min(t * 0.98, 0.06 + back)
+      const q = new T.Shape()
+      q.moveTo(OPEN + back * 1.4, TH)
+      q.lineTo(W, TH)
+      q.lineTo(W, TH + t)
+      q.lineTo(OPEN + back * 1.4 + b, TH + t)
+      q.quadraticCurveTo(OPEN + back * 1.4, TH + t, OPEN + back * 1.4, TH + t - b)
+      q.closePath()
+      m.visible = left > 0.02
+      m.geometry.dispose()
+      const g = new T.ExtrudeGeometry(q, { depth: DEEP, bevelEnabled: false, curveSegments: 16 }).translate(0, 0, -DEEP + 0.006)
+      if (e < 0) g.applyMatrix4(new T.Matrix4().makeRotationY(Math.PI)).translate(0, 0, -DEEP + 0.012)
+      m.geometry = g
+    })
+}
+/* 벽과 바닥에 남은 찌꺼기 */
+const CRUMB = Array.from({ length: 26 }, (_, i) => {
+  const a = h(i, 7),
+    low = a > 0.62,
+    x = low ? (h(i, 8) - 0.5) * 1.7 : (h(i, 9) > 0.5 ? 1 : -1) * (OPEN - 0.03)
+  return [x, low ? TH - FULL + 0.05 : TH - FULL * (0.15 + 0.8 * h(i, 8)), 0.02 - h(i, 10) * 0.7, 0.05 + 0.05 * h(i, 11)] as const
+})
+const shot2: [number, [number, number, number], number, number, number] = [0, [0, 2.75, 0], 9.4, 0.17, 0.24]
+function ash(): World {
+  const k = kit(),
+    coat = done(k),
+    crumb = k.swarm(CRUMB.length, looks.atom(FILM, 0.6)),
+    O = 0xff6b5a,
+    ox = k.swarm(40, looks.atom(O, 0.6)),
+    co = [k.swarm(22, looks.atom(0x39414f, 0.5)), k.swarm(44, looks.atom(O, 0.5))]
+  for (let i = 0; i < 5; i++) k.puff(i % 2 ? 0x8a5cff : 0xff8a9a, (i - 2) * 2.4, 6.1, -2.5, 7, 3.6, 0.3)
+  return {
+    ...stage(k),
+    shots: [shot2, [15, ...shot2.slice(1)]] as World['shots'],
+    tags: [{ text: '산소', at: [0, 4.6, 0.1], from: 0, to: 15 }, { text: '찌꺼기', at: [1.6, 1.9, 0.1], from: 0, to: 15 }, { text: '산화막', at: [-2.9, 2, 0.1], from: 0, to: 15 }],
+    step(s) {
+      const u = Math.min(1, Math.max(0, s - 0.3) / 4.2),
+        left = 1 - u,
+        y = TH + RESIST * left,
+        on = 1 - E(s, 4.4, 4.9)
+      coat(left, 0)
+      CRUMB.forEach(([x, cy, z, r], i) => crumb.set(i, x, cy, z, r))
+      crumb.done()
+      for (let i = 0; i < 40; i++) {
+        const v = (s * 0.55 + h(i)) % 1,
+          x = (((i * 0.618) % 1) - 0.5) * 8.4,
+          land = Math.abs(x) > OPEN ? y + 0.06 : TH - 0.4
+        ox.set(i, x + 0.1 * Math.sin(s * 2 + i), mix(5.9, land, v), 0.05 - h(i, 2) * 1.2, 0.08 * Math.min(1, v * 7, (1 - v) * 9) * (0.45 + 0.55 * on))
+      }
+      ox.done()
+      /* 탄소와 산소가 만나 기체(CO₂)로 날아가요 */
+      for (let i = 0; i < 22; i++) {
+        const v = (s * 0.4 + h(i, 3)) % 1,
+          x = (i % 2 ? 1 : -1) * (OPEN + 0.25 + 3 * ((i * 0.618) % 1)),
+          z = 0.05 - ((i * 0.382 + 0.2) % 1),
+          cy = mix(y + 0.05, 6, v),
+          r = on * Math.min(1, v * 7, (1 - v) * 5),
+          a = s * 1.1 + i
+        co[0].set(i, x, cy, z, 0.085 * r)
+        for (const e of [0, 1]) co[1].set(i * 2 + e, x + (e ? 1 : -1) * 0.13 * Math.cos(a), cy + (e ? 1 : -1) * 0.13 * Math.sin(a), z, 0.066 * r)
+      }
+      co.forEach((c) => c.done())
+    },
+  }
+}
+function soak(): World {
+  const k = kit(),
+    coat = done(k),
+    crumb = k.swarm(CRUMB.length, looks.atom(FILM, 0.6)),
+    bits = k.swarm(46, looks.atom(0xe04a72, 0.5)),
+    water = k.put(new T.BoxGeometry(2 * W, 5.2 - (TH - FULL), DEEP), glaze(0x39b6d8, { transparent: true, opacity: 0.3, roughness: 0.04, rim: 0.5, rimColor: 0xa8ecff, flat: true, depthWrite: false }), 0, (5.2 + TH - FULL) / 2, -DEEP / 2 + 0.03)
+  water.castShadow = false
+  water.renderOrder = 2
+  return {
+    group: k.group,
+    sky: { top: '#1d5a74', mid: '#143242', low: '#0c161d', glow: '#7fe0ff' }, fog: [16, 32], key: 0xb4ccd4, fill: 0x6fb4cc,
+    shots: [shot2, [15, ...shot2.slice(1)]] as World['shots'],
+    tags: [{ text: '약액', at: [0, 4.6, 0.1], from: 0, to: 15 }, { text: '산화막', at: [-2.9, 2, 0.1], from: 0, to: 15 }],
+    step(s) {
+      const u = Math.min(1, Math.max(0, s - 0.3) / 4.2),
+        on = 1 - E(s, 4.4, 4.9)
+      coat(1 - u, u * 0.5)
+      CRUMB.forEach(([x, cy, z, r], i) => {
+        const gone = E(s, 0.8 + 2.6 * h(i, 12), 1.8 + 2.6 * h(i, 12))
+        crumb.set(i, x * (1 - 0.4 * gone), cy + 0.7 * gone, z, r * (1 - gone))
+      })
+      crumb.done()
+      for (let i = 0; i < 46; i++) {
+        const v = (s * 0.32 + h(i, 3)) % 1,
+          x = (i % 2 ? 1 : -1) * (OPEN + 0.1 + 3.2 * ((i * 0.618) % 1))
+        bits.set(i, x + 0.3 * Math.sin(v * 4 + i), mix(TH + RESIST * (1 - u), 5, v), 0.05 - h(i, 5), 0.075 * on * Math.min(1, v * 7) * (1 - v))
+      }
+      bits.done()
+    },
+  }
+}
+export const makers: (() => World)[] = [icp, ccp, dry, wet, sf6, hbr, c4f8, c4f6, ash, soak]
 export const tagsOf = (w: World): Tag[] => w.tags

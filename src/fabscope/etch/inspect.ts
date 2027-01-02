@@ -43,7 +43,7 @@ export const order = {
   rows: [
     ['한 챔버만 이상해요', '장비', '다른 챔버는 괜찮으니 그 챔버의 부품과 정비 기록을 봐요'],
     ['모든 챔버가 같은 날부터 이상해요', '조건', '그날 레시피가 바뀌었는지 봐요. 측정 장비가 정상인지도 확인해요'],
-    ['특정 로트만 이상해요', '앞 공정', '식각 전에 잰 폭과, 그 로트가 지나온 장비를 봐요'],
+    ['특정 로트만 이상해요', '앞 공정', '식각 전에 잰 폭(ADI)과, 그 로트가 지나온 장비를 봐요'],
     ['가장자리만 이상해요', '균일도와 포커스 링', '가운데와 가장자리의 차이, 포커스 링을 쓴 시간을 봐요'],
   ] as [string, string, string][],
   field: '새 조건을 찾을 때는 실험 계획(DOE)을, 양산 중 이상은 SPC와 장비 기록부터 봐요.',
@@ -55,7 +55,7 @@ export const sheets: { id: Sheet; name: string; tell: string; hint: string }[] =
   { id: 'map', name: '웨이퍼 지도', tell: '어디가 이상한지', hint: '주황색이 어디에 모여 있나요?' },
   { id: 'spc', name: '관리도', tell: '언제부터인지', hint: '어느 챔버가, 언제부터, 어떤 모양으로 벗어났나요?' },
   { id: 'tool', name: '장비 기록', tell: '무엇이 바뀌었나', hint: '이상이 시작된 때와 겹치는 일이 있나요?' },
-  { id: 'lot', name: '로트 기록', tell: '식각 전의 폭', hint: '이상한 로트는 식각 전부터 달랐나요?' },
+  { id: 'lot', name: '로트 기록', tell: '식각 전의 폭(ADI)', hint: '이상한 로트는 식각 전부터 달랐나요?' },
 ]
 export type DataCase = {
   title: string
@@ -115,8 +115,8 @@ export const dataCases: DataCase[] = [
   },
 ]
 /** 주제 끝의 짧은 확인 문제. weak은 약한 빛 신호, early는 종점 전에 끝난 기록을 함께 보여 줘요 */
-export type Check = { q: string; fig?: 'weak' | 'early'; options: Option[]; answer: number }
-export const checksOf: Record<'material' | 'measure', Check[]> = {
+export type Check = { q: string; fig?: 'weak' | 'early' | 'widths'; options: Option[]; answer: number }
+export const checksOf: Record<'material' | 'measure' | 'link', Check[]> = {
   material: [
     { q: '게이트처럼 폭과 모양이 중요한 실리콘을 깎아요. 어떤 가스가 어울릴까요?', answer: 1, options: [
       ['SF₆ 비율을 높여서 깎아요', '불소가 옆벽도 깎아서 감광막 아래가 파이기 쉬워요.'],
@@ -151,6 +151,13 @@ export const checksOf: Record<'material' | 'measure', Check[]> = {
       ['잘라서 옆을 보는 단면 SEM', '깊이는 정확하지만 웨이퍼를 잘라야 해요.'],
     ] },
   ],
+  link: [
+    { q: '식각 뒤 폭이 기준보다 넓어요. 포토 뒤 폭도 이미 넓었어요. 어느 공정부터 볼까요?', fig: 'widths', answer: 0, options: [
+      ['포토의 노광과 현상 기록부터 봐요', '들어올 때부터 8 nm 넓었고, 식각 바이어스는 5 nm로 기준과 같아요. 빛의 양과 초점, 현상 시간이 달라졌는지 봐요.'],
+      ['식각의 바이어스 파워부터 낮춰요', '식각 바이어스는 기준과 같아서 식각은 평소대로 됐어요. 이름이 비슷해도 바이어스 파워와는 다른 값이에요.'],
+      ['세정할 때 쓰는 약액부터 바꿔요', '포토 뒤에 이미 넓었어요. 그 뒤에 하는 세정은 원인이 될 수 없어요.'],
+    ] },
+  ],
 }
 /** 주제를 마칠 때 남길 것 */
 export const keep: Record<string, string[]> = {
@@ -159,5 +166,6 @@ export const keep: Record<string, string[]> = {
   condition: ['조건 하나를 바꾸면 좋아지는 것과 나빠지는 것이 함께 생겨요', '합격하는 조건의 범위를 공정 창이라고 해요'],
   flaw: ['같은 모양이라도 원인은 다를 수 있어요', '단서를 보고 원인을 좁힌 뒤, 조건은 하나씩 바꿔요'],
   measure: ['라인에서는 주로 CD-SEM과 OCD로 재고, 원인을 분석할 때 단면 SEM으로 봐요', '빛 신호가 약하면 정한 시간을 함께 써요'],
+  link: ['식각 바이어스는 AEI − ADI, 폭의 차이예요. 바이어스 파워와는 다른 말이에요', '감광막을 없애고 찌꺼기까지 씻어야 금속이 실리콘에 닿아요', '식각 뒤 폭이 이상하면 포토 뒤 폭부터 비교해요'],
   data: ['한 챔버만이면 장비, 모든 챔버가 같은 날부터면 조건, 특정 로트만이면 앞 공정부터 봐요', '원인을 찾기 전에 이상한 로트부터 멈춰요'],
 }

@@ -81,7 +81,7 @@ export const knobs: KnobText[] = [
 ]
 /* 둘 다 쓰는 것을 나란히 비교하는 틀. ① 둘 다 무엇인지 ② 차이 ③ 현업은 언제 무엇을 쓰는지 ④ 그 이유.
    그림은 tools/etch-compare에서 만든 짧은 영상이에요. 이름표 자리는 그림 안의 비율(0~1) */
-export type Clip = 'icp' | 'ccp' | 'dry' | 'wet' | 'sf6' | 'hbr' | 'c4f8' | 'c4f6'
+export type Clip = 'icp' | 'ccp' | 'dry' | 'wet' | 'sf6' | 'hbr' | 'c4f8' | 'c4f6' | 'ash' | 'soak'
 /** clip이 없는 쪽은 화면에서 그림을 따로 넘겨줘요 */
 export type Side = { clip?: Clip; name: string; full: string; alt: string; tags?: [text: string, x: number, y: number][]; rows: [label: string, text: string][] }
 export type Versus = { title: string; ask: string; body: string; sides: Side[]; field: string; why: string; note?: string }
@@ -453,6 +453,15 @@ export const wrap = {
   answer: '감광막 벽에서 튄 이온, 얇은 옆벽 보호막, 비스듬히 들어온 이온 때문에 생길 수 있어요. 먼저 단면에서 감광막 모서리를 보고, 멀쩡하면 산소와 압력 기록을 확인할게요.',
 }
 export const sources = [
+  ['포토 뒤 폭(ADI)과 식각 뒤 폭(AEI)의 차이 (US 7,306,746)', 'https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/7306746'],
+  ['접촉 구멍의 식각 뒤 폭 관리 (US 7,378,341)', 'https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/7378341'],
+  ['애싱 뒤에 약액으로 한 번 더 씻는 이유 (샌디아 연구소, 1997)', 'https://digital.library.unt.edu/ark:/67531/metadc691361/m2/1/high_res_d/563165.pdf'],
+  ['애싱이 필요한 감광막과 약액만으로 되는 감광막 (US 9,875,916)', 'https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/9875916'],
+  ['애싱 대신 약액을 쓰는 이유 (US 7,959,820)', 'https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/7959820'],
+  ['구리가 드러난 곳의 산소 플라즈마 (US 8,268,181)', 'https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/8268181'],
+  ['접촉 구멍의 찌꺼기와 저항 (US 6,838,369)', 'https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/6838369'],
+  ['남은 찌꺼기 때문에 비어 버린 구멍 (ECS)', 'https://www.electrochem.org/dl/ma/203/pdfs/0751.pdf'],
+  ['텅스텐으로 채우는 접촉 구멍 (US 5,591,672)', 'https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/5591672'],
   ['양산 라인의 CD-SEM·OCD 측정 (게이트 측정 논문)', 'https://www.researchgate.net/publication/253106226_Enabling_accurate_gate_profile_control_with_inline_3D-AFM'],
   ['넓이가 작은 접촉 구멍의 종점 검출 (MIT, 2002)', 'https://mtlsites.mit.edu/researchgroups/Metrology/PAPERS/ECS02-Endpoint-Goodlin.pdf'],
   ['포커스 링이 닳으면 가장자리가 달라져요 (US 11,404,249)', 'https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/11404249'],

@@ -9,6 +9,7 @@ export const studyTopics: Partial<Record<FabLessonId, TopicMeta[]>> = {
     { id: 'condition', name: '조건', line: '압력, 전력, 산소, 시간 맞추기' },
     { id: 'flaw', name: '불량', line: '모양을 보고 원인 찾기', quiz: 5 },
     { id: 'measure', name: '측정', line: '언제, 무엇으로 잴까요', quiz: 3 },
+    { id: 'link', name: '앞뒤 공정', line: '포토에서 금속 채우기까지', quiz: 1 },
     { id: 'data', name: '데이터', line: '지도와 관리도로 이상 찾기', quiz: 3 },
   ],
 }

@@ -10,7 +10,7 @@ const nameOf = (id: Flaw) => flaws.find((f) => f.id === id)?.name ?? '감광막 
 /** 15 mTorr처럼 */
 const told = (id: Knob, v: number) => `${num(amount(id, v))} ${dial[id][2]}`.replace(' 초', '초')
 /* 조건을 바꾸면 단면이 이어져서 바뀌게 */
-function useEased<V extends Record<string, number>>(to: V): V {
+export function useEased<V extends Record<string, number>>(to: V): V {
   const now = useRef({ ...to }),
     [v, set] = useState(now.current)
   const key = Object.values(to).join()
@@ -59,7 +59,7 @@ function hole(c: Cut, x: number, half: number, depth: number) {
   left[0] = `${(x - bw).toFixed(1)},${(by - round).toFixed(1)}`
   return `M${right.join('L')}Q${x + bw},${by} ${x + bw - round},${by}L${x - bw + round},${by}Q${x - bw},${by} L${left.join('L')}Z`.replace(/Q([^ ]+) L/, 'Q$1 ')
 }
-const looks = {
+export const looks = {
   plain: { bg: '#fff', si: '#b4bcc5', ox: '#e3e7ec', mask: '#7b848f', edge: '#4d545e', text: '#5b636e' },
   sem: { bg: '#15181c', si: '#5a6068', ox: '#383d44', mask: '#7a8089', edge: '#eef1f4', text: '#ffffffb8' },
 }

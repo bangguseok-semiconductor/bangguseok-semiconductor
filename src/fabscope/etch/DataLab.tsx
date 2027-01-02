@@ -2,7 +2,8 @@ import React, { useState } from 'react'
 import { CdSem, Figure, Oes, Section, useTop, type Mark } from './EtchLab.tsx'
 import { Field } from './Compare.tsx'
 import { base } from './model.ts'
-import { chambers, day, dies, makeSet, out, shownLots, spec, type Chamber, type Die, type Lot, type Set3 } from './data.ts'
+import { chambers, day, dies, makeSet, out, outPre, shownLots, spec, type Chamber, type Die, type Lot, type Set3 } from './data.ts'
+import { wide, width } from './link.ts'
 import { chartTip, dataCases, order, shapes, sheets, trends, type Check, type Sheet } from './inspect.ts'
 /* 웨이퍼 지도 · 관리도 · 기록을 읽는 화면. 주황은 한계를 벗어난 것에만 써요 */
 const INK = '#4d545e',
@@ -100,7 +101,7 @@ const ToolLog = ({ set }: { set: Set3 }) => (
 )
 const LotLog = ({ set }: { set: Set3 }) => (
   <div className="etPaper">
-    <Table name="로트 기록" head={['로트', '날짜', '챔버', '노광기', '식각 전 폭', '식각 후 폭']} rows={shownLots(set).map((l) => ({ cells: [l.id, day(l.d), l.c, l.scanner + '호', l.pre + ' nm', l.v + ' nm'], hot: [...(out(l.pre) ? [4] : []), ...(out(l.v) ? [5] : [])] }))} />
+    <Table name="로트 기록" head={['로트', '날짜', '챔버', '노광기', '식각 전(ADI)', '식각 후(AEI)']} rows={shownLots(set).map((l) => ({ cells: [l.id, day(l.d), l.c, l.scanner + '호', l.pre + ' nm', l.v + ' nm'], hot: [...(outPre(l.pre) ? [4] : []), ...(out(l.v) ? [5] : [])] }))} />
   </div>
 )
 /** 지도 읽기: 무늬 넷을 눌러 비교해요 */
@@ -251,7 +252,15 @@ export function Quick({ of, n, count, pick, set }: { of: Check; n: number; count
   const right = pick === of.answer
   return (
     <div className="etGrid" data-one={of.fig ? undefined : ''} ref={useTop<HTMLDivElement>()}>
-      {of.fig && (
+      {of.fig === 'widths' ? (
+        <div className="etLeft">
+          <Figure tag="폭 측정 기록" sub="구멍의 윗폭">
+            <div className="etPaper" data-short="">
+              <Table name="폭 측정 기록" head={['잰 때', '기준', '이 로트']} rows={[{ cells: ['포토 뒤(ADI)', `${width.adi} nm`, `${wide.adi} nm`], hot: [2] }, { cells: ['식각 뒤(AEI)', `${width.aei} nm`, `${wide.aei} nm`], hot: [2] }, { cells: ['식각 바이어스', `${width.bias} nm`, `${wide.aei - wide.adi} nm`] }]} />
+            </div>
+          </Figure>
+        </div>
+      ) : of.fig && (
         <div className="etLeft">
           <Figure tag="OES" sub="플라즈마 빛을 읽는 장치">
             {of.fig === 'weak' ? <Glow weak label="빛이 아주 조금만 떨어진 기록" /> : <Oes k={{ ...base, t: -1.4 }} />}

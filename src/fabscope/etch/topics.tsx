@@ -3,13 +3,15 @@ import { Compare, Which } from './Compare.tsx'
 import { Flaws, Masks, Match, ReadOes, Solve, Sources, Tune, Undercut, WhyMeasure, Wrap, type Mark } from './EtchLab.tsx'
 import { DataSolve, dataStart, gaugePics, Glow, Order, Quick, ReadChart, ReadMap, type DataMark } from './DataLab.tsx'
 import { cases, flaws, steps, versus } from './course.ts'
+import { Link } from './Link.tsx'
+import { strip } from './link.ts'
 import { checksOf, dataCases, gauges, keep, stop } from './inspect.ts'
-/* 식각의 여섯 주제. 이름과 한 줄 소개는 study/progress.ts에 있어요 */
+/* 식각의 일곱 주제. 이름과 한 줄 소개는 study/progress.ts에 있어요 */
 const show = (id: string, node: () => React.ReactNode): Page => ({ id, View: node })
 /* 조건 주제는 장비 비교와 확인 문제를 뺀 나머지 걸음 */
 const tunes = steps.flatMap((s, i): Page[] => (s.kind === 'gear' || s.kind === 'which' ? [] : [{ id: 'tune' + i, task: s.kind === 'try' || s.kind === 'find', View: (p) => <Tune key={i} at={i} done={p.done} pass={p.pass} again={p.restart} /> }]))
 /* 확인 문제: 맞혀야 다음으로 */
-const quick = (topic: 'material' | 'measure'): Page[] =>
+const quick = (topic: 'material' | 'measure' | 'link'): Page[] =>
   checksOf[topic].map((c, n, all) => ({
     id: topic + n,
     walk: { last: 0, step: () => 0, ready: (v) => v === c.answer, move: (v) => v },
@@ -59,6 +61,7 @@ export const etchCourse: Course = {
       id: 'measure', keep: keep.measure,
       pages: [show('why', () => <WhyMeasure />), show('oes', () => <ReadOes />), show('stop', () => <Compare of={stop} pics={[<Glow key="a" weak={false} label={stop.sides[0].alt} />, <Glow key="b" weak label={stop.sides[1].alt} />]} />), show('gauges', () => <Compare of={gauges} pics={gaugePics} />), ...quick('measure')],
     },
+    { id: 'link', keep: keep.link, pages: [show('bias', () => <Link key="bias" id="bias" />), show('strip', () => <Link key="strip" id="strip" />), show('ash', () => <Compare of={strip} />), show('fill', () => <Link key="fill" id="fill" />), ...quick('link')] },
     { id: 'data', keep: keep.data, pages: [show('map', () => <ReadMap />), show('chart', () => <ReadChart />), show('order', () => <Order />), ...finds] },
   ],
 }
