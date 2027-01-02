@@ -1,5 +1,4 @@
-import { partNote } from './partNote.ts'
-import { keyParts, learnWhat, partRole } from './partRole.ts'
+import { keyParts, learnWhat } from './partRole.ts'
 import { ScreenSheet } from './ScreenSheet.tsx'
 import { fabHost, findDialog, realTarget } from './host.ts'
 import { SoundButton, useRoom, ohtSound, quiet } from './sound.tsx'
@@ -198,7 +197,6 @@ export function Walk({
   const init = start === 'enter' || start === 'sim' ? 1 : seq(v.id)
   const [near, focus] = useState(init),
     [access, reveal] = useState(-1),
-    [part, highlight] = useState(''),
     [useGPU, accelerate] = useState(() => !!document.createElement('canvas').getContext('webgl2'))
   const [quality] = useState(1),
     [, report] = useState('이동 중')
@@ -221,7 +219,6 @@ export function Walk({
   function chaseOn() {
     halt()
     if (access >= 0) reveal(-1)
-    highlight('')
     if (operating.current >= 0) closeProcess()
     /* 보고 있던 장비부터 시작해요. 통이 바로 앞 공정에서 건너오는 순간부터 */
     tr.current = (near * period - 1.5 - time.current) % 112
@@ -293,12 +290,11 @@ export function Walk({
       cut: false,
       exploded: 0,
       utility: -1,
-      part: useGPU ? '' : part,
+      part: '',
       oht: true,
     }),
-    [v, access, useGPU, useGPU ? '' : part],
+    [v, access],
   )
-  useEffect(() => engine.current?.mark(part), [part])
   const world = useMemo(() => dressLine(make(opts)), [opts])
   /* 조작 화면 8개의 자리 */
   const monitors = useMemo(
@@ -348,7 +344,6 @@ export function Walk({
       return
     }
     focus(i)
-    highlight('')
     if (operating.current >= 0 && operating.current < 8 && operating.current !== i) {
       operating.current = i
       control(i)
@@ -379,10 +374,10 @@ export function Walk({
   /* 장비 배우기: 장비 앞으로 다가가면서 부품을 벌려 놓은 화면으로 넘어가요 */
   const opening = useRef(0)
   useEffect(() => () => clearTimeout(opening.current), [])
-  function study(name = '') {
+  function study() {
     if (opening.current) return
     keys.current.clear()
-    const go = () => exit(list[near], true, name)
+    const go = () => exit(list[near], true, '')
     if (calm()) return go()
     fly(facing(near, 'open'), { len: 0.6 })
     opening.current = window.setTimeout(go, 620)
@@ -424,14 +419,8 @@ export function Walk({
       setReading(+key.slice(7))
       return
     }
-    if (key.startsWith('PART:')) highlight(key.slice(5))
-    else if (key.startsWith('LP:') || key.startsWith('POD:')) {
-      const i = +key.split(':')[1]
-      focus(i)
-      highlight(key.startsWith('LP') ? '로드 포트' : 'FOUP')
-    } else if (list.includes(key)) {
-      launch(list.indexOf(key))
-    } else highlight(key)
+    /* 부품은 눌러도 아무 창도 띄우지 않아요. 부품 설명은 장비 배우기에서 봐요 */
+    if (list.includes(key)) launch(list.indexOf(key))
   }
   useEffect(() => {
     const handle = (e: KeyboardEvent) => {
@@ -516,7 +505,6 @@ export function Walk({
     if (useGPU) {
       try {
         gpu = engine.current = gpuWalk(base.current!, world, opts)
-        gpu.mark(part)
       } catch {
         accelerate(false)
         return
@@ -524,7 +512,7 @@ export function Walk({
     }
     let geometry = gpu ? null : bake(world, opts),
       closed = false
-    const ray = optics(precision.current!, world, part, gpu ? 0 : quality, report)
+    const ray = optics(precision.current!, world, '', gpu ? 0 : quality, report)
     let inRay = false
     const born = performance.now()
     let last = 0,
@@ -692,7 +680,6 @@ export function Walk({
           focus(found)
           if (access >= 0 && access !== found) {
             reveal(-1)
-            highlight('')
           }
         }
       }
@@ -831,7 +818,6 @@ export function Walk({
     if (bar && el)
       bar.scrollTo({ left: el.offsetLeft - bar.offsetLeft - (bar.clientWidth - el.offsetWidth) / 2, behavior: calm() ? 'auto' : 'smooth' })
   }, [near, following])
-  const name = part || get(list[near]).name
   const title = (i: number) => (list[i] === order[i] ? profiles[i].name : get(list[i]).name)
   const full = active === 8
   /* 옆 판은 처음 열릴 때만 미끄러져 들어와요 */
@@ -866,7 +852,7 @@ export function Walk({
               if (!a && e.pointerType === 'mouse') {
                 const r = e.currentTarget.getBoundingClientRect(),
                   key = pick.current((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height)
-                e.currentTarget.style.cursor = key && (list.includes(key) || /^(SCREEN|PART|LP|POD):/.test(key)) ? 'pointer' : ''
+                e.currentTarget.style.cursor = key && (list.includes(key) || key.startsWith('SCREEN:')) ? 'pointer' : ''
               }
               return
             }
@@ -916,23 +902,10 @@ export function Walk({
             {i + 1} {n}
           </button>
         ))}
-        {active < 0 && !following && access < 0 && !part && monitors[near] && list[near] === order[near] && (
+        {active < 0 && !following && access < 0 && monitors[near] && list[near] === order[near] && (
           <button ref={readTag} data-bay={near} className="wScreen" style={{ visibility: 'hidden' }} onClick={() => setReading(near)}>
             화면 읽기
           </button>
-        )}
-        {(access >= 0 || part) && active < 0 && !following && (
-          <div className="wPart">
-            <button aria-label="부품 정보 닫기" onClick={() => (access >= 0 ? jump(near) : highlight(''))}>
-              <X size={20} />
-            </button>
-            <small>{names[near]}</small>
-            <h3>{name}</h3>
-            <p>{partRole(near, part) || partNote[part] || '장비 배우기에서 이 부품을 돌려 볼 수 있어요.'}</p>
-            <button className="wDetail" onClick={() => study(world.parts.includes(part) ? part : '')}>
-              이 장비의 부품 모두 배우기
-            </button>
-          </div>
         )}
       </div>
       {!following && (
