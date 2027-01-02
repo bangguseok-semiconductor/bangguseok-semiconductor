@@ -1,7 +1,7 @@
 import { Tour, partInfo } from './Tour.tsx'
 import { partNote } from './partNote.ts'
 import React, { useState as state, useRef, useMemo, useEffect } from 'react'
-import { fabHost, findDialog, realTarget } from './host.ts'
+import { fabHost, findDialog, opened, realTarget } from './host.ts'
 import {
   Activity,
   AlertTriangle,
@@ -232,8 +232,7 @@ export function App({ start, onExit, onDiagnosis }: AppProps) {
     if (!tool) return
     if (aux(id)) detail = false
     if (detail || v.detail || v.floor !== tool.floor) setCam({ ...home(), pitch: detail ? 0.4 : 0.61 })
-    /* 장비 하나를 배울 때는 부품을 벌려 놓은 모습부터 보여 줘요 */
-    update({ ...init, id, detail, cut: cut && !detail, exploded: detail ? 1 : 0, part, floor: route && tool.step >= 0 ? 1 : tool.floor, oht: v.oht })
+    update({ ...init, id, detail, cut: cut && !detail, exploded: detail && (part || opened.has(id) || order[tool.step] !== id) ? 1 : 0, part, floor: route && tool.step >= 0 ? 1 : tool.floor, oht: v.oht })
     open(0)
     pop(0)
     hide(false)

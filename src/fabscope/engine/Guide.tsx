@@ -6,16 +6,8 @@ import { WaferChange } from './WaferChange.tsx'
 import { section } from './section.ts'
 import { profiles, signalsAt } from './process.ts'
 import { names } from './line.ts'
-import { etchPages, Undercut, useEtchLab } from '../etch/EtchLab.tsx'
-import { Compare } from '../etch/Compare.tsx'
-import { versus } from '../etch/course.ts'
+import { fabHost } from './host.ts'
 import { guides, guideLine, boxOf, type Ask } from './guides.ts'
-/* 식각의 장면을 다 본 뒤 이어지는 세 쪽: 방법 비교 → 실리콘 가스 비교 → 언더컷 */
-const more = [
-  { title: '건식과 습식', node: <div className="etLab"><Compare of={versus.way} /></div> },
-  { title: '실리콘 식각 가스', node: <div className="etLab"><Compare of={versus.si} /></div> },
-  { title: '언더컷', node: <Undercut /> },
-]
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 type Line = ReturnType<typeof guideLine>
 /* 장비 단면. 볼 곳을 가운데로 가져와 키우고, 나머지는 어둡게 눌러 둬요 */
@@ -180,20 +172,14 @@ export function Guide({ k, close, change, slide }: { k: number; close: () => voi
   const [page, setPage] = useState(0),
     [run, again] = useState(0),
     [time, setTime] = useState(0),
-    [answers, setAnswers] = useState<number[]>(() => def.quiz.map(() => -1))
+    [picked, pick] = useState(-1)
   const dialog = useRef<HTMLDialogElement>(null),
     body = useRef<HTMLDivElement>(null)
-  /* 식각은 중급: 쉬운 문제 대신 조건 바꾸기 · 불량 · 측정 · 원인 찾기로 이어져요. 쉬운 문제는 입문용으로 guides.ts에 남겨 뒀어요 */
-  const deep = k === 3,
-    side = deep ? more.length : 0,
-    last = count + side + (deep ? etchPages.length : def.quiz.length + 1),
+  /* 라인에서는 큰 흐름만: 장면을 보고 쉬운 문제 하나로 확인해요. 자세한 공부와 나머지 문제는 학습하기에서 해요 */
+  const last = count + 2,
     scene = page >= 1 && page <= count ? line.scenes[page - 1] : null,
-    quiz = page - count - side - 1,
-    extra = deep ? more[page - count - 1] : undefined,
-    asking = !deep && quiz >= 0 && quiz < def.quiz.length,
-    lab = useEtchLab(deep ? quiz : -1, (n) => go(n + count + side + 1)),
-    inLab = deep && quiz >= 0
-  const ready = inLab ? lab.ready : !asking || answers[quiz] === def.quiz[quiz].answer
+    asking = page === count + 1,
+    ready = !asking || picked === def.quiz[0].answer
   useLayoutEffect(() => {
     const el = dialog.current!
     el.show()
@@ -208,13 +194,10 @@ export function Guide({ k, close, change, slide }: { k: number; close: () => voi
   const go = (n: number) => setPage(Math.max(0, Math.min(last, n)))
   function next() {
     if (page === last) k < 7 ? change(k + 1) : close()
-    else if (inLab) lab.next()
     else if (ready) go(page + 1)
   }
   function prev() {
-    if (page === last) go(deep ? page - 1 : 0)
-    else if (inLab) lab.back()
-    else go(page - 1)
+    go(page === last ? 0 : page - 1)
   }
   function key(e: React.KeyboardEvent) {
     /* 눈금과 글 칸에서는 방향키와 글자가 화면을 움직이지 않게 */
@@ -232,7 +215,6 @@ export function Guide({ k, close, change, slide }: { k: number; close: () => voi
     <dialog
       ref={dialog}
       className={'processHMI gdPanel' + (slide ? ' slide' : '')}
-      data-wide={inLab || !!extra || undefined}
       tabIndex={-1}
       aria-label={names[k] + ' 따라 배우기'}
       onCancel={(e) => {
@@ -246,7 +228,7 @@ export function Guide({ k, close, change, slide }: { k: number; close: () => voi
           <small>
             {k + 1}. {names[k]}
           </small>
-          <h2>{inLab ? lab.title : extra ? extra.title : profiles[k].name}</h2>
+          <h2>{profiles[k].name}</h2>
         </div>
         <button title="이전 공정" aria-label="이전 공정" onClick={() => change((k + 7) % 8)}>
           <ChevronLeft size={20} />
@@ -275,18 +257,7 @@ export function Guide({ k, close, change, slide }: { k: number; close: () => voi
                 <figcaption>{def.after}</figcaption>
               </figure>
             </div>
-            {deep ? (
-              <dl className="gdCourse">
-                <dt>원리 배우기</dt>
-                <dd>식각기 안에서 일어나는 일을 장면 {count}개로 보고, 방법과 가스를 비교해요</dd>
-                <dt>실전 학습</dt>
-                <dd>조건을 바꿔 합격 조건을 찾고, 불량의 원인을 풀어요</dd>
-              </dl>
-            ) : (
-              <p className="gdPlan">
-                장면 {count}개를 차례로 보고, 문제 {def.quiz.length}개로 확인해요.
-              </p>
-            )}
+            <p className="gdPlan">장면 {count}개를 차례로 보고, 쉬운 문제 하나로 확인해요.</p>
           </div>
         )}
         {scene && (
@@ -314,18 +285,8 @@ export function Guide({ k, close, change, slide }: { k: number; close: () => voi
             </div>
           </>
         )}
-        {asking && (
-          <Quiz
-            key={quiz}
-            ask={def.quiz[quiz]}
-            picked={answers[quiz]}
-            pick={(n) => setAnswers(answers.map((a, i) => (i === quiz ? n : a)))}
-            back={() => go(def.quiz[quiz].back + 1)}
-          />
-        )}
-        {extra && <React.Fragment key={page}>{extra.node}</React.Fragment>}
-        {inLab && lab.node}
-        {page === last && !deep && (
+        {asking && <Quiz ask={def.quiz[0]} picked={picked} pick={pick} back={() => go(def.quiz[0].back + 1)} />}
+        {page === last && (
           <div className="gdPage">
             <small>{names[k]} 정리</small>
             <h3>이것만 기억하면 돼요</h3>
@@ -334,22 +295,23 @@ export function Guide({ k, close, change, slide }: { k: number; close: () => voi
                 <li key={t}>{t}</li>
               ))}
             </ol>
+            {fabHost.study && (
+              <div className="gdMore">
+                <p>큰 흐름은 여기까지예요. 더 깊은 내용과 문제는 학습하기에 있어요.</p>
+                <button onClick={() => fabHost.study!(k)}>{names[k]} 자세히 공부하기</button>
+              </div>
+            )}
           </div>
         )}
       </div>
       <div className="gdFoot">
-        {deep && page === 0 && (
-          <button className="gdText" onClick={() => go(count + side + 1)}>
-            실전 학습부터
-          </button>
-        )}
         {page > 0 && (
           <button className="gdText" onClick={prev}>
-            {page === last && !deep ? '처음부터' : '이전'}
+            {page === last ? '처음부터' : '이전'}
           </button>
         )}
-        <button className="gdMain" data-quiet={(inLab && lab.quiet) || undefined} disabled={!ready} onClick={next}>
-          {page === 0 ? (deep ? '원리부터 배우기' : '배우기 시작') : inLab && page < last ? lab.label : page < last ? (page === count + side ? (deep ? '실전 학습' : '문제 풀기') : page === last - 1 ? '정리 보기' : '다음') : k < 7 ? `다음 공정 · ${names[k + 1]}` : '라인으로 돌아가기'}
+        <button className="gdMain" disabled={!ready} onClick={next}>
+          {page === 0 ? '배우기 시작' : page < count ? '다음' : page === count ? '문제 풀기' : asking ? '정리 보기' : k < 7 ? `다음 공정 · ${names[k + 1]}` : '라인으로 돌아가기'}
         </button>
       </div>
     </dialog>

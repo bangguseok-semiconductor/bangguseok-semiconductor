@@ -32,6 +32,8 @@ export type EquipActs = {
   diagnose: () => void
   read: () => void
 }
+/** 안을 열어 본 장비. 처음 만나는 장비는 닫힌 겉모습부터, 다시 온 장비는 벌려 놓은 부품부터 보여 줘요 */
+export const opened = new Set<string>()
 export const fabHost: {
   root: ShadowRoot | null
   solo?: boolean
@@ -42,6 +44,8 @@ export const fabHost: {
   enter?: () => void
   leave?: (done: () => void) => void
   nav?: (id: string) => void
+  /** 이 공정을 학습하기에서 자세히 공부하기 */
+  study?: (k: number) => void
   /** 8대 공정 이어보기 */
   playAll?: () => void
   onPanel?: (on: boolean) => void
