@@ -4221,3 +4221,34 @@ header.tHead { padding-left: clamp(18px, 2.35vw, 48px); }
 /* 가운데가 좁을 때: 작은 아이콘은 도구 막대 아래 한 줄로, 축 그림은 숨겨요 */
 :host([data-eq-narrow]) .app.equip .axis { display: none; }
 :host([data-eq-narrow]) .app.equip .dock { top: calc(var(--eq-t, 12px) + 56px); }
+
+/* 조작 화면 읽기 */
+.walkApp .wScreen { position: absolute; left: 0; top: 0; height: 32px; padding: 0 12px; border: 0; border-radius: 8px; background: #fff; color: #161a1f; font: 600 14px/32px var(--font-sans); white-space: nowrap; cursor: pointer; z-index: 1; box-shadow: 0 0 0 1px #161a1f1f, 0 2px 8px #1d222933; }
+.walkApp .wScreen:hover { background: var(--gray-50); }
+.walkApp .wScreen:active { background: var(--gray-100); }
+.walkApp .wScreen:focus-visible { outline: 2px solid #161a1f; }
+.walkApp .scrSheet { width: min(1120px, calc(100vw - 48px)); max-width: none; max-height: calc(100dvh - 48px); margin: auto; padding: 0; border: 0; border-radius: 16px; background: #fff; color: var(--c-ink); overflow: auto; text-align: left; box-shadow: var(--sh-panel); }
+.walkApp .scrSheet::backdrop { background: #161a1f99; backdrop-filter: none; }
+.scrIn { padding: 24px; }
+.scrHead { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.scrHead h2 { margin: 0; font: 700 20px/28px var(--font-sans); letter-spacing: 0; color: var(--c-ink); }
+.scrHead p { margin: 4px 0 0; font: 400 15px/24px var(--font-sans); color: var(--c-ink-2); word-break: keep-all; }
+.walkApp .scrHead button { flex: none; display: grid; place-items: center; width: 40px; height: 40px; margin: -4px -4px 0 0; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--c-ink); cursor: pointer; }
+.walkApp .scrHead button:hover { background: var(--c-hover); }
+.scrBody { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; margin-top: 16px; align-items: start; }
+.scrView { border-radius: 8px; overflow: auto; background: #d5dbde; }
+.scrView svg[data-half] { display: none; }
+.scrView svg { display: block; width: 100%; height: auto; font-family: var(--font-sans); }
+.scrBody ol { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+.scrBody li { display: flex; gap: 12px; }
+.scrBody li i { flex: none; width: 24px; height: 24px; border-radius: 50%; background: #161a1f; color: #fff; font: 600 13px/24px var(--font-sans); text-align: center; }
+.scrBody li b { display: block; font: 600 16px/24px var(--font-sans); color: var(--c-ink); }
+.scrBody li p { margin: 4px 0 0; font: 400 15px/24px var(--font-sans); color: var(--c-ink-2); word-break: keep-all; }
+.scrIn small { display: block; margin-top: 16px; font: 400 13px/20px var(--font-sans); color: var(--c-muted); word-break: keep-all; }
+@media (max-width: 900px) {
+  .walkApp .scrSheet { width: calc(100vw - 24px); max-height: calc(100dvh - 32px); }
+  .scrIn { padding: 20px 16px; }
+  .scrBody { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .scrView svg:not([data-half]) { display: none; }
+  .scrView svg[data-half] { display: block; }
+}
