@@ -1,0 +1,114 @@
+/* 작업 태블릿과 사무실 모니터 */
+.dtDialog{position:fixed;inset:0;box-sizing:border-box;width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;padding:24px;border:0;border-radius:0;background:none;color:#22272e;overflow:hidden;box-shadow:none;font-family:var(--font-sans);letter-spacing:0;text-align:left;word-break:keep-all;perspective:1600px}
+.dtDialog[open]{display:grid;place-items:center}
+.dtDialog::backdrop{background:#0d1014b8;backdrop-filter:blur(3px);animation:dtFade .3s ease}
+.dtDialog[data-at=tool]::backdrop{background:linear-gradient(90deg,#0d101440,#0d1014a6);backdrop-filter:none}
+.dtDialog[data-desk]::backdrop{background:#14181de6;backdrop-filter:blur(14px)}
+.dtDialog[data-going]::backdrop{background:#0d101400;backdrop-filter:none}
+.dtDialog :where(h2,h3,p,ol,ul,dl,dd,figure){margin:0;padding:0;list-style:none}
+.dtDialog :where(button){margin:0;font-family:inherit;letter-spacing:0;color:inherit;cursor:pointer}
+.dtDialog :where(button):focus-visible{outline:2px solid #22272e;outline-offset:2px}.dtDialog h2:focus{outline:none}
+/* 기기 */
+.dtTablet{position:relative;box-sizing:border-box;width:min(960px,100%,calc((100dvh - 48px)*1.42));height:min(676px,calc(100dvh - 48px));padding:11px;border-radius:44px;background:linear-gradient(145deg,#eef1f4,#c3cad1 38%,#dde2e6 62%,#aab2ba);box-shadow:inset 0 0 0 1px #ffffffb3,inset 0 -3px 6px #5d677359,inset 0 3px 4px #ffffffcc,0 2px 3px #0006,0 40px 80px #0009;transform-origin:50% 120%;animation:dtRise .5s cubic-bezier(.2,.9,.25,1)}
+.dtTablet::before,.dtTablet::after{content:'';position:absolute;left:50%;width:120px;height:4px;margin-left:-60px;border-radius:2px;background:repeating-linear-gradient(90deg,#8c959f 0 2px,#e6eaed 2px 6px);opacity:.55}.dtTablet::before{top:4px}.dtTablet::after{bottom:4px}
+.dtKey{position:absolute;top:96px;right:-3px;width:4px;height:52px;border-radius:0 3px 3px 0;background:linear-gradient(90deg,#9aa3ac,#dfe4e8 60%,#89929b);box-shadow:1px 1px 2px #0006}.dtKey[data-b]{top:164px;height:84px}
+.dtGlass{position:relative;box-sizing:border-box;height:100%;padding:20px;border-radius:34px;background:#0a0c0f;box-shadow:0 0 0 1.5px #6b747e,0 0 0 2.5px #f3f5f7,inset 0 0 0 1px #2b3138,inset 0 0 10px #000}
+.dtGlass::after{content:'';position:absolute;inset:0;border-radius:inherit;background:linear-gradient(118deg,#ffffff1f 0,#ffffff0a 21%,#fff0 21.4%);pointer-events:none}
+.dtCam{position:absolute;top:50%;left:7px;width:7px;height:7px;margin-top:-4px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#5d7390,#121a25 60%);box-shadow:0 0 0 1px #262c34}
+.dtScreen{display:flex;flex-direction:column;height:100%;border-radius:15px;background:#fff;overflow:hidden}
+.dtStatus{flex:none;display:flex;align-items:center;justify-content:space-between;height:32px;padding:0 20px;color:#4d545e;font-size:13px}.dtStatus b{font-weight:600;font-variant-numeric:tabular-nums}.dtStatus span{display:flex;align-items:center;gap:8px}
+.dtDialog[data-at=tool]{place-items:center end}.dtDialog[data-at=tool] .dtTablet{width:min(600px,100%)}
+.dtDialog[data-going] .dtTablet{opacity:0;transform:translateY(90%) rotateX(18deg);transition:transform .45s cubic-bezier(.5,0,.8,.3),opacity .4s;pointer-events:none}
+@keyframes dtRise{from{opacity:0;transform:translateY(60%) rotateX(20deg)}}
+@keyframes dtFade{from{opacity:0}}
+/* 태블릿 안 */
+.dtHead{flex:none;display:flex;align-items:center;gap:8px;height:56px;padding:0 12px 0 24px;border-bottom:1px solid #e6e9ed}.dtHead:has(.dtIcon+h2){padding-left:12px}
+.dtHead h2{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:18px;font-weight:600;line-height:28px}
+.dtIcon{display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;border:0;border-radius:12px;background:none}.dtIcon:hover{background:#f1f3f5}
+.dtBody{flex:1;min-height:0;overflow:auto;padding:20px 24px 24px;scrollbar-width:thin}
+.dtDialog h3{font-size:20px;font-weight:600;line-height:28px}.dtDialog p{color:#4d545e;font-size:15px;line-height:24px}.dtBody h3+p{margin-top:4px}
+.dtLead{margin-bottom:12px!important}
+.dtList li+li{border-top:1px solid #e6e9ed}
+.dtList button{display:flex;align-items:center;gap:20px;width:100%;min-height:88px;padding:12px 8px;border:0;border-radius:12px;background:none;text-align:left}.dtList button:hover{background:#f6f7f9}
+.dtList time{flex:none;width:48px;color:#68717d;font-size:15px;font-variant-numeric:tabular-nums}.dtList span{flex:1;color:#4d545e;font-size:15px;line-height:24px}.dtList b{display:block;color:#22272e;font-size:17px;font-weight:600}
+.dtList em{padding:0 12px;border-radius:8px;background:#f1f3f5;color:#5b636e;font-size:13px;font-style:normal;line-height:28px}.dtList em[data-new]{background:#22272e;color:#fff}.dtList svg{flex:none;color:#8c939d}
+.dtWay{display:flex;gap:4px;margin-bottom:20px!important}
+.dtWay li{flex:1;padding-top:8px;border-top:3px solid #dfe3e8;color:#68717d;font-size:13px;line-height:20px;white-space:nowrap}.dtWay li[data-done]{border-color:#8c939d}.dtWay li[aria-current]{border-color:#22272e;color:#22272e;font-weight:600}
+.dtNow{display:flex;align-items:baseline;gap:16px;margin:20px 0 8px;padding-top:16px;border-top:1px solid #e6e9ed}.dtNow>span{flex:1;font-size:15px;font-weight:600;line-height:24px}.dtNow span small{display:block;color:#68717d;font-size:13px;font-weight:400;line-height:20px}.dtNow b{color:#b85504;font-size:32px;font-weight:600;line-height:40px;font-variant-numeric:tabular-nums}.dtNow b small{margin-left:4px;font-size:15px;font-weight:500}.dtNow em{white-space:nowrap;color:#4d545e;font-size:15px;font-style:normal}
+.dtPlot{display:block;width:100%;height:auto}.dtPlot text{font-family:var(--font-sans)}
+.dtFootbar{flex:none;display:flex;justify-content:flex-end;padding:12px 24px;border-top:1px solid #e6e9ed}
+.dtDialog .dtMain{min-height:48px;padding:0 24px;border:0;border-radius:12px;background:var(--orange-500);color:#fff;font-size:15px;font-weight:600}.dtDialog .dtMain:hover{background:var(--orange-600)}.dtDialog button:disabled{opacity:1}.dtDialog .dtMain:disabled{background:#eceef1;color:#68717d;cursor:default}
+.dtTable{margin-top:16px;border-top:1px solid #c9ced5}.dtTable>*{display:grid;grid-template-columns:1.3fr 1fr 1fr;align-items:center;gap:12px;box-sizing:border-box;width:100%;padding:0 16px;text-align:left}.dtTh{height:36px;color:#68717d;font-size:13px}
+.dtTable button{height:52px;border:0;border-top:1px solid #e6e9ed;border-radius:0;background:none;font-size:15px;font-variant-numeric:tabular-nums}.dtTable button:hover{background:#f6f7f9}.dtTable button[aria-pressed=true]{background:#f1f3f5}.dtTable button[data-hot]{background:#fff3e6;box-shadow:inset 3px 0 #e87817}.dtTable button[data-hot] b{color:#b85504}.dtTable b{font-weight:600}.dtTable small{margin-left:4px;color:#68717d;font-size:13px;font-weight:400}
+.dtWhy{min-height:52px;margin-top:16px}.dtWhy b{display:block;font-size:15px;font-weight:600;line-height:24px}
+/* 사무실 */
+.dtOffice{position:relative;display:grid;place-items:start center;width:100%;height:100%;animation:dtOffice .45s ease}
+@keyframes dtOffice{from{opacity:0;transform:scale(.97)}}
+.dtDesk{position:absolute;left:-24px;right:-24px;bottom:-24px;height:150px;background:linear-gradient(#0000,#0000 62px,#0006 62px,#0000 66px),linear-gradient(#0000 62px,#8b7661 62px,#6e5b49 78%,#57473a)}
+.dtDesk span{position:absolute;left:50%;display:block}
+.dtStand{top:-12px;width:150px;height:86px;margin-left:-75px;background:linear-gradient(90deg,#22262b,#454c54 30%,#2e343a 70%,#1b1f23);clip-path:polygon(14% 0,86% 0,100% 100%,0 100%)}
+.dtFoot{top:72px;width:280px;height:12px;margin-left:-140px;border-radius:50%/60% 60% 40% 40%;background:linear-gradient(#59616a,#23282d);box-shadow:0 8px 14px #0007}
+.dtKeys{top:102px;width:420px;height:26px;margin-left:-210px;border-radius:8px;background:repeating-linear-gradient(90deg,#0000 0 24px,#15181c 24px 28px),repeating-linear-gradient(#3b424a 0 9px,#15181c 9px 12px);box-shadow:0 0 0 4px #23282d,0 10px 16px #0007;transform:perspective(300px) rotateX(38deg)}
+.dtMouse{top:100px;width:32px;height:28px;margin-left:248px;border-radius:50% 50% 44% 44%;background:linear-gradient(#59616a,#23282d);box-shadow:0 6px 10px #0007}
+.dtMug{top:64px;width:38px;height:46px;margin-left:-330px;border-radius:5px 5px 11px 11px;background:linear-gradient(90deg,#b9c0c7,#f2f4f6 35%,#a9b1b9);box-shadow:0 10px 12px #0006}.dtMug::after{content:'';position:absolute;right:-13px;top:10px;width:14px;height:20px;border:4px solid #c3cad1;border-left:0;border-radius:0 12px 12px 0}
+.dtMonitor{position:relative;box-sizing:border-box;width:min(1240px,100%);height:min(760px,calc(100% - 118px));padding:12px 12px 32px;border-radius:18px;background:linear-gradient(#2b3036,#121519 30%,#1a1e22);box-shadow:inset 0 0 0 1px #59616a,inset 0 1px 0 1px #7d8791,0 30px 60px #000a}
+.dtLed{position:absolute;right:28px;bottom:13px;width:6px;height:6px;border-radius:50%;background:#dfe6ec;box-shadow:0 0 6px #fff9}
+.dtPane{display:flex;flex-direction:column;height:100%;border-radius:8px;background:#fff;overflow:hidden}
+.dtPane>.dtWay{flex:none;margin:16px 24px 0!important}
+.dtSplit{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,1fr)}
+.dtData,.dtAsk{min-height:0;overflow:auto;padding:20px 24px 24px;scrollbar-width:thin}.dtAsk{border-left:1px solid #e6e9ed}
+.dtTabs{display:flex;gap:4px;padding:4px;border-radius:12px;background:#f1f3f5}.dtTabs button{display:flex;flex:1;align-items:center;justify-content:center;gap:4px;height:40px;padding:0 8px;border:0;border-radius:8px;background:none;color:#4d545e;font-size:14px;font-weight:500;white-space:nowrap}.dtTabs button:hover{color:#22272e}.dtTabs [aria-selected=true]{background:#fff;box-shadow:0 1px 3px #1d222929;color:#22272e;font-weight:600}
+.dtHint{margin:16px 0!important;color:#22272e!important}
+.dtDialog figcaption{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:8px;font-size:15px;font-weight:600;line-height:24px}.dtDialog figcaption small{color:#68717d;font-size:13px;font-weight:400}
+.dtPeer{display:grid;grid-template-columns:72px 1fr;align-items:center}.dtPeer+.dtPeer{border-top:1px solid #e6e9ed}.dtPeer b{font-size:14px;font-weight:600}
+.dtOthers{display:grid;grid-template-columns:1fr 1fr;gap:20px 24px}.dtOthers span{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:4px;color:#4d545e;font-size:14px}.dtOthers b{color:#22272e;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}.dtOthers b small{margin-left:4px;color:#68717d;font-size:13px;font-weight:400}.dtMini{display:block;width:100%;height:84px}
+.dtLog li{display:grid;grid-template-columns:104px 1fr;gap:16px;padding:16px 0;border-top:1px solid #e6e9ed;font-size:15px;line-height:24px}.dtLog span{color:#68717d}
+.dtChoices{display:grid;gap:8px;margin-top:16px}.dtChoices button{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:12px 16px;border:1px solid #c9ced5;border-radius:12px;background:#fff;font-size:15px;line-height:24px;text-align:left}.dtChoices button:hover:enabled{border-color:#68717d}.dtChoices button[aria-pressed=true]{border-color:#22272e;box-shadow:inset 0 0 0 1px #22272e}.dtChoices button[data-right]{background:#f1f3f5;font-weight:600}.dtChoices button:disabled{color:#68717d;cursor:default}.dtChoices svg{flex:none}
+.dtAsk .dtMain{width:100%;margin-top:16px}
+.dtReport{margin:12px 0 16px!important}.dtReport div{padding:12px 0;border-top:1px solid #e6e9ed}.dtReport dt{color:#68717d;font-size:13px;line-height:20px}.dtReport dd{font-size:15px;line-height:24px}
+.dtKeep{margin-top:16px!important;padding-top:16px!important;border-top:1px solid #e6e9ed;color:#22272e!important;font-weight:600}
+/* 아래 줄의 앱 아이콘 */
+.dtLaunch{position:relative;display:grid;place-items:center;flex:none;box-sizing:border-box;width:40px;height:40px;margin:0 8px 0 0;padding:0;border:0;border-radius:11px;background:linear-gradient(160deg,#fff,#d9dee3);box-shadow:inset 0 0 0 1px #ffffffcc,0 2px 8px #0006;color:#22272e;cursor:pointer;transition:transform .14s}
+.dtLaunch:hover{transform:translateY(-2px)}.dtLaunch:active{transform:scale(.95)}.dtLaunch:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.dtLaunch em,.dtTile em{position:absolute;right:-6px;top:-6px;box-sizing:border-box;min-width:20px;padding:0 5px;border-radius:10px;background:#b85504;box-shadow:0 0 0 2px #fff;color:#fff;font:600 12px/20px var(--font-sans);text-align:center}
+.dtLaunch[data-tip]:hover::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%);padding:4px 12px;border-radius:8px;background:#2d323af2;color:#fff;font:500 13px/24px var(--font-sans);white-space:nowrap;pointer-events:none}
+/* 홈 화면과 처음 안내 */
+.dtScreen[data-wall]{position:relative;background:linear-gradient(#161b21b3,#161b21d9),url(models/gowning/line_wide.webp) 50% 60%/cover;color:#fff}.dtScreen[data-wall] .dtStatus{color:#fff}
+.dtDialog .dtTile{position:relative;display:grid;place-items:center;flex:none;width:72px;height:72px;border-radius:18px;background:linear-gradient(160deg,#fff,#dde2e7);box-shadow:inset 0 0 0 1px #ffffffcc,0 6px 16px #0006;color:#22272e}
+.dtHome{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;overflow:auto;padding:24px 40px 40px}
+.dtHome h2{margin-bottom:36px;color:#fff;font-size:24px;font-weight:600;line-height:32px;text-align:center}
+.dtHome ul{display:flex;flex-wrap:wrap;justify-content:center;gap:32px 16px}.dtHome li{width:200px}
+.dtHome li button{display:flex;flex-direction:column;align-items:center;width:100%;padding:8px;border:0;border-radius:16px;background:none;color:#fff;text-align:center}.dtHome li button:hover{background:#ffffff1a}.dtHome li button:active .dtTile{transform:scale(.95)}
+.dtHome b{margin-top:12px;font-size:15px;font-weight:600;line-height:24px}.dtHome small{color:#e3e6ea;font-size:13px;line-height:20px}
+.dtOff{position:absolute;right:12px;top:0;color:#fff}.dtOff:hover{background:#ffffff24!important}
+.dtScreen[data-wall] button:focus-visible{outline-color:#fff}
+.dtHello{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:safe center;overflow:auto;padding:16px 32px 32px;text-align:center}
+.dtMark{display:grid;place-items:center;flex:none;width:76px;height:76px;border-radius:20px;background:linear-gradient(160deg,#fff,#d9dee3);box-shadow:0 10px 28px #0007;color:#22272e}
+.dtHello h2{margin-top:20px;color:#fff;font-size:28px;font-weight:600;line-height:36px}.dtHello p{margin-top:4px;color:#e3e6ea}
+.dtHello ul{display:grid;gap:16px;width:min(400px,100%);margin:28px 0!important}.dtHello li{display:flex;align-items:center;gap:16px;color:#e3e6ea;font-size:15px;line-height:24px;text-align:left}.dtHello li b{display:block;color:#fff;font-weight:600}.dtHello .dtTile{width:48px;height:48px;border-radius:13px}
+.dtHello .dtMain{flex:none;width:min(400px,100%)}
+.dtHello>*{animation:dtUp .5s cubic-bezier(.2,.8,.2,1) both .25s}.dtHello>h2{animation-delay:.35s}.dtHello>p{animation-delay:.42s}.dtHello>ul{animation-delay:.6s}.dtHello>button{animation-delay:.8s}
+@keyframes dtUp{from{opacity:0;transform:translateY(12px)}}
+.dtFile+.dtFile{margin-top:24px;padding-top:24px;border-top:8px solid #f1f3f5}.dtEmpty{display:grid;justify-items:center;gap:20px;padding:96px 0;text-align:center}.dtNext{margin-top:24px!important}
+@media(max-width:900px){
+ .dtSplit{display:block;overflow:auto}.dtData,.dtAsk{overflow:visible}.dtAsk{border-left:0;border-top:8px solid #f1f3f5}
+}
+@media(max-width:700px){
+ .dtPlot text{font-size:24px}
+ .dtDialog{padding:8px}.dtDialog[data-at=tool]{place-items:end center}
+ .dtTablet{width:100%;height:100%;padding:6px;border-radius:34px}.dtGlass{padding:16px 8px;border-radius:28px}.dtCam{top:5px;left:50%;margin:0 0 0 -4px}.dtScreen{border-radius:20px}.dtKey,.dtTablet::before,.dtTablet::after{display:none}
+ .dtDialog[data-at=tool] .dtTablet{height:min(620px,76dvh)}
+ .dtBody{padding:16px}.dtStatus{padding:0 16px}.dtFootbar{padding:12px 16px}.dtFootbar .dtMain{width:100%}.dtList button{gap:12px;padding:12px 4px}.dtTable>*{padding:0 8px}.dtNow{flex-wrap:wrap;gap:0 12px}.dtNow>span{flex:1 0 100%}
+ .dtWay li{font-size:12px}.dtMonitor{height:calc(100% - 44px);padding:8px 8px 20px;border-radius:14px}.dtDesk{height:76px;background:linear-gradient(#0000 40px,#8b7661 40px,#57473a)}.dtDesk span{display:none}.dtDesk .dtStand{display:block;height:50px;width:90px;margin-left:-45px}.dtLed{bottom:7px}
+ .dtPane>.dtWay{margin:12px 16px 0!important}.dtData,.dtAsk{padding:16px}.dtTabs button{font-size:13px;padding:0 4px}.dtTabs svg{display:none}.dtDialog figcaption{display:block}.dtDialog figcaption small{display:block}.dtPeer{grid-template-columns:56px 1fr}.dtLog li{grid-template-columns:88px 1fr;gap:8px}
+ .dtLaunch{position:fixed;right:12px;top:72px;width:44px;height:44px;margin:0;z-index:5}
+ .dtHome{padding:16px 12px 24px}.dtHome h2{margin-bottom:28px;font-size:20px;line-height:28px}.dtHome ul{gap:20px 0}.dtHome li{width:33.3%}.dtHome .dtTile{width:64px;height:64px;border-radius:16px}.dtHome small{display:none}.dtHello{padding:16px 20px 24px}.dtOff{right:4px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ .dtDialog{padding:6px}.dtTablet{width:min(760px,100%);height:100%;padding:6px;border-radius:28px}.dtGlass{padding:8px 18px;border-radius:22px}.dtStatus{display:none}.dtHead{height:48px}.dtBody{padding:12px 20px}.dtFootbar{padding:8px 20px}.dtWay{margin-bottom:12px!important}
+ .dtDialog[data-at=tool] .dtTablet{width:58%}
+ .dtDesk{display:none}.dtMonitor{height:100%;padding:6px 6px 16px}.dtLed{bottom:5px}.dtSplit{display:grid;overflow:hidden}.dtData,.dtAsk{overflow:auto;padding:12px 16px}.dtAsk{border-top:0;border-left:1px solid #e6e9ed}.dtPane>.dtWay{margin:8px 16px 0!important}
+ .dtHome{padding:8px 24px}.dtHome h2{margin-bottom:12px;font-size:18px;line-height:28px}.dtHome ul{flex-wrap:nowrap;gap:8px}.dtHome li{width:auto;flex:1}.dtHome .dtTile{width:56px;height:56px;border-radius:14px}.dtHome small{display:none}
+ .dtHello{display:grid;grid-template-columns:200px 1fr;align-content:center;gap:0 24px;padding:8px 20px;text-align:left}.dtMark{display:none}.dtHello h2{margin:0;font-size:20px;line-height:28px}.dtHello ul{grid-column:2;grid-row:1/4;gap:8px;margin:0!important}.dtHello .dtTile{width:40px;height:40px}.dtHello .dtMain{margin-top:12px}
+}
+@media(prefers-reduced-motion:reduce){.dtTablet,.dtOffice,.dtHello>*,.dtDialog::backdrop{animation:none}.dtDialog[data-going] .dtTablet{transition:none}}

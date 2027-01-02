@@ -3,6 +3,8 @@ import {createPortal} from 'react-dom';
 import './fab-lesson.css';
 // @ts-ignore 글자로 불러오기
 import overlay from '../overlay.css?inline';
+// @ts-ignore 글자로 불러오기
+import duty from './engine/duty.css?inline';
 import {App as FabApp} from './engine/FabApp.tsx';
 import {fabHost,asset} from './engine/host.ts';
 
@@ -15,7 +17,7 @@ export default function FabLine({start,onExit,onDiagnosis}:{start:LineStart;onEx
  useEffect(()=>{const el=host.current;if(!el)return;const r=el.shadowRoot??el.attachShadow({mode:'open'});fabHost.root=r;setRoot(r);return()=>{fabHost.root=null}},[]);
  return <div className="fab-line">
   <div ref={host} style={{position:'absolute',inset:0}}/>
-  {root&&createPortal(<><link rel="stylesheet" href={asset('ui.css?v='+__UI_VERSION__)} onLoad={()=>setStyled(true)} onError={()=>setFailed(true)}/><style>{overlay}</style>{styled&&<FabApp start={start} onExit={onExit} onDiagnosis={onDiagnosis}/>}</>,root)}
+  {root&&createPortal(<><link rel="stylesheet" href={asset('ui.css?v='+__UI_VERSION__)} onLoad={()=>setStyled(true)} onError={()=>setFailed(true)}/><style>{overlay}</style><style>{duty}</style>{styled&&<FabApp start={start} onExit={onExit} onDiagnosis={onDiagnosis}/>}</>,root)}
   {!styled&&<div className="fab-loading" role="status">{failed?<><b>라인을 불러오지 못했어요</b><button type="button" className="btn btn--primary" onClick={onExit}>실습 선택으로</button></>:'8대 공정 라인을 불러오는 중이에요'}</div>}
  </div>;
 }

@@ -2,13 +2,13 @@ import {fabLessons,fabLessonIds,type FabLessonId} from './fabscope/fabLessons';
 /* 학습 홈에 놓는 학습 목록. 라인에서 배우는 내용과 겹치거나 지금 흐름에 맞지 않는 학습(FFU · RIE · 전기 논리 · MOSFET · 옛 포토 · 복장 탐색)은 넣지 않았어요.
    화면 코드는 남겨 두어 워크스페이스의 지난 기록에서 열 수 있어요 */
 export type LineCard='line'|'sim'|'trouble'|'analysis'|'tools';
-export const lineCards:LineCard[]=['line','sim','trouble','analysis','tools'];
+export const lineCards:LineCard[]=['line','sim','trouble','tools'];
 export type CatalogId=FabLessonId|LineCard;
 type Card={title:string;sub:string;copy:string};
 const practice:Record<LineCard,Card>={
  line:{title:'8대 공정 라인',sub:'1인칭으로 걸어 보기',copy:'장비 8대가 늘어선 라인을 직접 걸으며 장비를 열어 보고, 천장 반송(OHT)도 따라가요.'},
  sim:{title:'8대 공정 한눈에',sub:'웨이퍼에서 패키지까지 49초',copy:'단결정 성장부터 패키징까지 전체 흐름을 이어서 재생해요.'},
- trouble:{title:'이상 진단 실습',sub:'신호를 보고 원인 찾기',copy:'가상 설비에 생긴 이상을 센서 그래프로 확인하고 원인 부품을 찾아요.'},
+ trouble:{title:'이상 진단 실습',sub:'태블릿 알림부터 사무실 보고까지',copy:'알림을 받고 장비 앞에서 값을 확인한 다음, 사무실에서 기록을 비교해 원인을 찾아요.'},
  analysis:{title:'데이터 분석 실습',sub:'센서 · 막질 · 웨이퍼 맵',copy:'센서 추이와 가상 레시피, 웨이퍼 맵의 수율을 직접 바꿔 보며 읽어요.'},
  tools:{title:'설비 사전',sub:'가상 설비 75종',copy:'공정 장비부터 부대설비까지 이름과 역할을 찾고 3D로 확인해요.'}
 };

@@ -64,6 +64,7 @@ import { Walk } from './Walk.tsx'
 import { aux, seq, lineup, order } from './line.ts'
 import { runs } from './motion.ts'
 import { body, standAt } from './journey.ts'
+import { Duty } from './Duty.tsx'
 import { Sheets } from './Sheets.tsx'
 import { LineNav, lineExit } from './LineNav.tsx'
 const colors = ['#f2862b', '#8fb7ff', '#ffd08a', '#46e4b0']
@@ -187,7 +188,9 @@ export function App({ start, onExit, onDiagnosis }: AppProps) {
     [labels, setLabels] = state(true),
     [partNames, setPartNames] = state(false),
     [dock, setDock] = state<'' | 'fab' | 'view'>(''),
-    [sheet, openSheet] = state({ line: 0, sim: 0, trouble: 2, analysis: 3, tools: 4 }[start]),
+    [sheet, openSheet] = state({ line: 0, sim: 0, trouble: 0, analysis: 0, tools: 4 }[start]),
+    /* 작업 태블릿: 이상 대응은 여기서, 데이터 분석은 사무실 모니터부터 */
+    [duty, setDuty] = state<'' | 'home' | 'alarms' | 'free'>(start === 'trouble' ? 'alarms' : start === 'analysis' ? 'free' : ''),
     [paused, pause] = state(false),
     [speed, change] = state(1),
     [tick, clock] = state(0),
@@ -204,6 +207,10 @@ export function App({ start, onExit, onDiagnosis }: AppProps) {
   const [answers, answer] = state<Record<number, number>>({})
   /* 공정 학습은 그 공정의 장비를 보면서 해요. 세정 · 계측처럼 단계가 없는 공정은 여기서 읽어요. */
   function open(i: number) {
+    if (i === 2) {
+      setDuty('alarms')
+      return
+    }
     openSheet(i)
   }
   function learnBay(i: number) {
@@ -296,7 +303,7 @@ export function App({ start, onExit, onDiagnosis }: AppProps) {
   }, [paused, speed])
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (fabHost.asleep || (tour && !sheet)) return
+      if (fabHost.asleep || duty || (tour && !sheet)) return
       const at = realTarget(e)
       if (
         (e.key !== 'Escape' && (at instanceof HTMLSelectElement || at instanceof HTMLInputElement)) ||
@@ -332,7 +339,9 @@ export function App({ start, onExit, onDiagnosis }: AppProps) {
       setCam(home())
     } else if (id === 'learn') learnBay(Math.max(0, eq.step))
     else if (id === 'sim') fabHost.playAll?.()
-    else open({ trouble: 2, analysis: 3, tools: 4 }[id as 'tools'])
+    else if (id === 'trouble') setDuty('home')
+    else if (id === 'analysis') setDuty('free')
+    else open(4)
   }
   useEffect(() => fabHost.onWalkView?.(!!walk), [walk])
   /* 장비 하나를 볼 때: 설명은 바깥의 학습 패널(왼쪽 단계 · 부품, 오른쪽 메모)이 맡아요 */
@@ -465,6 +474,8 @@ export function App({ start, onExit, onDiagnosis }: AppProps) {
           <main>
             {walk ? (
               <Walk
+                tablet={() => setDuty('home')}
+                busy={!!duty}
                 v={v}
                 time={time}
                 start={walk}
@@ -822,6 +833,7 @@ export function App({ start, onExit, onDiagnosis }: AppProps) {
           )}
         </>
       )}
+      {duty && <Duty at={duty} close={() => setDuty('')} tools={() => openSheet(4)} solved={onDiagnosis} />}
       {sheet > 0 && (
         <Sheets
           {...{

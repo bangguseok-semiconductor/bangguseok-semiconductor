@@ -1,4 +1,5 @@
 import { keyParts, learnWhat } from './partRole.ts'
+import { DutyIcon } from './Duty.tsx'
 import { ScreenSheet } from './ScreenSheet.tsx'
 import { fabHost, findDialog, realTarget } from './host.ts'
 import { SoundButton, useRoom, ohtSound, quiet } from './sound.tsx'
@@ -163,6 +164,10 @@ export function chase(run: ReturnType<typeof carrier>, phone = false): Camera {
   }
 }
 type Props = {
+  /** 작업 태블릿 꺼내기 */
+  tablet: () => void
+  /** 태블릿이나 사무실 화면을 보는 중 */
+  busy: boolean
   v: View
   time: React.RefObject<number>
   start: string
@@ -177,6 +182,8 @@ type Props = {
   lesson: (bay: number) => void
 }
 export function Walk({
+  tablet,
+  busy,
   v,
   time,
   start,
@@ -254,6 +261,9 @@ export function Walk({
   useEffect(() => {
     if (start === 'oht') chaseOn()
   }, [])
+  fabHost.readScreen = () => setReading(order[near] === list[near] ? near : 0)
+  fabHost.goBay = (k) => jump(k)
+  useEffect(() => () => void (fabHost.goBay = fabHost.readScreen = undefined), [])
   useEffect(() => {
     fabHost.onFollow?.(following)
     if (!following) return
@@ -653,7 +663,7 @@ export function Walk({
       }
       /* 배우기 창이 놓이는 쪽(넓은 화면 오른쪽 · 가로 휴대폰 오른쪽 · 세로 화면 아래)만큼 장면을 비켜요 */
       const side = h <= 500 && w > h
-      const wantX = operating.current < 0 ? 0 : side && w <= 900 ? w * 0.28 : w > 900 ? Math.min(560, Math.max(400, w * 0.36)) / 2 : 0,
+      const wantX = operating.current < 0 ? (fabHost.aside && w > 900 ? Math.min(300, w * 0.2) : 0) : side && w <= 900 ? w * 0.28 : w > 900 ? Math.min(560, Math.max(400, w * 0.36)) / 2 : 0,
         /* 운반 설명이 위에 있으니 장면은 그만큼 아래로 */
         wantY = operating.current >= 0 && w <= 900 && !side ? h * 0.3 : follow.current ? -Math.min(80, h * 0.1) : 0,
         ease = calm() ? 1 : 1 - Math.exp(-dt * 7)
@@ -986,6 +996,7 @@ export function Walk({
                 </button>
               ))}
             </div>
+            <DutyIcon key={busy ? 1 : 0} open={tablet} />
             <SoundButton />
             <button className="ov-ic" data-tip="축소" aria-label="축소" onClick={() => zoomBy(1 / 1.3)}>
               <Minus size={20} />

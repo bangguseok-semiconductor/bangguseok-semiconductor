@@ -36,7 +36,7 @@ export function FabTour({solo,away=false,start='gown',lineStart='line',menu,onEx
  const at=going??(view==='line'||stage==='toLine'||stage==='express'?2:stage==='gown'||stage==='back'&&scene.current?.backGoal==='gown'?0:1);
  const tabs=view==='gown'||walkView&&!follow;
  const nav=(id:string,label:string)=>({id,label,onPick:()=>fabHost.nav?.(id)});
- const groups:MenuGroup[]=view==='line'?[{name:'다르게 보기',items:[...(solo?[]:[nav('map','공장 전체 보기')]),nav('sim','8대 공정 이어보기')]},...(solo?[]:[{name:'실습',items:[nav('trouble','이상 진단'),nav('analysis','데이터 분석'),nav('tools','설비 사전')]}])]
+ const groups:MenuGroup[]=view==='line'?[{name:'다르게 보기',items:[...(solo?[]:[nav('map','공장 전체 보기')]),nav('sim','8대 공정 이어보기')]},...(solo?[]:[{name:'실습',items:[nav('trouble','작업 태블릿'),nav('tools','설비 사전')]}])]
   :solo?[]:[{name:'학습',items:[{id:'info',label:'학습 정보와 메모',onPick:()=>setStudy('info')}]}];
  return <div className="fab-tour" data-panel={panel&&view==='line'||undefined} style={away?{visibility:'hidden'}:undefined}>
   {lineOn&&<div className="fab-layer" style={view==='line'&&!away?undefined:{visibility:'hidden'}} aria-hidden={view!=='line'||away||undefined}><Suspense fallback={view==='line'?<div className="gown-load" role="status">라인을 준비하고 있어요</div>:null}><FabLine start={lineStart} onExit={onExit??(()=>go(0))} onDiagnosis={onDiagnosis??(()=>{})}/></Suspense></div>}

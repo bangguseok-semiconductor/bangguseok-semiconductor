@@ -44,6 +44,12 @@ export const fabHost: {
   enter?: () => void
   leave?: (done: () => void) => void
   nav?: (id: string) => void
+  /** 작업 태블릿에서 그 장비 앞으로 걸어가기 */
+  goBay?: (k: number) => void
+  /** 지금 서 있는 장비의 조작 화면 크게 보기 */
+  readScreen?: () => void
+  /** 태블릿이 오른쪽에 떠 있어서 장면을 왼쪽으로 비켜야 하는지 */
+  aside?: boolean
   /** 이 공정을 학습하기에서 자세히 공부하기 */
   study?: (k: number) => void
   /** 8대 공정 이어보기 */
