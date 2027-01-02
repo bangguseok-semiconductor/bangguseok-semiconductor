@@ -1,5 +1,5 @@
 /* 주제별 학습의 틀. 가운데 종이는 늘 밝은 색이에요 */
-.fab-lab{--c-ink:var(--gray-925);--c-ink-2:var(--gray-700);--c-muted:var(--gray-500);--c-line:var(--gray-200);--c-surface:var(--gray-0);--c-surface-2:var(--gray-50);--c-hover:var(--gray-50);--c-selected:var(--gray-100);--c-pressed:var(--gray-200);--c-accent-soft:var(--orange-50);--c-accent-strong:#b4540a;--side:max(24px,calc((100% - 1040px) / 2));color:var(--c-ink);color-scheme:light;word-break:keep-all}
+.fab-lab{--c-ink:var(--gray-925);--c-ink-2:var(--gray-700);--c-muted:var(--gray-600);--c-line:var(--gray-200);--c-surface:var(--gray-0);--c-surface-2:var(--gray-50);--c-hover:var(--gray-50);--c-selected:var(--gray-100);--c-pressed:var(--gray-200);--c-accent-soft:var(--orange-50);--c-accent-strong:#b4540a;--side:max(24px,calc((100% - 1040px) / 2));color:var(--c-ink);color-scheme:light;word-break:keep-all}
 .fab-lab-body>.etLab{max-width:1088px;margin:0 auto}
 .shell-page .shell-center>.fab-lab .fab-lab-foot{padding-inline:var(--side)}
 .stBar{position:relative;flex:none;display:flex;align-items:center;gap:8px;height:56px;padding:0 24px 0 12px;border-bottom:1px solid var(--c-line);font-size:14px;line-height:20px}
@@ -11,5 +11,8 @@
 .stEnd{max-width:560px;margin:0 auto;padding:48px 24px}.fab-lab :where(.stEnd) :where(h2,p,ol){margin:0!important;padding:0}.stEnd>small{display:block;color:var(--c-ink-2);font-size:13px;line-height:20px}.fab-lab .stEnd>h2{margin-top:4px!important;color:var(--c-ink);font:600 20px/28px var(--font-sans)!important;letter-spacing:-.01em}.fab-lab .stEnd>ol{display:grid;gap:12px;margin-top:20px!important}.fab-lab .stEnd>ol li{padding:16px 20px;border-radius:12px;background:var(--c-surface-2);font-size:16px;font-weight:500;line-height:24px}.fab-lab .etLab .stEnd>ol li:before{display:none}
 .fab-lab .stEnd .etSources{margin:32px 0 0;padding-top:12px}
 .fab-lab button:focus-visible{outline:2px solid var(--gray-925)!important;outline-offset:2px}
-@media(max-width:600px){:root body:has(.fab-lesson[data-lab]) .global-menu .menu-button{background:none!important;box-shadow:none!important;backdrop-filter:none}.shell-page .stBar{padding:0 60px 0 4px!important}.stEnd{padding:32px 16px}}
+@media(max-width:600px){:root body:has(.fab-lesson[data-lab]) .global-menu .menu-button{background:none!important;box-shadow:none!important;backdrop-filter:none;transform:translateY(-5px)}.shell-page .stBar{padding:0 60px 0 4px!important}.stEnd{padding:32px 16px}}
 @media(prefers-reduced-motion:reduce){.stBar u{transition:none}}
+/* 공부하는 동안에도 왼쪽에 그 장비가 보이게 해요. 좁아지면 종이부터 넓게 써요 */
+.shell-page.fab-lesson[data-lab]{background:#d3d8de!important}
+@media(min-width:901px){.shell-page[data-lab=etch]{--w:calc(100vw / var(--z,1) - var(--shell-l,0px) - var(--shell-r,0px));--room:max(12px,min(calc(var(--w) - 852px),calc(var(--w) * .3)),calc(var(--w) - 1148px))}.shell-page[data-lab=etch] .shell-center>.fab-lab{left:calc(var(--shell-l,0px) + var(--room))}.shell-page[data-lab=etch] .shell-center::before{content:'';position:absolute;z-index:1;inset:0 auto 0 0;width:calc(var(--shell-l,0px) + var(--room) + 12px);background:url(/study/room-etch.jpg) 66% 50%/cover no-repeat}}

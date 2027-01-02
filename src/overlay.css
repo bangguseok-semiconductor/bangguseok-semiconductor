@@ -26,11 +26,11 @@
 .ov-foot{position:absolute;inset:auto 0 0;z-index:3;padding:120px 24px 12px;background:radial-gradient(760px 340px at 0 100%,#1d2229b3,#1d222973 48%,#1d222900),linear-gradient(#1d222900 calc(100% - 176px),#1d222980 calc(100% - 72px),#1d2229c2);color:#fff;font-family:var(--font-sans);letter-spacing:0;pointer-events:none;transition:padding-right .5s cubic-bezier(.2,.8,.2,1)}
 .ov-foot button,.ov-line{pointer-events:auto}
 .ov-head{display:flex;flex-direction:column;align-items:flex-start;gap:16px;padding:0 0 16px}
-.ov-copy{max-width:560px;color:#fff}.ov-copy small{display:block;margin:0 0 4px;color:#ffffffcc;font:500 13px/20px var(--font-sans);letter-spacing:0}.ov-copy h1{margin:0 0 4px;color:#fff;font:600 24px/32px var(--font-sans);letter-spacing:-.01em}.ov-copy p{margin:0;color:#ffffffe0;font:400 15px/24px var(--font-sans);word-break:keep-all}
+.ov-copy{max-width:560px;color:#fff}.ov-copy small{display:block;margin:0 0 4px;color:#fffffff0;font:500 13px/20px var(--font-sans);letter-spacing:0}.ov-copy h1{margin:0 0 4px;color:#fff;font:600 24px/32px var(--font-sans);letter-spacing:-.01em}.ov-copy p{margin:0;color:#fff;font:400 15px/24px var(--font-sans);word-break:keep-all}
 .ov-act{display:flex;align-items:center;gap:8px;flex:none;min-height:44px}
 /* 배우기 버튼: 이름 아래에 무엇을 배우는지 한 줄 */
 .ov-pick{display:block;width:168px;padding:0;border:0;background:none;color:#fff;font-family:var(--font-sans);letter-spacing:0;text-align:center;cursor:pointer}
-.ov-pick b{display:block;height:44px;border-radius:8px;background:#ffffff29;font:600 15px/44px var(--font-sans);white-space:nowrap;transition:background .14s,transform .14s}.ov-pick span{display:block;margin-top:8px;color:#ffffffe0;font:400 13px/20px var(--font-sans);word-break:keep-all;text-wrap:balance}
+.ov-pick b{display:block;height:44px;border-radius:8px;background:#ffffff29;font:600 15px/44px var(--font-sans);white-space:nowrap;transition:background .14s,transform .14s}.ov-pick span{display:block;margin-top:8px;color:#fff;font:400 13px/20px var(--font-sans);word-break:keep-all;text-wrap:balance}
 .ov-pick:hover b{background:#ffffff42}.ov-pick:active b{background:#ffffff5c;transform:scale(.98)}.ov-pick:hover span{color:#fff}
 .ov-pick[data-main] b{background:var(--orange-500)}.ov-pick[data-main]:hover b{background:var(--orange-600)}.ov-pick[data-main]:active b{background:#b85a0d}
 .ov-pick:focus-visible{outline:none}.ov-pick:focus-visible b{outline:2px solid #fff;outline-offset:2px}
@@ -45,7 +45,7 @@
 .ov-seg[data-tip]:hover::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 0px);left:50%;transform:translateX(-50%);padding:4px 12px;border-radius:8px;background:#2d323af2;color:#fff;font:500 13px/24px var(--font-sans);white-space:nowrap;pointer-events:none;z-index:1}
 .ov-row{display:flex;align-items:center;gap:4px;min-height:40px;margin:0 -8px 0 -12px}
 .ov-time{padding:0 12px 0 4px;color:#fff;font:400 13px/20px var(--font-sans);font-variant-numeric:tabular-nums;white-space:nowrap}
-.ov-names{display:flex;gap:0;min-width:0;margin:0 auto 0 0;overflow-x:auto;scrollbar-width:none}.ov-names::-webkit-scrollbar{display:none}.ov-names .ov-txt{color:#ffffffc7;flex:none}.ov-names .ov-txt[data-done]{color:#ffffffe0}.ov-names .ov-txt[aria-current]{color:#fff}
+.ov-names{display:flex;gap:0;min-width:0;margin:0 auto 0 0;overflow-x:auto;scrollbar-width:none}.ov-names::-webkit-scrollbar{display:none}.ov-names .ov-txt{color:#fffffff0;flex:none}.ov-names .ov-txt[aria-current]{color:#fff}
 .ov-speed{min-width:44px;padding:0 8px;font-variant-numeric:tabular-nums}
 .ov-stick{position:absolute;left:24px;bottom:240px;z-index:5;width:112px;height:112px;border-radius:50%;border:2px solid #ffffff8f;background:#1d222933;touch-action:none;display:none}.ov-stick i{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;background:#ffffffd9}
 /* 운반 보기: 위에는 설명, 아래에는 멈추기와 그만 보기만. 나머지는 모두 치워요 */
@@ -66,7 +66,7 @@
 @media(max-width:700px){
  .ov-top{padding:8px 8px 40px;gap:8px;grid-template-columns:auto 1fr auto}.ov-white{padding:0 12px}
  .ov-foot{padding:96px 16px 8px;background:linear-gradient(#1d222900,#1d22298f 112px,#1d2229b8)}.ov-head{flex-direction:column;align-items:stretch;gap:12px;padding-bottom:8px}.ov-copy h1{font-size:20px;line-height:28px}.ov-copy p{font-size:14px;line-height:20px;min-height:40px}.ov-act{align-items:flex-start}.ov-pick{flex:1 1 0;width:auto;min-width:0}.ov-pick b{font-size:14px}.ov-pick span{font-size:12px;line-height:16px}
- .ov-row{flex-wrap:wrap}.ov-names{order:-1;flex:1 0 100%}.ov-names .ov-txt{padding:0 10px;font-size:13px}.ov-time{margin-right:auto}.ov-stick{left:16px;bottom:324px}
+ .ov-row{flex-wrap:wrap}.ov-names{order:-1;flex:1 0 100%;display:grid;grid-template-columns:repeat(4,1fr)}.ov-names .ov-txt{height:36px;padding:0 4px;font-size:14px}.ov-names .ov-txt[aria-current]::before{left:50%;right:auto;width:24px;margin-left:-12px}.ov-time{margin-right:auto}.ov-stick{left:16px;bottom:356px}
 }
 @media(max-width:700px){.ov-foot[data-plain]{padding:80px 16px 16px;background:linear-gradient(#1d222900,#1d22298f 96px,#1d2229b8)}.ov-story{top:12px;padding:12px 20px 16px}.ov-story h1{font-size:18px;line-height:24px}.ov-story p{font-size:14px;line-height:20px;min-height:40px}}
 @media(prefers-reduced-motion:reduce){.ov-pop,.ov-story,.ov-says{animation:none}.ov-foot,.ov-main{transition:none}}

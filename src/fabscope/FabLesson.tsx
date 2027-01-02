@@ -43,7 +43,7 @@ export function FabLesson({open,...p}:Props&{open:{topic:string}|{step:number}})
 function TopicRoom({id,onExit,profile,course,start}:Props&{course:Course;start:string}){
  const def=fabLessons[id],shell=useLessonShell(),study=useStudy(id,course,start,onExit);
  useEffect(()=>{const key=(e:KeyboardEvent)=>{if((e.target as HTMLElement|null)?.closest?.('input,textarea,select,[contenteditable=true]')||!e.altKey)return;if(e.key==='ArrowRight'){e.preventDefault();study.next()}else if(e.key==='ArrowLeft'){e.preventDefault();study.back()}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)});
- return <main className="glb-page lesson-workbench shell-page fab-lesson" data-lab {...shell.attrs} data-shell-left="closed">
+ return <main className="glb-page lesson-workbench shell-page fab-lesson" data-lab={id} {...shell.attrs} data-shell-left="closed">
   <ShellChips only left={def.title} right="메모 · AI"/>
   <div className="glb-grid shell-grid">
    <section className="glb-visual shell-center fab-visual" aria-label="주제 학습"><div className="fab-lab"><TopicBar study={study} name={def.name+' 주제'}/><div className="fab-lab-body" key={study.key}><div className="etLab">{study.node}</div></div>

@@ -1,6 +1,5 @@
 import React, { useState } from 'react'
 import { CdSem, Figure, Oes, Section, useTop, type Mark } from './EtchLab.tsx'
-import { Field } from './Compare.tsx'
 import { base } from './model.ts'
 import { chambers, day, dies, makeSet, out, outPre, shownLots, signed, spec, type Chamber, type Die, type Lot, type Set3 } from './data.ts'
 import { wide, width } from './link.ts'
@@ -192,38 +191,8 @@ export const Order = () => (
         </div>
       ))}
     </dl>
-    <Field text={order.field} why={order.why} />
   </div>
 )
-/** 반복되는 구멍에 빛을 비추고, 돌아온 빛을 계산한 모양과 맞춰 보는 그림 */
-export const OcdPic = ({ label }: { label: string }) => {
-  const wave = (e: number) => 'M' + Array.from({ length: 41 }, (_, i) => `${330 + i * 5.5} ${(150 - 46 * Math.sin(i / 4.2) * Math.exp(-i / 60) + e * Math.sin(i / 2)).toFixed(1)}`).join('L')
-  return (
-    <svg className="etSvg" viewBox="0 0 600 352" role="img" aria-label={label}>
-      <rect width="600" height="352" fill="#fff" />
-      <rect x="24" y="196" width="248" height="92" fill="#e3e7ec" />
-      <rect x="24" y="288" width="248" height="32" fill="#b4bcc5" />
-      {[0, 1, 2, 3, 4].map((i) => (
-        <path key={i} d={`M${44 + i * 46} 196V288H${68 + i * 46}V196`} fill="#fff" stroke={INK} strokeWidth="1.5" />
-      ))}
-      <g fill="none" stroke={HOT} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M40 60L148 184L256 60" />
-        <path d="M130 180l18 4l-2-18M238 64l18-4l-1 18" />
-      </g>
-      <path d="M318 60V232H568" fill="none" stroke={LINE} strokeWidth="1.5" />
-      <path d={wave(0)} fill="none" stroke={INK} strokeWidth="3" />
-      <path d={wave(4)} fill="none" stroke={SOFT} strokeWidth="2" strokeDasharray="5 5" />
-      <g fontSize="16" fill={SOFT}>
-        <text x="24" y="40">빛</text>
-        <text x="318" y="40">돌아온 빛</text>
-        <path d="M330 268H362" stroke={INK} strokeWidth="3" />
-        <text x="372" y="274">잰 것</text>
-        <path d="M446 268H478" stroke={SOFT} strokeWidth="2" strokeDasharray="5 5" />
-        <text x="488" y="274">계산한 것</text>
-      </g>
-    </svg>
-  )
-}
 /** 빛 기록 두 가지: 뚜렷한 신호와 약한 신호 */
 export function Glow({ weak, label }: { weak: boolean; label: string }) {
   const Y = (u: number) => {
@@ -246,7 +215,6 @@ export function Glow({ weak, label }: { weak: boolean; label: string }) {
     </svg>
   )
 }
-export const gaugePics = [<CdSem key="cd" k={base} bare />, <OcdPic key="ocd" label="반복되는 구멍에 빛을 비추고, 돌아온 빛을 계산한 것과 맞춰요" />, <Section key="sem" k={base} sem label="잘라서 옆에서 본 구멍" />]
 /** 주제 끝의 확인 문제 하나 */
 export function Quick({ of, n, count, pick, set }: { of: Check; n: number; count: number; pick: number; set: (i: number) => void }) {
   const right = pick === of.answer
@@ -263,7 +231,7 @@ export function Quick({ of, n, count, pick, set }: { of: Check; n: number; count
       ) : of.fig && (
         <div className="etLeft">
           <Figure tag="OES" sub="플라즈마 빛을 읽는 장치">
-            {of.fig === 'weak' ? <Glow weak label="빛이 아주 조금만 떨어진 기록" /> : <Oes k={{ ...base, t: -1.4 }} />}
+            <Glow weak label="빛이 아주 조금만 떨어진 기록" />
           </Figure>
         </div>
       )}

@@ -122,12 +122,6 @@ export function glow(c: Cut, t: number) {
     return sum + share * 0.72 * (1 / (1 + Math.exp((t - end) * 34)))
   }, 0.2)
 }
-/** 깊이에 20%를 더해 깎을 때 가림막이 얼마나 남는지. 0보다 작으면 다 닳고, over만큼 산화막 윗면까지 깎여요 */
-export function wear(deep: number, sel: number) {
-  const cut = deep * 1.2,
-    left = film.mask - Math.round(cut / sel)
-  return { cut, left, over: Math.max(0, cut - film.mask * sel) }
-}
 /** 두 조건 사이를 몇 칸 움직였는지 */
 export const moves = (a: Knobs, b: Knobs) => (Object.keys(base) as Knob[]).reduce((n, id) => n + Math.abs(a[id] - b[id]), 0)
 /** 다른 조건은 그대로 두고 이 조건만 움직일 때 합격인 범위(공정 창). 지금이 불합격이면 없어요 */

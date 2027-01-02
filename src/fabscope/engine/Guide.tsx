@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, RotateCcw, X } from 'lucide-react'
+import { ChevronRight, RotateCcw, X } from 'lucide-react'
 import { quiet, machineSound } from './sound.tsx'
 import { Supplement } from './Progress.tsx'
 import { WaferChange } from './WaferChange.tsx'
@@ -230,12 +230,6 @@ export function Guide({ k, close, change, slide }: { k: number; close: () => voi
           </small>
           <h2>{profiles[k].name}</h2>
         </div>
-        <button title="이전 공정" aria-label="이전 공정" onClick={() => change((k + 7) % 8)}>
-          <ChevronLeft size={20} />
-        </button>
-        <button title="다음 공정" aria-label="다음 공정" onClick={() => change((k + 1) % 8)}>
-          <ChevronRight size={20} />
-        </button>
         <button className="phExit" title="닫기" aria-label="공정 닫기" onClick={close}>
           <X size={20} />
         </button>

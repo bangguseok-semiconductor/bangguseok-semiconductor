@@ -79,13 +79,12 @@ export const knobs: KnobText[] = [
     raised: ['시간을 늘렸어요', '산화막을 끝까지 깎았어요', '구멍이 모두 뚫렸어요', '바닥까지 뚫려야 금속이 아래 실리콘과 이어져요.'],
   },
 ]
-/* 둘 다 쓰는 것을 나란히 비교하는 틀. ① 둘 다 무엇인지 ② 차이 ③ 현업은 언제 무엇을 쓰는지 ④ 그 이유.
+/* 그림으로 크게 비교하는 것은 건식·습식과 CCP·ICP 둘뿐이에요. 나머지는 field.ts의 한 칸으로 짧게 보여 줘요.
    그림은 tools/etch-compare에서 만든 짧은 영상이에요. 이름표 자리는 그림 안의 비율(0~1) */
-export type Clip = 'icp' | 'ccp' | 'dry' | 'wet' | 'sf6' | 'hbr' | 'c4f8' | 'c4f6' | 'ash' | 'soak'
-/** clip이 없는 쪽은 화면에서 그림을 따로 넘겨줘요 */
-export type Side = { clip?: Clip; name: string; full: string; alt: string; tags?: [text: string, x: number, y: number][]; rows: [label: string, text: string][] }
-export type Versus = { title: string; ask: string; body: string; sides: Side[]; field: string; why: string; note?: string }
-export const versus: Record<'tool' | 'way' | 'si' | 'ox', Versus> = {
+export type Clip = 'icp' | 'ccp' | 'dry' | 'wet'
+export type Side = { clip: Clip; name: string; full: string; alt: string; tags: [text: string, x: number, y: number][]; rows: [label: string, text: string][] }
+export type Versus = { title: string; ask: string; body: string; sides: Side[] }
+export const versus: Record<'tool' | 'way', Versus> = {
   way: {
     title: '방법 비교', ask: '깎는 방법에는 무엇이 있을까요?', body: '플라즈마로 깎는 건식과, 약액에 담그는 습식이 있어요. 다 깎인 뒤 벽 모양이 어떻게 다른지 보세요.',
     sides: [
@@ -98,8 +97,6 @@ export const versus: Record<'tool' | 'way' | 'si' | 'ox', Versus> = {
         rows: [['깎이는 방향', '사방으로 깎여서 가림막 아래까지 파여요'], ['쓰는 곳', '세정하거나 한 가지 막만 골라 없애기']],
       },
     ],
-    field: '작은 회로 모양은 건식으로 만들어요. 습식은 세정하거나 한 가지 막만 골라 없앨 때 써요.',
-    why: '옆으로 깎이면 촘촘한 회로끼리 붙어 버리기 때문이에요.',
   },
   tool: {
     title: '장비 비교', ask: '같은 식각인데 왜 장비가 두 가지일까요?', body: '플라즈마를 만드는 방법이 달라서, 잘 깎는 재료도 달라요.',
@@ -113,40 +110,6 @@ export const versus: Record<'tool' | 'way' | 'si' | 'ox', Versus> = {
         rows: [['만드는 방법', '마주 보는 두 전극판 사이에 만들어요'], ['주로 깎는 것', '산화막, 질화막'], ['잘 맞는 이유', '이온을 세게 때려야 깎이는 막에 잘 맞아요']],
       },
     ],
-    field: '산화막은 주로 CCP, 실리콘과 금속은 주로 ICP로 깎아요. 그래서 둘 다 써요.',
-    why: '산화막은 원자끼리 강하게 묶여 있어서, 센 이온으로 때려야 끊어져요. 라인에서 본 장비는 실리콘을 깎는 ICP예요. 여기서는 산화막에 구멍을 뚫으니 CCP로 배워요.',
-  },
-  si: {
-    title: '실리콘을 깎는 가스', ask: '가스를 바꾸면 벽 모양도 달라질까요?', body: '둘 다 실리콘을 깎지만, 옆으로 깎이는 정도가 달라요. 감광막 바로 아래를 비교해 보세요.',
-    sides: [
-      {
-        clip: 'sf6', name: 'SF₆', full: '불소가 든 가스', alt: '불소가 옆벽에도 붙어서 감광막 아래까지 파여요', tags: [['SF₆', 0.21, 0.31], ['언더컷', 0.86, 0.6], ['실리콘', 0.13, 0.83]],
-        rows: [['벽 모양', '불소가 옆벽도 깎아서 감광막 아래가 파이기 쉬워요'], ['쓰는 곳', '빠르고 깊게 깎을 때. 옆벽을 지키는 가스를 함께 섞어요']],
-      },
-      {
-        clip: 'hbr', name: 'HBr·Cl₂', full: '브로민과 염소가 든 가스', alt: '옆벽은 거의 그대로이고 아래로만 깎여요', tags: [['HBr', 0.21, 0.3], ['Cl₂', 0.84, 0.33], ['곧은 벽', 0.74, 0.7], ['실리콘', 0.13, 0.83]],
-        rows: [['벽 모양', '옆으로는 아주 느리게 깎여서 벽이 곧아요'], ['쓰는 곳', '게이트처럼 폭과 모양이 중요한 곳']],
-      },
-    ],
-    field: '게이트처럼 모양이 중요한 실리콘은 HBr·Cl₂로 깎아요.',
-    why: '게이트의 폭이 달라지면 트랜지스터 성능도 달라지기 때문이에요. 라인의 식각기는 SF₆에 산소를 섞어 옆벽을 지켜요.',
-    note: '벽 모양의 차이를 알아보기 쉽게 크게 그렸어요.',
-  },
-  ox: {
-    title: '산화막을 깎는 가스', ask: '산화막은 어떤 가스로 깎을까요?', body: '둘 다 산화막을 깎으면서, 옆벽을 지키는 얇은 막(보호막)도 만들어요. 탄소에 비해 불소가 적을수록 막이 잘 쌓여요.',
-    sides: [
-      {
-        clip: 'c4f8', name: 'C₄F₈', full: '탄소 4개에 불소 8개', alt: '보호막이 얇아서 벽 가운데가 조금 불룩해요', tags: [['C₄F₈', 0.21, 0.32], ['얇은 보호막', 0.78, 0.7], ['산화막', 0.13, 0.83]],
-        rows: [['보호막', 'C₄F₆보다 얇게 쌓이는 편이에요'], ['조심할 점', '막이 너무 얇으면 벽이 불룩해지기 쉬워요']],
-      },
-      {
-        clip: 'c4f6', name: 'C₄F₆', full: '탄소 4개에 불소 6개', alt: '보호막이 두꺼워서 벽은 곧지만 바닥에도 막이 쌓여요', tags: [['C₄F₆', 0.21, 0.32], ['두꺼운 보호막', 0.79, 0.7], ['산화막', 0.13, 0.83]],
-        rows: [['보호막', 'C₄F₈보다 두껍게 쌓이는 편이에요'], ['조심할 점', '막이 너무 두꺼우면 바닥이 막히기 쉬워요']],
-      },
-    ],
-    field: '둘 다 써요. 산소 같은 가스를 함께 섞어 보호막 두께를 맞춰요.',
-    why: '어느 한쪽이 늘 더 좋은 것은 아니에요. 섞는 가스와 구멍 모양에 따라 결과가 달라져요.',
-    note: '보호막과 벽 모양의 차이를 알아보기 쉽게 크게 그렸어요.',
   },
 }
 /** 장비 비교 바로 뒤의 확인 문제 */
@@ -158,19 +121,15 @@ export const which = {
     '산화막은 원자끼리 단단히 붙어 있어서 이온을 세게 때려야 잘 깎여요. 두 전극판 사이에서 이온을 세게 때리는 CCP가 잘 맞아요.',
   ],
 }
-/* 조건 바꾸기의 순서: 장비 비교 → 확인 문제 → 배우는 방법 → 조건 하나씩 알아보기 → 합격 조건 찾기 → 다섯 조건 함께.
+/* 조건 바꾸기의 순서: 배우는 방법 → 조건 하나씩 알아보기 → 합격 조건 찾기 → 다섯 조건 함께.
    알아보기는 예상 → 바꿔 보기 → 이유, 찾기는 원인 고르기 → 고치기 → 왜 합격인지.
    한 쪽에서 할 일은 하나뿐이고, 그때 필요한 것만 화면에 보여요 */
 export type Step =
-  | { kind: 'gear' }
-  | { kind: 'which' }
   | { kind: 'intro'; ask: string; body: string; list: string[] }
   | { kind: 'try'; knob: Knob; to: number; ask: string; guess: [string, string]; right: 0 | 1; go: string }
   | { kind: 'find'; start: Partial<Knobs>; show: Knob[]; ask: string; options: [text: string, why: string][]; answer: number; fix: string; done: string }
   | { kind: 'free'; ask: string; body: string }
 export const steps: Step[] = [
-  { kind: 'gear' },
-  { kind: 'which' },
   {
     kind: 'intro', ask: '조건을 바꿔 구멍을 합격시켜요', body: '산화막에 구멍을 뚫고 금속을 채우면, 위쪽 회로와 아래 실리콘이 이어져요. 그림 아래 네 가지가 모두 맞으면 합격이에요.',
     list: ['어디가 불합격인지 봐요', '원인이 되는 조건을 골라요', '그 조건을 고치고, 왜 나아졌는지 확인해요'],
@@ -217,17 +176,6 @@ export const checks: { id: 'depth' | 'bow' | 'silicon' | 'mask'; name: string; g
   { id: 'silicon', name: '깎인 실리콘', good: '조금', limit: '50 nm 이하', why: '많이 깎이면 전류가 샐 수 있어요', bad: { silicon: ['너무 깎임', ['b', 't', 'o']] } },
   { id: 'mask', name: '남은 감광막', good: '충분함', limit: '60 nm 이상', why: '다 닳으면 지켜야 할 산화막까지 깎여요', bad: { mask: ['모자람', ['b', 't']] } },
 ]
-/** 가림막 비교: 두께는 같고 선택비만 달라요. 깊이를 바꾸면 남는 두께를 계산해요 */
-export const masks = {
-  title: '가림막 비교', ask: '구멍이 깊어지면 감광막이 끝까지 버틸까요?', body: '두 가림막은 똑같이 660 nm예요. 구멍 깊이에 20%를 더해 깎을 때, 얼마나 남는지 비교해 보세요. 선택비 6은 산화막이 가림막보다 6배 빨리 깎인다는 뜻이에요.',
-  depths: [2000, 3000, 4000, 5000],
-  sides: [
-    { name: '감광막', full: '빛으로 바로 만드는 막', sel: 6 },
-    { name: '탄소막', full: '이온에 더 오래 버티는 막', sel: 10 },
-  ],
-  field: '얕은 구멍은 감광막만으로도 깎아요. 깊은 구멍은 감광막 아래에 탄소막을 함께 깔아요.',
-  why: '작은 모양을 빛으로 만들려면 감광막을 두껍게 바르기 어려워요. 그래서 얇은 감광막의 모양을 탄소막에 옮긴 뒤, 탄소막을 가림막으로 써요.',
-}
 /** 이름표와 굵은 핵심, 그 아래 짧은 이유 */
 export type Fact = [label: string, key: string, sub: string]
 /** 가능한 원인 하나: 원인 · 가려내는 단서 · 그림에서 볼 곳. 원인을 누르면 그림이 그 원인의 모양으로 바뀌어요.
@@ -286,8 +234,6 @@ export const undercut: Card<{ cause: string; clue: string; see: string; gas: Par
 }
 /** 재료에 따라 산소가 하는 일이 반대예요 */
 export const oxygen = '산소가 하는 일은 재료에 따라 반대예요. 실리콘에서는 옆벽에 보호막을 만들고, 산화막에서는 보호막을 얇게 해요.'
-/** 이름 맞히기: 그림을 놓는 차례와 묻는 차례(flaws의 번호) */
-export const match = { tiles: [2, 1, 3, 0], asks: [1, 0, 3, 2] }
 export type Tool = 'oes' | 'cd' | 'sem'
 /** when·doubt는 왜 재는지 보여 주는 시간 순서 그림에, place는 화면 테두리에 적어요 */
 export const tools: { id: Tool; name: string; full: string; ask: string; when: string; doubt: string; place: string; mean: string; word: string; facts: Fact[] }[] = [
@@ -453,6 +399,13 @@ export const wrap = {
   answer: '감광막 벽에서 튄 이온, 얇은 옆벽 보호막, 비스듬히 들어온 이온 때문에 생길 수 있어요. 먼저 단면에서 감광막 모서리를 보고, 멀쩡하면 산소와 압력 기록을 확인할게요.',
 }
 export const sources = [
+  ['ICP와 CCP 식각 장비 (디일렉)', 'https://www.thelec.kr/news/articleView.html?idxno=12141'],
+  ['감광막으로 뚫을 수 있는 깊이 (US 7,589,024)', 'https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/7589024'],
+  ['폴리실리콘을 깎는 가스 (US 5,242,536)', 'https://patents.justia.com/patent/5242536'],
+  ['접촉 구멍의 식각 종점 (US 6,677,246)', 'https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/6677246'],
+  ['라인에서 쓰는 CD-SEM과 OCD (Semiconductor Engineering)', 'https://semiengineering.com/3d-metrology-meets-its-match-in-3d-chips-and-packages'],
+  ['웨이퍼를 잘라서 보는 단면 SEM (US 7,760,360)', 'https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/7760360'],
+  ['실험 계획(DOE)이란 (NIST)', 'https://itl.nist.gov/div898/handbook/pri/section1/pri11.htm'],
   ['접촉 구멍을 포토 뒤보다 좁게 만드는 식각 (US 7,319,067)', 'https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/7319067'],
   ['감광막을 없앤 뒤에 식각 뒤 폭 재기 (US 6,625,497)', 'https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/6625497'],
   ['포토 뒤 폭(ADI)과 식각 뒤 폭(AEI)의 차이 (US 7,306,746)', 'https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/7306746'],

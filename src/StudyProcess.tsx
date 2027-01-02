@@ -9,7 +9,7 @@ import { Meter, StudyRoom } from './StudyRoom'
    주제로 나눈 공정(식각)은 주제를, 아직인 공정은 장비 안의 단계를 보여 줘요 */
 const load = () => import('./fabscope/FabLesson'),
   FabLesson = lazy(() => load().then((m) => ({ default: m.FabLesson })))
-type Row = { id: string; name: string; line?: string; quiz?: number; done: boolean; at?: string }
+type Row = { id: string; name: string; line?: string; min?: number; done: boolean; at?: string }
 export type Open = { topic: string } | { step: number }
 export function StudyProcess({ id, menu, profile, onBack, onWorkspace, onQuiz, onSwitch, onLine }: { id: FabLessonId; menu: ReactNode; profile: ReactNode; onBack: () => void; onWorkspace: () => void; onQuiz: () => void; onSwitch: (id: NavLesson) => void; onLine: () => void }) {
   const [open, setOpen] = useState<Open | null>(null)
@@ -99,7 +99,7 @@ export function StudyProcess({ id, menu, profile, onBack, onWorkspace, onQuiz, o
                       {topics ? '완료' : <span className="sr-only">봤어요</span>}
                     </em>
                   ) : (
-                    <em>{r.at ?? (r.quiz ? `문제 ${r.quiz}개` : '')}</em>
+                    <em>{r.at ?? (r.min ? `약 ${r.min}분` : '')}</em>
                   )}
                   <Icon name="chevron-right" size={16} />
                 </button>

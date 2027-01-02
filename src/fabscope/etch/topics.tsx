@@ -1,19 +1,46 @@
 import type { Course, Page } from '../study/Study.tsx'
-import { Compare, Which } from './Compare.tsx'
-import { Flaws, Masks, Match, ReadOes, Solve, Sources, Tune, Undercut, WhyMeasure, Wrap, type Mark } from './EtchLab.tsx'
-import { DataSolve, dataStart, gaugePics, Glow, Order, Quick, ReadChart, ReadMap, type DataMark } from './DataLab.tsx'
-import { cases, flaws, steps, versus } from './course.ts'
+import { Compare, Field, Which } from './Compare.tsx'
+import { Flaws, ReadOes, Solve, Sources, Tune, Undercut, WhyMeasure, type Mark } from './EtchLab.tsx'
+import { DataSolve, dataStart, Order, Quick, ReadChart, ReadMap, type DataMark } from './DataLab.tsx'
 import { Link } from './Link.tsx'
-import { strip } from './link.ts'
-import { checksOf, dataCases, gauges, keep, stop } from './inspect.ts'
-/* 식각의 일곱 주제. 이름과 한 줄 소개는 study/progress.ts에 있어요 */
-const show = (id: string, node: () => React.ReactNode): Page => ({ id, View: node })
-/* 조건 주제는 장비 비교와 확인 문제를 뺀 나머지 걸음 */
-const tunes = steps.flatMap((s, i): Page[] => (s.kind === 'gear' || s.kind === 'which' ? [] : [{ id: 'tune' + i, task: s.kind === 'try' || s.kind === 'find', View: (p) => <Tune key={i} at={i} done={p.done} pass={p.pass} again={p.restart} /> }]))
+import { Sheet } from './Sheet.tsx'
+import { cases, flaws, steps, versus } from './course.ts'
+import type { FieldId } from './field.ts'
+import { checksOf, dataCases, keep } from './inspect.ts'
+/* 식각의 여섯 묶음과 한 장 정리. 이름과 한 줄 소개는 study/progress.ts에 있어요.
+   "현업에서는" 한 칸은 그 내용을 배우는 장면의 맨 아래에만 붙어요 */
+const show = (id: string, node: () => React.ReactNode, field?: FieldId): Page => ({
+  id,
+  View: () => (
+    <>
+      {node()}
+      {field && <Field id={field} />}
+    </>
+  ),
+})
+/* 조건 장면. 산소와 바이어스는 직접 바꿔 본 다음에 현업 이야기를 붙여요 */
+const after: Partial<Record<string, FieldId>> = { o: 'ox', b: 'mask' }
+const tune = (kinds: string[]) =>
+  steps.flatMap((s, i): Page[] =>
+    kinds.includes(s.kind)
+      ? [
+          {
+            id: 'step' + i,
+            task: s.kind === 'try' || s.kind === 'find',
+            View: (p) => (
+              <>
+                <Tune key={i} at={i} done={p.done} pass={p.pass} again={p.restart} />
+                {s.kind === 'try' && p.done && after[s.knob] && <Field id={after[s.knob]!} />}
+              </>
+            ),
+          },
+        ]
+      : [],
+  )
 /* 확인 문제: 맞혀야 다음으로 */
-const quick = (topic: 'material' | 'measure' | 'link'): Page[] =>
+const quick = (topic: 'tune' | 'link'): Page[] =>
   checksOf[topic].map((c, n, all) => ({
-    id: topic + n,
+    id: 'check-' + topic + n,
     walk: { last: 0, step: () => 0, ready: (v) => v === c.answer, move: (v) => v },
     View: (p) => <Quick of={c} n={n} count={all.length} pick={typeof p.saved === 'number' ? p.saved : -1} set={p.save} />,
   }))
@@ -47,21 +74,12 @@ const finds: Page[] = dataCases.map((c, n) => ({
 export const etchCourse: Course = {
   foot: <Sources />,
   topics: [
-    {
-      id: 'material', keep: keep.material,
-      pages: [show('way', () => <Compare key="way" of={versus.way} />), show('si', () => <Compare key="si" of={versus.si} />), show('ox', () => <Compare key="ox" of={versus.ox} />), show('mask', () => <Masks />), ...quick('material')],
-    },
-    { id: 'gear', keep: keep.gear, pages: [show('gear1', () => <Compare of={versus.tool} />), { id: 'gear2', task: true, View: (p) => <Which pass={p.pass} /> }] },
-    { id: 'condition', keep: keep.condition, pages: tunes },
-    {
-      id: 'measure', keep: keep.measure,
-      pages: [show('why', () => <WhyMeasure />), show('oes', () => <ReadOes />), show('stop', () => <Compare of={stop} pics={[<Glow key="a" weak={false} label={stop.sides[0].alt} />, <Glow key="b" weak label={stop.sides[1].alt} />]} />), show('gauges', () => <Compare of={gauges} pics={gaugePics} />), ...quick('measure')],
-    },
-    {
-      id: 'flaw', keep: keep.flaw,
-      pages: [...flaws.map((f, i) => show('flaw' + i, () => <Flaws key={i} at={i} />)), show('undercut', () => <Undercut />), { id: 'match', task: true, View: (p) => <Match pass={p.pass} /> }, ...solves, { id: 'wrap', View: (p) => <Wrap text={typeof p.saved === 'string' ? p.saved : ''} write={p.save} /> }],
-    },
-    { id: 'link', keep: keep.link, pages: [show('bias', () => <Link key="bias" id="bias" />), show('strip', () => <Link key="strip" id="strip" />), show('ash', () => <Compare of={strip} />), show('fill', () => <Link key="fill" id="fill" />), ...quick('link')] },
-    { id: 'data', keep: keep.data, pages: [show('map', () => <ReadMap />), show('chart', () => <ReadChart />), show('order', () => <Order />), ...finds] },
+    { id: 'way', keep: keep.way, pages: [show('way', () => <Compare key="way" of={versus.way} />, 'way'), show('gear1', () => <Compare key="tool" of={versus.tool} />, 'tool'), { id: 'gear2', task: true, View: (p) => <Which pass={p.pass} /> }, ...tune(['intro', 'try'])] },
+    { id: 'tune', keep: keep.tune, pages: [...tune(['find', 'free']), show('why', () => <WhyMeasure />, 'gauge'), show('oes', () => <ReadOes />, 'stop'), ...quick('tune')] },
+    { id: 'flaw', keep: keep.flaw, pages: [...flaws.map((f, i) => show('flaw' + i, () => <Flaws key={i} at={i} />)), show('undercut', () => <Undercut />, 'si'), solves[0]] },
+    { id: 'solve', keep: keep.solve, pages: solves.slice(1) },
+    { id: 'link', keep: keep.link, pages: [show('bias', () => <Link key="bias" id="bias" />), show('strip', () => <Link key="strip" id="strip" />, 'strip'), show('fill', () => <Link key="fill" id="fill" />), ...quick('link')] },
+    { id: 'data', keep: keep.data, pages: [show('map', () => <ReadMap />), show('chart', () => <ReadChart />), show('order', () => <Order />, 'order'), ...finds] },
+    { id: 'sheet', pages: [{ id: 'wrap', View: (p) => <Sheet text={typeof p.saved === 'string' ? p.saved : ''} write={p.save} /> }] },
   ],
 }

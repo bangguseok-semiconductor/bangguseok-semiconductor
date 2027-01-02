@@ -1,8 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react'
-import { amount, base, dial, etch, film as wafer, filmOf, num, wear, gas0, glow, moves, results, trench, windowOf, type Flaw, type Gas, type Knob, type Knobs } from './model.ts'
+import { amount, base, dial, etch, film as wafer, filmOf, num, gas0, glow, moves, results, trench, windowOf, type Flaw, type Gas, type Knob, type Knobs } from './model.ts'
 import type { EtchFig } from './quiz.ts'
-import { Field } from './Compare.tsx'
-import { cases, checks, flaws, knobs, masks, units, match, oxygen, undercut, sample, sources, steps, tools, whyMeasure, wrap, type Card, type Cause, type Chain, type Fact, type Fixed, type Tool } from './course.ts'
+import { cases, checks, flaws, knobs, units, oxygen, undercut, sample, sources, steps, tools, whyMeasure, wrap, type Card, type Cause, type Chain, type Fact, type Fixed, type Tool } from './course.ts'
 /* 식각 주제별 학습에서 쓰는 화면 조각들. 어떤 순서로 나오는지는 topics.tsx가 정하고, 다음·이전 단추는 바깥 틀(study)이 그려요 */
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 const full = (k: Partial<Knobs>): Knobs => ({ ...base, ...k })
@@ -537,9 +536,8 @@ const FlawLine = ({ list }: { list: Flaw[] }) => (
   </p>
 )
 /* 조건 */
-type Task = Exclude<(typeof steps)[number], { kind: 'gear' | 'which' }>
 export function Tune({ at, done, pass, again }: { at: number; done: boolean; pass: () => void; again: () => void }) {
-  const s = steps[at] as Task
+  const s = steps[at]
   const first = full(s.kind === 'find' ? s.start : {})
   const [k, set] = useState<Knobs>(first),
     [open, show] = useState<Knob | null>(s.kind === 'try' ? s.knob : null),
@@ -740,12 +738,6 @@ export function Flaws({ at }: { at: number }) {
     </div>
   )
 }
-/* 이름을 맞히는 그림은 모양이 가장 뚜렷한 원인으로 */
-const shown: Record<string, number> = { under: 0, bow: 1, silicon: 0, arde: 0 }
-const pic = (id: Flaw) => {
-  const c = flaws.find((f) => f.id === id)!.causes[shown[id]]
-  return { k: full(c.knobs), fine: c.fine, worn: c.worn }
-}
 /** 실리콘에서 생기는 언더컷 */
 export function Undercut() {
   const [why, set] = useState(0),
@@ -760,113 +752,6 @@ export function Undercut() {
         </div>
         <CardText of={undercut} small={`불량 ${flaws.length + 1} / ${flaws.length + 1} · 실리콘`} lead="앞의 네 가지는 산화막에서, 이것은 실리콘을 깎을 때 생겨요." at={why} set={set} />
       </div>
-  )
-}
-/* 가림막 하나: 깊이를 바꾸면 산화막이 두꺼워지고, 가림막은 그만큼 더 닳아요. 세로 비율은 실제와 같아요 */
-const PX = 0.056
-function MaskPic({ deep, sel, carbon, label }: { deep: number; sel: number; carbon: boolean; label: string }) {
-  const v = useEased({ deep }),
-    w = wear(v.deep, sel),
-    top = 68,
-    /* 다 닳은 뒤에는 산화막 윗면이 내려가요 */
-    y = top + w.over * PX,
-    low = top + v.deep * PX,
-    h = Math.max(0, w.left) * PX,
-    xs = [84, 196],
-    half = 14
-  return (
-    <svg className="etSvg etMaskPic" viewBox="0 0 280 388" role="img" aria-label={label}>
-      <rect width="280" height="388" fill="#fff" />
-      <rect y={low} width="280" height={388 - low} fill={looks.plain.si} />
-      <rect y={y} width="280" height={low - y} fill={looks.plain.ox} />
-      {h > 0 && <rect y={top - h} width="280" height={h} fill={carbon ? '#3a414a' : looks.plain.mask} />}
-      {xs.map((x) => (
-        <g key={x}>
-          <rect x={x - half} y="0" width={half * 2} height={low + 2} fill="#fff" />
-          <path d={`M${x - half} ${y - h}V${low + 2}H${x + half}V${y - h}`} fill="none" stroke={looks.plain.edge} strokeWidth="1.5" />
-        </g>
-      ))}
-      {/* 처음 두께 */}
-      <path d={`M0 ${top - wafer.mask * PX}H280`} stroke="#5b636e" strokeWidth="1.25" strokeDasharray="3 4" />
-      <g fontWeight="500" fill="#5b636e">
-        <text x="272" y={top - wafer.mask * PX - 8} textAnchor="end">처음 {wafer.mask} nm</text>
-        <text x="140" y={(y + low) / 2 + 4} textAnchor="middle">산화막</text>
-        <text x="140" y="374" textAnchor="middle" fill="#3a414a">실리콘</text>
-      </g>
-    </svg>
-  )
-}
-export function Masks() {
-  const [deep, set] = useState(masks.depths[0])
-  return (
-    <div className="etVersus" ref={useTop<HTMLDivElement>()}>
-      <small>{masks.title}</small>
-      <h3>{masks.ask}</h3>
-      <p>{masks.body}</p>
-      <div className="etSeg" role="group" aria-label="구멍 깊이">
-        {masks.depths.map((d) => (
-          <button key={d} aria-pressed={d === deep} onClick={() => set(d)}>
-            {num(d)} nm
-          </button>
-        ))}
-      </div>
-      <div className="etPair etMasks" aria-live="polite">
-        {masks.sides.map((s, i) => {
-          const w = wear(deep, s.sel),
-            gone = w.left <= 0
-          return (
-            <section key={s.name}>
-              <MaskPic deep={deep} sel={s.sel} carbon={i === 1} label={`${s.name}. ${num(deep)} nm 구멍을 깎은 뒤 ${gone ? '다 닳아서 산화막 윗면까지 깎였어요' : `${w.left} nm 남았어요`}`} />
-              <div>
-                <h4>
-                  {s.name} <span>{s.full}</span>
-                </h4>
-                <p className="etLeft2" data-bad={gone ? '' : undefined}>
-                  <b>{gone ? '다 닳음' : `${w.left} nm`}</b> {!gone && '남음'}
-                </p>
-                <p className="etEdge">{gone ? '산화막 윗면까지 깎였어요' : w.left < 100 ? '거의 다 닳았어요' : '끝까지 버텼어요'}
-                </p>
-                <p>
-                  {wafer.mask} − {num(w.cut)} ÷ 선택비 {s.sel}
-                </p>
-              </div>
-            </section>
-          )
-        })}
-      </div>
-      <Field text={masks.field} why={masks.why} />
-    </div>
-  )
-}
-/* 그림만 보고 이름 맞히기 */
-export function Match({ pass }: { pass: () => void }) {
-  const [n, next] = useState(0),
-    [miss, slip] = useState(-1)
-  const over = n >= match.asks.length,
-    want = match.asks[n],
-    found = match.asks.slice(0, n)
-  const pick = (i: number) => {
-    if (i !== want) return slip(i)
-    slip(-1)
-    next(n + 1)
-    if (n + 1 === match.asks.length) pass()
-  }
-  return (
-    <div className="etGrid" data-wide="" ref={useTop<HTMLDivElement>()}>
-      <div className="etRight">
-        <small>이름 맞히기 {Math.min(n + 1, flaws.length)} / {flaws.length}</small>
-        <h3>{over ? '네 가지를 모두 찾았어요' : `“${flaws[want].name}”은 어느 그림일까요?`}</h3>
-        <p role="status">{over ? '이제 그림만 봐도 무슨 불량인지 알 수 있어요.' : miss >= 0 ? `그건 ${flaws[miss].name}이에요. ${flaws[miss].mean}이에요.` : n ? `맞아요. ${flaws[found[n - 1]].mean}이에요.` : '그림을 눌러 보세요.'}</p>
-      </div>
-      <div className="etPick" data-big="" role="group" aria-label="그림 고르기">
-        {match.tiles.map((i) => (
-          <button key={i} disabled={found.includes(i)} data-miss={miss === i || undefined} onClick={() => pick(i)}>
-            <Section {...pic(flaws[i].id)} crop mark={found.includes(i) ? flaws[i].id : undefined} label={found.includes(i) ? '' : flaws[i].mean} />
-            {found.includes(i) || miss === i ? flaws[i].name : <i aria-hidden="true">?</i>}
-          </button>
-        ))}
-      </div>
-    </div>
   )
 }
 /* 현장에서 보는 화면이라는 걸 알 수 있게 모니터 테두리를 둘러요 */

@@ -1,12 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { statSync } from 'node:fs'
-import { amount, base, dial, etch, film, limit, wear, filmOf, gas0, trench, glow, moves, results, windowOf, type Knobs } from '../../src/fabscope/etch/model.ts'
-import { masks, units, versus, which, oxygen, undercut, cases, checks, flaws, match, steps, knobs, sample, tools, wrap } from '../../src/fabscope/etch/course.ts'
+import { readFileSync, statSync } from 'node:fs'
+import { amount, base, dial, etch, film, limit, filmOf, gas0, trench, glow, moves, results, windowOf, type Knobs } from '../../src/fabscope/etch/model.ts'
+import { units, versus, which, oxygen, undercut, cases, checks, flaws, sources, steps, knobs, sample, tools, wrap } from '../../src/fabscope/etch/course.ts'
 import { BIAS, chambers, makeSet, out, outPre, signed, spec, shownLots, dies, type Set3 } from '../../src/fabscope/etch/data.ts'
-import { scenes, shapeOf, strip, wide, width } from '../../src/fabscope/etch/link.ts'
+import { fields, sheet, type FieldId } from '../../src/fabscope/etch/field.ts'
+import { scenes, shapeOf, wide, width } from '../../src/fabscope/etch/link.ts'
 import { fabLessons } from '../../src/fabscope/fabLessons.ts'
-import { checksOf, dataCases, gauges, keep, order, shapes, stop, trends } from '../../src/fabscope/etch/inspect.ts'
+import { checksOf, dataCases, keep, order, shapes, trends } from '../../src/fabscope/etch/inspect.ts'
 import { progressOf, readStudy, studyTopics, writeStudy } from '../../src/fabscope/study/progress.ts'
 import { ETCH_SETS, etchQuiz, etchSet } from '../../src/fabscope/etch/quiz.ts'
 const at = (k: Partial<Knobs>, fine = 1, worn = 0) => etch({ ...base, ...k }, fine, worn)
@@ -73,7 +74,7 @@ test('식각 중급: 측정 그림이 설명과 맞아요', () => {
   assert.ok(results(at({ b: 1 }, 1, 0.4))[3].changed && !results(at({ b: 2 }))[3].changed)
 })
 test('식각 중급: 튜토리얼 → 조건 알아보기 → 합격 조건 찾기가 설명대로 움직여요', () => {
-  assert.deepEqual([...new Set(steps.map((s) => s.kind))], ['gear', 'which', 'intro', 'try', 'find', 'free'])
+  assert.deepEqual([...new Set(steps.map((s) => s.kind))], ['intro', 'try', 'find', 'free'])
   assert.deepEqual(steps.flatMap((s) => (s.kind === 'try' ? [s.knob] : [])).sort(), ['b', 'o', 'p', 's', 't'])
   const want: Record<string, string[]> = { p: ['bow'], s: ['silicon'], b: ['under'], o: ['bow'], t: ['under'] }
   const nearest = (k: Knobs) => {
@@ -168,26 +169,47 @@ test('식각 퀴즈: 10문제씩 세 묶음이면 모든 문제가 나오고, �
     })
   }
 })
-test('식각 중급: 이름 맞히기는 네 불량을 한 번씩 묻고, 한 줄 뜻과 핵심이 모두 있어요', () => {
-  for (const list of [match.tiles, match.asks]) assert.deepEqual([...list].sort(), [0, 1, 2, 3])
+test('식각 중급: 불량마다 한 줄 뜻과 핵심이 모두 있어요', () => {
   for (const f of flaws) assert.ok(f.mean.endsWith('모양') && f.word && f.causes.length >= 2 && f.causes.length <= 3 && f.first.length === 2, f.name)
   for (const k of knobs) for (const x of [k.raised, k.lowered]) if (x) assert.equal(x.length, 4)
 })
 
-test('식각 비교: 두 쪽의 항목이 같고, 현업에서 언제 쓰는지에 재료나 상황이 함께 나와요', () => {
+
+test('식각 비교: 그림으로 크게 비교하는 것은 건식·습식과 CCP·ICP 둘이에요', () => {
+  assert.deepEqual(Object.keys(versus).sort(), ['tool', 'way'])
   for (const v of Object.values(versus)) {
     assert.deepEqual(v.sides[0].rows.map((r) => r[0]), v.sides[1].rows.map((r) => r[0]))
     for (const s of v.sides) {
       for (const f of ['mp4', 'jpg']) assert.ok(statSync(`public/fabscope/etch/${s.clip}.${f}`).size < 300_000, s.clip)
-      assert.ok(s.tags!.length <= 4 && s.tags!.every(([, x, y]) => x > 0 && x < 1 && y > 0 && y < 1))
+      assert.ok(s.tags.length <= 4 && s.tags.every(([, x, y]) => x > 0 && x < 1 && y > 0 && y < 1))
     }
   }
-  assert.match(versus.tool.field, /산화막.*CCP.*실리콘.*ICP/)
   assert.equal(versus.tool.sides[which.answer].name, 'CCP')
   assert.equal(which.whys.length, 2)
   assert.equal(steps.filter((s) => s.kind === 'intro').length, 1)
 })
-
+test('현업에서는: 문장마다 참고한 자료가 둘 이상 있고, 언제 쓰는지까지 말해요', () => {
+  const urls = sources.map((x) => x[1])
+  for (const [id, f] of Object.entries(fields)) {
+    assert.ok(f.src.length >= 2 && new Set(f.src).size === f.src.length, id)
+    for (const u of f.src) assert.ok(urls.includes(u), `${id}: 참고한 자료에 없어요 ${u}`)
+    assert.ok(f.text.length < 95 && f.why.length > 15, `${id} ${f.text.length}`)
+  }
+  assert.equal(new Set(urls).size, urls.length)
+  const t = (id: FieldId) => fields[id].text
+  assert.match(t('tool'), /산화막.*CCP.*실리콘.*ICP/)
+  assert.match(t('mask'), /얕은 구멍은 감광막.*깊은 구멍은.*탄소막/)
+  assert.match(t('si'), /게이트.*실리콘.*HBr과 Cl₂/)
+  assert.match(t('ox'), /둘 다 써요/)
+  assert.ok(!/더 많이 써요|주로/.test(JSON.stringify(fields.ox)))
+  assert.match(t('gauge'), /라인에서는.*CD-SEM과 OCD.*단면 SEM은 원인을 분석할 때/)
+  assert.match(t('stop'), /뚜렷하면 OES.*접촉 구멍.*시간/)
+  assert.match(t('strip'), /단단해진 감광막은 애싱.*찌꺼기는 약액.*약액만으로도/)
+  assert.match(t('order'), /새 조건.*DOE.*양산 중.*SPC/)
+  /* 비교표 한 장이 배운 것을 빠짐없이 담아요 */
+  assert.equal(sheet.length, Object.keys(fields).length)
+  for (const r of sheet) assert.equal(r.rows.length, 2)
+})
 /* ── 불량의 원인 글과 그림이 같은 방향인지 ── */
 /* 원인과 단서에 쓴 말이 뜻하는 그림의 변화. 여기에 없는 말로 원인을 쓰면 실패해요 */
 const means: [RegExp, (c: ReturnType<typeof at>, k: Knobs) => boolean][] = [
@@ -276,11 +298,6 @@ test('언더컷: 실리콘(ICP)에서만 다루고, 원인마다 옆으로 파�
   assert.ok(!/언더컷|벽 위쪽/.test(lab), '산화막 실전 학습에 언더컷이 남아 있어요')
   for (const q of [1, 2, 3].flatMap((l) => etchQuiz[l as 1])) if (/언더컷/.test(JSON.stringify(q)) && q.kind === 'choice' && q.fig) assert.ok('gas' in q.fig || q.options[q.answer] !== '언더컷', q.q)
 })
-test('가스 비교: 실리콘은 쓰는 곳을 함께 말하고, 산화막은 어느 쪽이 더 많다고 단정하지 않아요', () => {
-  assert.match(versus.si.field, /게이트.*실리콘.*HBr·Cl₂/)
-  assert.match(versus.ox.field, /둘 다 써요/)
-  assert.ok(!/더 많이 써요|주로/.test(JSON.stringify(versus.ox)))
-})
 
 /* ── 단위와 숫자 ── */
 const all = Array.from({ length: 3125 }, (_, i) => {
@@ -315,7 +332,7 @@ test('식각 숫자: 가운데 조건은 특허 레시피 그대로이고, 글�
   assert.match(bow.symptom, new RegExp(`${amount('b', 0).toLocaleString('en-US')} W에서 ${amount('b', 1).toLocaleString('en-US')} W로`))
   for (const u of ['nm', '선택비', ...Object.values(dial).map((d) => d[2]).filter((u) => u !== '초')]) assert.ok(units[u], u)
   /* 학생이 외울 글에는 자신 없는 말을 쓰지 않아요 */
-  assert.ok(!/교육용 값|산소[^.]*(빨라|느려)져요\./.test(JSON.stringify([steps, knobs, flaws, masks, etchQuiz, wrap])))
+  assert.ok(!/교육용 값|산소[^.]*(빨라|느려)져요\./.test(JSON.stringify([steps, knobs, flaws, fields, etchQuiz, wrap])))
 })
 test('식각 퀴즈: 계산 문제의 정답이 문제에 적힌 숫자로 실제로 나와요', () => {
   const find = (re: RegExp) => [1, 2, 3].flatMap((l) => etchQuiz[l as 1]).find((q) => re.test(q.q)) as { q: string; options: string[]; answer: number; fig?: { table: string[][] } }
@@ -328,14 +345,6 @@ test('식각 퀴즈: 계산 문제의 정답이 문제에 적힌 숫자로 실�
   const t = find(/얼마나 불룩해졌는지/).fig!.table
   for (const [i, p] of [[1, 0], [2, 2]]) for (const [j, b] of [[1, -1], [2, 1]]) assert.equal(t[i][j], `${at({ p, b }).nm.bow} nm`)
   assert.ok(t[1][0].includes(String(amount('p', 0))) && t[2][0].includes(String(amount('p', 2))) && t[0][1].includes('1,400') && t[0][2].includes('2,200') && amount('b', -1) === 1400 && amount('b', 1) === 2200)
-})
-test('가림막 비교: 깊어질수록 둘 다 더 닳고, 감광막이 먼저 없어져요', () => {
-  const [pr, carbon] = masks.sides.map((s) => masks.depths.map((d) => wear(d, s.sel).left))
-  assert.deepEqual(pr.map((n) => Math.max(0, n)), [260, 60, 0, 0])
-  assert.deepEqual(carbon, [420, 300, 180, 60])
-  assert.ok(masks.depths.every((d, i) => (wear(d, 6).over > 0) === (pr[i] < 0)))
-  assert.match(masks.body, new RegExp(`${film.mask} nm.*20%`))
-  assert.match(masks.field, /얕은 구멍은 감광막.*깊은 구멍은.*탄소막/)
 })
 
 /* ── 데이터로 원인 찾기 ── */
@@ -385,32 +394,28 @@ test('데이터 문제: 글에 적은 숫자와 날짜가 데이터와 같고, �
   assert.deepEqual(shapes.map((s) => dies(s.id, 12).some((d) => d.x === 6 && d.y === 6 && d.v > 155)), [true, false, false, true])
 })
 test('확인 문제: 보기 길이가 비슷하고, 정답과 오답 모두 이유가 있어요', () => {
-  const all = [...dataCases.flatMap((c) => [c.where, c.act]), ...checksOf.material, ...checksOf.measure, ...checksOf.link]
+  const all = [...dataCases.flatMap((c) => [c.where, c.act]), ...checksOf.tune, ...checksOf.link]
   for (const a of all) {
     assert.equal(a.options.length, 3)
     const len = a.options.map(([t]) => t.length)
     assert.ok(Math.max(...len) - Math.min(...len) <= 5, a.options.map(([t]) => t).join(' / '))
     assert.ok(a.options.every(([, w]) => w.length > 12))
   }
-  for (const list of [dataCases.map((c) => c.where.answer), dataCases.map((c) => c.act.answer), checksOf.material.map((c) => c.answer), checksOf.measure.map((c) => c.answer)]) assert.equal(new Set(list).size, 3)
+  for (const list of [dataCases.map((c) => c.where.answer), dataCases.map((c) => c.act.answer)]) assert.equal(new Set(list).size, 3)
 })
-test('측정 비교: 같은 항목으로 비교하고, 언제 쓰는지까지 말해요', () => {
-  for (const v of [stop, gauges]) for (const s of v.sides) assert.deepEqual(s.rows.map((r) => r[0]), v.sides[0].rows.map((r) => r[0]))
-  assert.match(gauges.field, /라인에서는.*CD-SEM과 OCD.*단면 SEM은 원인을 분석할 때/)
-  assert.match(stop.field, /뚜렷하면 OES.*접촉 구멍.*시간/)
-  assert.match(order.field, /새 조건.*DOE.*양산 중.*SPC/)
-  assert.deepEqual(order.rows.map((r) => r[1]), ['장비', '조건', '앞 공정', '균일도와 포커스 링'])
-  assert.equal(trends.length, 2)
-})
-test('주제별 학습: 일곱 주제마다 정리가 있고, 예전에 풀던 문제를 이어받고, 진행이 홈 카드와 같아요', () => {
+test('주제별 학습: 묶음마다 세 줄 정리가 있고, 예전에 풀던 문제를 이어받고, 진행이 홈 카드와 같아요', () => {
   const store = new Map<string, string>()
   ;(globalThis as { localStorage?: unknown }).localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) }
-  assert.deepEqual(studyTopics.etch!.map((t) => t.id).sort(), Object.keys(keep).sort())
-  assert.deepEqual(progressOf('etch', 7), { done: 0, total: 7, unit: '주제', state: 'before', now: '방법과 재료' })
+  assert.deepEqual(studyTopics.etch!.map((t) => t.id).filter((x) => x !== 'sheet').sort(), Object.keys(keep).sort())
+  for (const k of Object.values(keep)) assert.equal(k.length, 3)
+  assert.deepEqual(progressOf('etch', 7), { done: 0, total: 7, unit: '주제', state: 'before', now: '방법과 조건' })
   store.set('semilab.etch.lab', JSON.stringify({ v: 2, marks: [{ step: 2, picks: [1, 0, -1] }, { step: 0, picks: [-1, -1, -1] }], text: '보잉은' }))
   assert.deepEqual(readStudy('etch').pages, { case1: { step: 2, picks: [1, 0, -1] }, wrap: '보잉은' })
-  writeStudy('etch', { topic: 'material', at: { gear: 2, material: 3 }, done: ['gear'], pages: {} })
-  assert.deepEqual(progressOf('etch', 7), { done: 1, total: 7, unit: '주제', state: 'on', now: '방법과 재료' })
+  writeStudy('etch', { topic: 'tune', at: { way: 9, tune: 3 }, done: ['way'], pages: {} })
+  assert.deepEqual(progressOf('etch', 7), { done: 1, total: 7, unit: '주제', state: 'on', now: '맞추고 재기' })
+  /* 일곱 주제로 공부하던 기록도 이어져요 */
+  store.set('semilab.study.etch', JSON.stringify({ topic: 'flaw', at: { gear: 2, flaw: 7, link: 3 }, done: ['gear', 'material', 'condition', 'measure'], pages: { case2: { step: 1, picks: [2, -1, -1] } } }))
+  assert.deepEqual(readStudy('etch'), { topic: 'solve', at: { flaw: 5, solve: 0, link: 2 }, done: ['way', 'tune'], pages: { case2: { step: 1, picks: [2, -1, -1] } } })
   store.set('semilab.glb.litho.step', JSON.stringify({ t: 'fab', i: 1, m: 3, n: 5, name: '노광' }))
   assert.deepEqual(progressOf('litho', 5), { done: 4, total: 5, unit: '단계', state: 'on', now: '노광' })
   store.set('semilab.study.etch', '{망가진 기록')
@@ -446,23 +451,22 @@ test('앞뒤 공정: 그림이 글과 같고, 장면이 끊기지 않고 이어�
   const list = Object.values(scenes)
   for (const [i, x] of list.entries()) if (i) assert.equal(x.from, list[i - 1].tabs.at(-1)![0])
   /* 포토 학습과 같은 말을 써요 */
-  const all = JSON.stringify([scenes, strip, checksOf.link, keep.link]),
+  const all = JSON.stringify([scenes, fields.strip, checksOf.link, keep.link]),
     litho = JSON.stringify(fabLessons.litho)
   for (const t of ['감광막', '현상', '노광']) assert.ok(all.includes(t) && litho.includes(t), t)
   assert.ok(!/포토레지스트|마스크|PR|식각액/.test(all))
 })
-test('감광막 제거 비교: 같은 항목으로 비교하고, 언제 무엇을 쓰는지 말해요', () => {
-  assert.deepEqual(strip.sides[0].rows.map((r) => r[0]), strip.sides[1].rows.map((r) => r[0]))
-  assert.match(strip.field, /단단해진 감광막은 애싱.*찌꺼기는 약액.*약액만으로도/)
-  for (const x of strip.sides) for (const f of ['mp4', 'jpg']) assert.ok(statSync(`public/fabscope/etch/${x.clip}.${f}`).size < 300_000, x.clip)
-})
 
 test('주제 순서: 어떤 도구나 말도 배우기 전에 먼저 나오지 않아요', () => {
-  const ids = studyTopics.etch!.map((t) => t.id),
-    before = (a: string, b: string) => assert.ok(ids.indexOf(a) < ids.indexOf(b), `${a} → ${b}`)
-  before('material', 'gear') /* 건식을 알아야 건식 장비 두 가지를 비교해요 */
-  before('condition', 'flaw')
-  before('measure', 'flaw') /* 원인 찾기에서 OES, CD-SEM, 단면 SEM을 골라요 */
-  before('measure', 'link') /* 폭을 재는 법 → ADI, AEI */
-  before('link', 'data') /* 로트 기록에 ADI, AEI가 나와요 */
+  /* topics.tsx에 놓인 장면의 차례 */
+  const text = readFileSync('src/fabscope/etch/topics.tsx', 'utf8').split('export const etchCourse')[1],
+    at = (w: string) => {
+      const i = text.indexOf(w)
+      assert.ok(i > 0, w)
+      return i
+    },
+    order = (...list: string[]) => list.reduce((a, b) => (assert.ok(at(a) < at(b), `${a} → ${b}`), b))
+  /* 건식 → 건식 장비 두 가지 → 조건 → 합격 찾기 → 재기 → 불량(OES, CD-SEM, 단면 SEM을 골라요) → 폭 비교(ADI, AEI) → 데이터 */
+  order("show('way'", "show('gear1'", "tune(['intro'", "tune(['find'", "show('why'", "show('oes'", '...flaws', 'solves[0]', 'solves.slice(1)', "show('bias'", "show('map'", "'wrap'")
+  assert.deepEqual([...text.matchAll(/\{ id: '(\w+)', (?:keep|pages)/g)].map((m) => m[1]), studyTopics.etch!.map((t) => t.id))
 })

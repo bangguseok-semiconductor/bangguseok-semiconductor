@@ -14,16 +14,20 @@ export type Page = {
   /** 맞혀야 넘어가는 문제. 한 화면 안에서 last걸음까지 나아가고, ready가 아니면 다음으로 못 가요 */
   walk?: { last: number; step: (v: unknown) => number; ready: (v: unknown) => boolean; move: (v: unknown, step: number) => unknown }
 }
-export type Topic = { id: string; pages: Page[]; keep: string[] }
+/** keep은 묶음 끝에 보여 줄 세 줄. 없으면 정리 화면 없이 끝나요 */
+export type Topic = { id: string; pages: Page[]; keep?: string[] }
 export type Course = { topics: Topic[]; foot?: ReactNode }
 const ending: Page = { id: 'end', View: () => null }
 export function useStudy(id: FabLessonId, course: Course, start: string, leave: () => void) {
   const topics = course.topics,
     metas = studyTopics[id] ?? []
+  /** 정리 화면 없이 끝나는 묶음 */
+  const sealed = (t: string) => !topics.find((x) => x.id === t)!.keep
   /** 끝까지 본 주제는 처음부터, 하던 주제는 보던 곳부터 */
   const enter = (s: Study, t: string): Study => {
-    const from = s.at[t] ?? 0
-    return { ...s, topic: t, at: { ...s.at, [t]: from >= topics.find((x) => x.id === t)!.pages.length ? 0 : from } }
+    const size = topics.find((x) => x.id === t)!.pages.length,
+      from = s.at[t] ?? 0
+    return { ...s, topic: t, at: { ...s.at, [t]: from >= size ? 0 : from }, done: sealed(t) && size === 1 && !s.done.includes(t) ? [...s.done, t] : s.done }
   }
   const [saved, set] = useState<Study>(() => enter(readStudy(id), start)),
     [topicId, pick] = useState(start),
@@ -32,16 +36,20 @@ export function useStudy(id: FabLessonId, course: Course, start: string, leave: 
   const n = topics.findIndex((t) => t.id === topicId),
     topic = topics[n],
     meta = metas[n],
-    pages = [...topic.pages, ending],
+    pages = topic.keep ? [...topic.pages, ending] : topic.pages,
     at = Math.min(saved.at[topic.id] ?? 0, pages.length - 1),
     page = pages[at],
-    last = at === pages.length - 1
+    last = at === pages.length - 1,
+    over = last && !!topic.keep,
+    /* 진행 표시는 공정 전체에서 몇 번째 장면인지 하나만 보여 줘요 */
+    size = topics.reduce((a, t) => a + t.pages.length, 0),
+    here = topics.slice(0, n).reduce((a, t) => a + t.pages.length, 0) + Math.min(at + 1, topic.pages.length)
   const go = (to: number) => {
     mark(false)
     const end = to === pages.length - 1
     set((s) => ({ ...s, at: { ...s.at, [topic.id]: to }, done: end && !s.done.includes(topic.id) ? [...s.done, topic.id] : s.done }))
   }
-  const value = last ? undefined : saved.pages[page.id],
+  const value = over ? undefined : saved.pages[page.id],
     walk = page.walk,
     step = walk ? walk.step(value) : 0,
     ready = !walk || walk.ready(value),
@@ -68,15 +76,15 @@ export function useStudy(id: FabLessonId, course: Course, start: string, leave: 
     back,
     ready,
     quiet,
-    label: last ? (topics[n + 1] ? `다음 주제: ${metas[n + 1].name}` : '주제 고르기로') : quiet ? '건너뛰기' : at === pages.length - 2 && (!walk || step >= walk.last) ? '마무리' : '다음',
-    head: { name: meta.name, at: last ? topic.pages.length : at + 1, size: topic.pages.length },
+    label: last ? (topics[n + 1] ? `다음 주제: ${metas[n + 1].name}` : '주제 고르기로') : quiet ? '건너뛰기' : topic.keep && at === pages.length - 2 && (!walk || step >= walk.last) ? '세 줄로 정리하기' : '다음',
+    head: { name: meta.name, at: here, size },
     key: topicId + '/' + at,
-    node: last ? (
+    node: over ? (
       <div className="stEnd">
         <small>{meta.name} 정리</small>
-        <h2>이것만 기억하면 돼요</h2>
+        <h2>이 세 줄만 기억하면 돼요</h2>
         <ol>
-          {topic.keep.map((t) => (
+          {topic.keep!.map((t) => (
             <li key={t}>{t}</li>
           ))}
         </ol>
@@ -97,9 +105,9 @@ export const TopicBar = ({ study, name }: { study: StudyState; name: string }) =
     </button>
     <h1>{study.head.name}</h1>
     <span>
-      {study.head.at} / {study.head.size}
+      전체 {study.head.at} / {study.head.size}
     </span>
-    <i role="progressbar" aria-label="이 주제에서 본 화면" aria-valuemin={0} aria-valuemax={study.head.size} aria-valuenow={study.head.at}>
+    <i role="progressbar" aria-label="전체에서 지금 위치" aria-valuemin={0} aria-valuemax={study.head.size} aria-valuenow={study.head.at}>
       <u style={{ width: (study.head.at / study.head.size) * 100 + '%' }} />
     </i>
   </div>

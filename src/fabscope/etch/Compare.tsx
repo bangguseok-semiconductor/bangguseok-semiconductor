@@ -1,13 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { asset } from '../engine/host.ts'
 import { versus, which, type Side, type Versus } from './course.ts'
+import { fields, type FieldId } from './field.ts'
 /* 둘 다 쓰는 것을 나란히 보여 주는 화면. 포토나 증착에서도 같은 틀을 써요 */
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 function ClipView({ side, bare }: { side: Side; bare?: boolean }) {
   const el = useRef<HTMLVideoElement>(null),
     [still] = useState(calm),
     [on, show] = useState(false),
-    base = asset('etch/' + side.clip!)
+    base = asset('etch/' + side.clip)
   useEffect(() => {
     const v = el.current
     if (!v) return
@@ -20,7 +21,7 @@ function ClipView({ side, bare }: { side: Side; bare?: boolean }) {
       <img src={base + '.jpg'} alt={side.alt} width={960} height={600} />
       {!still && <video ref={el} src={base + '.mp4'} width={960} height={600} muted loop playsInline aria-hidden="true" data-on={on || undefined} onPlaying={() => show(true)} />}
       {!bare &&
-        side.tags?.map(([t, x, y]) => (
+        side.tags.map(([t, x, y]) => (
           <i key={t} style={{ left: x * 100 + '%', top: y * 100 + '%' }}>
             {t}
           </i>
@@ -28,27 +29,27 @@ function ClipView({ side, bare }: { side: Side; bare?: boolean }) {
     </span>
   )
 }
-/** 현업은 언제 무엇을 쓰는지. 이 모양은 여기서만 써요 */
-export const Field = ({ text, why }: { text: string; why?: string }) => (
+/** 현업은 언제 무엇을 쓰는지. 모든 장면에서 맨 아래 같은 자리, 같은 모양이에요 */
+export const Field = ({ id }: { id: FieldId }) => (
   <div className="etField">
     <h4>현업에서는</h4>
     <p>
-      <b>{text}</b>
-      {why && <span>{why}</span>}
+      <b>{fields[id].text}</b>
+      <span>{fields[id].why}</span>
     </p>
   </div>
 )
-/** pics는 영상 대신 쓰는 그림. 두 쪽이나 세 쪽을 나란히 놓아요 */
-export function Compare({ of, pics }: { of: Versus; pics?: React.ReactNode[] }) {
+/** 그림으로 크게 비교하기: 건식·습식, CCP·ICP */
+export function Compare({ of }: { of: Versus }) {
   return (
-    <div className="etVersus" data-n={of.sides.length}>
+    <div className="etVersus">
       <small>{of.title}</small>
       <h3>{of.ask}</h3>
       <p>{of.body}</p>
-      <div className="etPair" data-n={of.sides.length}>
-        {of.sides.map((s, i) => (
+      <div className="etPair">
+        {of.sides.map((s) => (
           <section key={s.name}>
-            {pics ? <div className="etPic">{pics[i]}</div> : <ClipView side={s} />}
+            <ClipView side={s} />
             <h4>
               {s.name} <span>{s.full}</span>
             </h4>
@@ -63,8 +64,6 @@ export function Compare({ of, pics }: { of: Versus; pics?: React.ReactNode[] }) 
           </section>
         ))}
       </div>
-      {of.note && <p className="etNote">{of.note}</p>}
-      <Field text={of.field} why={of.why} />
     </div>
   )
 }
