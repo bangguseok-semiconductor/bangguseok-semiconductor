@@ -398,3 +398,5 @@
 .entry-again strong{font-weight:700}
 .entry-again small{display:block;margin-top:4px;font-size:var(--t-ui);color:#c9ced6}
 :root .entry-page .welcome-card .entry-switch{align-self:center;margin-top:8px}
+/* 좁은 화면: 관리자 버튼이 카드 글을 가리지 않게 카드 아래에 둬요 */
+@media(max-width:850px){:root .entry-page.entry-welcome .entry-admin{position:relative!important;left:auto!important;bottom:auto!important;display:flex;margin:12px auto 16px!important}:root .entry-page.entry-welcome .welcome-card{margin-bottom:0!important}}
