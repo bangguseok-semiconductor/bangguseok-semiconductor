@@ -933,11 +933,6 @@ export function Walk({
             {i + 1} {n}
           </button>
         ))}
-        {active < 0 && !following && access < 0 && monitors[near] && list[near] === order[near] && (
-          <button ref={readTag} data-bay={near} className="wScreen" style={{ visibility: 'hidden' }} onClick={() => setReading(near)}>
-            화면 읽기
-          </button>
-        )}
       </div>
       {!following && (
         <Stick
