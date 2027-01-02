@@ -781,7 +781,7 @@ export function Walk({
           /* 휴대폰의 둥근 조작 원과 겹치면 숨겨요 */
           const pad = tag.parentElement?.parentElement?.querySelector<HTMLElement>('.ov-stick')
           const hit = !!pad && pad.offsetWidth > 0 && Math.abs(px - pad.offsetLeft - pad.offsetWidth / 2) < pad.offsetWidth / 2 + 48 && Math.abs(py - pad.offsetTop - pad.offsetHeight / 2) < pad.offsetHeight / 2 + 32
-          tag.style.visibility = on && !hit ? 'visible' : 'hidden'
+          tag.style.visibility = on && !hit ? 'inherit' : 'hidden'
           if (on) tag.style.transform = `translate(-50%,-50%) translate(${px}px,${py}px)`
         }
         const used: { x: number; y: number; w: number }[] = []

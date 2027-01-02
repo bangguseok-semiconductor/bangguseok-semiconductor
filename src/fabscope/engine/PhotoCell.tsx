@@ -40,7 +40,7 @@ export function PhotoCanvas({ shot, labels, label, onFail, onPick, picks, ...on 
       const [x, y] = project(p)
       t.style.left = x - left + 'px'
       t.style.top = y - top + 'px'
-      t.style.visibility = labels.show ? 'visible' : 'hidden'
+      t.style.visibility = labels.show ? 'inherit' : 'hidden'
     })
     rest.current = window.setTimeout(polish, 260)
   }

@@ -59,7 +59,7 @@ export function RobotCell({ s, k }: { s: Robot; k: number }) {
         )
         el.style.left = (100 * x) / w + '%'
         el.style.top = (100 * y) / h + '%'
-        el.style.visibility = Math.abs(a[0]) > 0.72 ? 'hidden' : 'visible'
+        el.style.visibility = Math.abs(a[0]) > 0.72 ? 'hidden' : 'inherit'
       }
     })
   }, [s, k, a, size, flat])

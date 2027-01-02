@@ -51,7 +51,7 @@ export function Micro({ now, next }: { now: React.RefObject<Zoom | null>; next: 
         line = list.map((t) => t.line ?? 0)
         setTags(list)
       }
-      el.style.visibility = 'visible'
+      el.style.visibility = 'inherit'
       el.style.clipPath = z.open >= 1 ? 'none' : `circle(${(z.open * Math.hypot(Math.max(cx, w - cx), Math.max(cy, h - cy))).toFixed(1)}px at ${cx}px ${cy}px)`
       const spots = stage.draw(z.k, z.s, w, h, top(w))
       spots.forEach((t, i) => {
