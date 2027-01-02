@@ -82,8 +82,9 @@ export const knobs: KnobText[] = [
 /* 둘 다 쓰는 것을 나란히 비교하는 틀. ① 둘 다 무엇인지 ② 차이 ③ 현업은 언제 무엇을 쓰는지 ④ 그 이유.
    그림은 tools/etch-compare에서 만든 짧은 영상이에요. 이름표 자리는 그림 안의 비율(0~1) */
 export type Clip = 'icp' | 'ccp' | 'dry' | 'wet' | 'sf6' | 'hbr' | 'c4f8' | 'c4f6'
-export type Side = { clip: Clip; name: string; full: string; alt: string; tags: [text: string, x: number, y: number][]; rows: [label: string, text: string][] }
-export type Versus = { title: string; ask: string; body: string; sides: [Side, Side]; field: string; why: string; note?: string }
+/** clip이 없는 쪽은 화면에서 그림을 따로 넘겨줘요 */
+export type Side = { clip?: Clip; name: string; full: string; alt: string; tags?: [text: string, x: number, y: number][]; rows: [label: string, text: string][] }
+export type Versus = { title: string; ask: string; body: string; sides: Side[]; field: string; why: string; note?: string }
 export const versus: Record<'tool' | 'way' | 'si' | 'ox', Versus> = {
   way: {
     title: '방법 비교', ask: '꼭 플라즈마로만 깎을까요?', body: '약액에 담가서 깎는 방법도 있어요. 다 깎인 뒤 벽 모양이 어떻게 다른지 보세요.',
@@ -113,7 +114,7 @@ export const versus: Record<'tool' | 'way' | 'si' | 'ox', Versus> = {
       },
     ],
     field: '산화막은 주로 CCP, 실리콘과 금속은 주로 ICP로 깎아요. 그래서 둘 다 써요.',
-    why: '산화막은 원자끼리 강하게 묶여 있어서, 센 이온으로 때려야 끊어져요. 라인에서 본 장비는 실리콘을 깎는 ICP였어요. 실전 학습은 산화막에 구멍을 뚫으니 CCP로 해요.',
+    why: '산화막은 원자끼리 강하게 묶여 있어서, 센 이온으로 때려야 끊어져요. 라인에서 본 장비는 실리콘을 깎는 ICP예요. 여기서는 산화막에 구멍을 뚫으니 CCP로 배워요.',
   },
   si: {
     title: '실리콘을 깎는 가스', ask: '가스를 바꾸면 벽 모양도 달라질까요?', body: '둘 다 실리콘을 깎지만, 옆으로 깎이는 정도가 달라요. 감광막 바로 아래를 비교해 보세요.',
@@ -308,6 +309,12 @@ export const whyMeasure = {
   ask: '다 깎았는데 왜 또 재나요?',
   mean: '구멍이 너무 작아서 눈으로는 잘됐는지 알 수 없어요.',
   word: '머리카락 굵기의 천 분의 일쯤 되는 구멍도 있어요. 그래서 빛과 전자현미경으로 확인해요.',
+  /** 재는 차례: 언제, 무엇이 궁금하고, 무엇으로 보는지 */
+  when: [
+    ['식각하는 동안', '지금 멈춰도 될까?', 'OES로 빛을 보며 끝난 때를 알아요'],
+    ['식각이 끝난 뒤', '폭과 깊이가 맞을까?', 'CD-SEM과 OCD로 몇 장만 골라 재요'],
+    ['이상이 의심될 때만', '속이 잘못됐을까?', '단면 SEM으로 잘라서 속 모양을 봐요'],
+  ],
   facts: [['안 재면', '불량인 채로 다음 공정에 가요', '뒤늦게 알면 웨이퍼를 버려야 해요'], ['재면', '바로 멈추거나 조건을 고쳐요', '다음 웨이퍼부터는 제대로 만들 수 있어요']] as Fact[],
 }
 /** 측정 장면에서 함께 재 보는 웨이퍼 */
@@ -444,9 +451,13 @@ export const cases: Case[] = [
 export const wrap = {
   ask: '보잉은 왜 생기고, 무엇부터 확인할까요?',
   answer: '감광막 벽에서 튄 이온, 얇은 옆벽 보호막, 비스듬히 들어온 이온 때문에 생길 수 있어요. 먼저 단면에서 감광막 모서리를 보고, 멀쩡하면 산소와 압력 기록을 확인할게요.',
-  done: ['산화막을 깎는 양산용 CCP는 전력을 1,000 W 넘게 걸고, 1분에 수백 nm를 깎아요', '조건 하나를 바꾸면 좋아지는 것과 나빠지는 것이 함께 생겨요', 'OES는 끝난 때, CD-SEM은 폭, 단면 SEM은 모양을 알려 줘요', '같은 모양이라도 원인은 다를 수 있어요. 단서를 보고 좁힌 뒤, 조건은 하나씩 바꿔요'],
 }
 export const sources = [
+  ['양산 라인의 CD-SEM·OCD 측정 (게이트 측정 논문)', 'https://www.researchgate.net/publication/253106226_Enabling_accurate_gate_profile_control_with_inline_3D-AFM'],
+  ['넓이가 작은 접촉 구멍의 종점 검출 (MIT, 2002)', 'https://mtlsites.mit.edu/researchgroups/Metrology/PAPERS/ECS02-Endpoint-Goodlin.pdf'],
+  ['포커스 링이 닳으면 가장자리가 달라져요 (US 11,404,249)', 'https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/11404249'],
+  ['이상 로트가 함께 지나온 장비 찾기 (IEEE)', 'https://ieeexplore.ieee.org/abstract/document/1001604/'],
+  ['관리도 보는 규칙 (NIST)', 'https://itl.nist.gov/div898/handbook/pmc/section3/pmc32.htm'],
   ['불소·탄소 가스와 산소를 쓰는 산화막 식각 논문 (Nanomaterials, 2022)', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC9658225'],
   ['텍사스대 플라즈마 식각 강의 1일차 (램리서치 강사, 2017)', 'https://willson.cm.utexas.edu/Teaching/LithoClass2017/Files/Introduction%20to%20Plasma%20Etching_Lecture_101917_Day1_Sntzd.pdf'],
   ['텍사스대 플라즈마 식각 강의 2일차 (램리서치 강사, 2017)', 'https://willson.cm.utexas.edu/Teaching/LithoClass2017/Files/Introduction%20to%20Plasma%20Etching_Lecture_102417_Day2_sntzd.pdf'],

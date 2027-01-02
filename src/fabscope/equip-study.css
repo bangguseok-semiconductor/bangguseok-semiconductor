@@ -37,3 +37,6 @@
 .equip-next{position:sticky;bottom:calc(var(--sp-6)*-1);z-index:1;margin:auto calc(var(--sp-4)*-1) calc(var(--sp-6)*-1);padding:12px var(--sp-4) 16px;border-top:1px solid var(--c-line);background:var(--c-surface)}
 .shell-page.equip-study .shell-left .equip-next p{margin:0 0 8px!important;color:var(--c-ink);font-size:var(--fs-ui)}.equip-next button{width:100%}
 .equip-parts li{scroll-margin:16px 0 88px}
+/* 처음 만난 장비: 겉모습 → 안 → 하는 일 */
+.equip-peek ol{display:grid;gap:8px;margin:var(--sp-4) 0 0;padding:0;list-style:none;counter-reset:j}.equip-peek li{display:flex;align-items:center;gap:12px;padding:12px;border-radius:var(--r-md);background:var(--c-surface-2);color:var(--c-ink);font-size:var(--fs-body);font-weight:var(--fw-semibold);line-height:20px;counter-increment:j}.equip-peek li:before{content:counter(j);display:grid;place-items:center;flex:none;width:24px;height:24px;border-radius:50%;background:var(--c-surface);color:var(--c-ink-2);font-size:12px}
+.equip-peek .equip-id{border-bottom:0}.equip-study .equip-id p{word-break:keep-all}

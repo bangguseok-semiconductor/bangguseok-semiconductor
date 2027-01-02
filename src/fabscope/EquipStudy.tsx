@@ -13,10 +13,10 @@ import {ModelCanvas} from './engine/ProcessHMI.tsx';
 import {Supplement} from './engine/Progress.tsx';
 import {frameAt} from './engine/sequence.ts';
 import {profiles} from './engine/process.ts';
-import {fabHost,type Equip} from './engine/host.ts';
+import {fabHost,opened,type Equip} from './engine/host.ts';
 import {bayLessons} from './fabLessons';
 import {looks} from './engine/journey.ts';
-import {keyParts,partRole} from './engine/partRole.ts';
+import {jobs,keyParts,partRole} from './engine/partRole.ts';
 import {equipLesson} from './equipSteps';
 
 /* 장비 배우기: 장비 하나를 부품으로 벌려 놓고, 핵심 부품을 하나씩 눌러 하는 일을 배우는 화면. 가운데 3D 장비와 위아래 도구 막대는 라인 엔진이 그리고,
@@ -48,6 +48,8 @@ function Notes({id,name,profile,onQuiz}:{id:string;name:string;profile:ReactNode
 export default function EquipStudy({equip:e,profile,menu,hidden,onQuiz}:{equip:Equip;profile:ReactNode;menu?:ReactNode;hidden?:boolean;onQuiz?:(bay:number)=>void}){
  const lesson=useMemo(()=>equipLesson(e.step),[e.step]),shell=useLessonShell(),page=useRef<HTMLElement>(null);
  const[tab,setTab]=useState<'steps'|'parts'>('parts'),[at,setAt]=useState(0),[playing,setPlaying]=useState(false);
+ /* 겉모습(0) → 안을 연 모습과 하는 일(1) → 부품 하나씩(2) */
+ const[peek,setPeek]=useState(0);
  const clock=useRef(0),act=fabHost.equip!,shown=lesson?tab:'parts';
  const last=lesson?lesson.steps.length-1:0,found=lesson?lesson.steps.findIndex(s=>at<s.start+s.length):0,step=found<0?last:found,cur=lesson?.steps[step];
  const p=cur?Math.min(1,Math.max(0,(at-cur.start)/cur.length)):0,done=!!lesson&&at>=lesson.length-.02;
@@ -55,6 +57,8 @@ export default function EquipStudy({equip:e,profile,menu,hidden,onQuiz}:{equip:E
  /* 처음에는 벌려 놓은 부품부터. 작동 순서를 보다가 다른 공정으로 바꾸면 통에서 꺼내는 장면부터 끝까지 이어서 보여 줘요. 움직임을 줄인 기기에서는 멈춘 그림으로 */
  useEffect(()=>{if(e.part||tab==='parts'){setTab('parts');setPlaying(false);return}const first=lesson?.steps.find(s=>s.kind==='in');if(!first){setPlaying(false);return}
   if(reduced()||!e.acts){seek(first.start+first.length*(reduced()?.5:0));setPlaying(false)}else{seek(first.start);setPlaying(true);fabHost.flow=first.flow(0);act.play()}},[e.id,lesson]);
+ useEffect(()=>{if(!lesson||!e.acts||e.part||opened.has(e.id)){setPeek(2);return}setPeek(0)},[e.id,lesson]);
+ const look=()=>{opened.add(e.id);setPeek(1);act.explode()};
  const moment=useMemo(()=>lesson&&cur?.scene?frameAt(lesson.timeline,cur.scene(p)):null,[lesson,cur,p]);
  useLayoutEffect(()=>{fabHost.flow=e.acts&&cur?cur.flow(p):null},[cur,p,e.acts]);
  useEffect(()=>()=>{fabHost.flow=null},[]);
@@ -69,14 +73,14 @@ export default function EquipStudy({equip:e,profile,menu,hidden,onQuiz}:{equip:E
  const was=useRef(e);
  useEffect(()=>{if(was.current.id===e.id&&was.current.playing&&!e.playing)setPlaying(false);was.current=e},[e.id,e.playing]);
  /* 3D에서 부품을 누르면 왼쪽이 구성 부품으로 바뀌어요 */
- useEffect(()=>{if(e.part){setTab('parts');setPlaying(false)}},[e.part]);
+ useEffect(()=>{if(e.part){opened.add(e.id);setPeek(2);setTab('parts');setPlaying(false)}},[e.part]);
  const list=useRef<HTMLDivElement>(null);
  useEffect(()=>{if(e.part&&shown==='parts')list.current?.querySelector('[aria-pressed=true]')?.parentElement?.scrollIntoView({block:'nearest'})},[e.part,shown]);
  /* 핵심 부품을 차례로 보고, 나머지는 아래에 접어 둬요 */
  const core=useMemo(()=>lesson&&e.acts?keyParts[lesson.k].filter(n=>e.parts.includes(n)):[],[lesson,e.acts,e.parts]),rest=useMemo(()=>e.parts.filter(n=>!core.includes(n)),[e.parts,core]);
  if(!looked.has(e.id))looked.set(e.id,new Set());const seen=looked.get(e.id)!;if(e.part)seen.add(e.part);
  const count=core.filter(n=>seen.has(n)).length,here=core.indexOf(e.part),next=here>=0&&here<core.length-1?core[here+1]:core.find(n=>!seen.has(n)),all=core.length>0&&count===core.length&&!(here>=0&&here<core.length-1);
- const toParts=()=>{setTab('parts');setPlaying(false);if(tab!=='parts')act.explode()},toSteps=()=>{if(tab==='steps')return;setTab('steps');start(lesson!.steps.findIndex(s=>s.kind==='in'))};
+ const toParts=()=>{setTab('parts');setPlaying(false);if(tab!=='parts'){opened.add(e.id);setPeek(p=>Math.max(1,p));act.explode()}},toSteps=()=>{if(tab==='steps')return;setTab('steps');start(lesson!.steps.findIndex(s=>s.kind==='in'))};
  const row=(n:string,i:number)=>{const on=e.part===n,text=(lesson&&e.acts?partRole(lesson.k,n):'')||e.note;return <li key={n} data-on={on||undefined}><button type="button" aria-pressed={on} onClick={()=>act.part(on?'':n)}>{i>0&&<i aria-label={seen.has(n)?`${i}번, 봤어요`:`${i}번`}>{seen.has(n)&&!on?<Icon name="check-lg" size={12}/>:i}</i>}<span>{n}</span></button>
   {on&&text&&<div className="equip-part">{text&&<p aria-live="polite">{text}</p>}</div>}</li>};
 
@@ -112,7 +116,12 @@ export default function EquipStudy({equip:e,profile,menu,hidden,onQuiz}:{equip:E
      <details className="glb-about"><summary>이 학습에 대해</summary><p>{lesson.intro}</p>
       <p className="glb-note">교육용 가상 장비예요. 움직임과 시간은 이해를 돕기 위한 모의 값이라 실제 장비 운전에는 쓸 수 없어요.</p>
       {src&&<><p className="glb-note"><b>참고한 공개 자료의 조건</b><br/>{src.evidence}<br/>{src.caveat}</p><ul className="glb-refs"><li><a href={src.url} target="_blank" rel="noreferrer">{src.source}<Icon name="box-arrow-up-right" className="trail"/></a></li></ul></>}</details>
-    </>:<><div className="equip-parts" role={lesson?'tabpanel':undefined} ref={list}>
+    </>:lesson&&e.acts&&peek<2?<><div className="equip-parts equip-peek" role="tabpanel" aria-live="polite">{peek===0?<>
+      <div className="equip-id"><b>{e.name}</b><p>크고 복잡해 보이죠? 밖에서 보이는 건 대부분 덮개와 문이에요. 안은 어떻게 생겼는지 열어 봐요.</p></div></>:<>
+      <div className="equip-id"><b>하는 일은 세 가지예요</b><p>부품은 많아도 모두 이 일을 하려고 있어요.</p></div>
+      <ol>{jobs[lesson.k].map(t=><li key={t}>{t}</li>)}</ol></>}</div>
+     <div className="equip-next"><button type="button" className="btn btn--primary" onClick={()=>peek?setPeek(2):look()}>{peek?'부품 하나씩 보기':'안쪽 열어 보기'}</button></div>
+    </>:<><div className="equip-parts"  role={lesson?'tabpanel':undefined} ref={list}>
      <div className="equip-id"><b>{e.name}</b><p>{core.length?'부품이 보이게 벌려 놓았어요. 번호대로 눌러 무슨 일을 하는지 알아보세요.':e.desc}</p></div>
      {core.length>0?<><div className="equip-cap"><h2>핵심 부품</h2><span>{count} / {core.length}</span></div>
       <ul aria-label="핵심 부품">{core.map((n,i)=>row(n,i+1))}</ul>

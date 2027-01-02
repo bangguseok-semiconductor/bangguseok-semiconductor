@@ -7,7 +7,7 @@ function ClipView({ side, bare }: { side: Side; bare?: boolean }) {
   const el = useRef<HTMLVideoElement>(null),
     [still] = useState(calm),
     [on, show] = useState(false),
-    base = asset('etch/' + side.clip)
+    base = asset('etch/' + side.clip!)
   useEffect(() => {
     const v = el.current
     if (!v) return
@@ -20,7 +20,7 @@ function ClipView({ side, bare }: { side: Side; bare?: boolean }) {
       <img src={base + '.jpg'} alt={side.alt} width={960} height={600} />
       {!still && <video ref={el} src={base + '.mp4'} width={960} height={600} muted loop playsInline aria-hidden="true" data-on={on || undefined} onPlaying={() => show(true)} />}
       {!bare &&
-        side.tags.map(([t, x, y]) => (
+        side.tags?.map(([t, x, y]) => (
           <i key={t} style={{ left: x * 100 + '%', top: y * 100 + '%' }}>
             {t}
           </i>
@@ -38,16 +38,17 @@ export const Field = ({ text, why }: { text: string; why?: string }) => (
     </p>
   </div>
 )
-export function Compare({ of }: { of: Versus }) {
+/** pics는 영상 대신 쓰는 그림. 두 쪽이나 세 쪽을 나란히 놓아요 */
+export function Compare({ of, pics }: { of: Versus; pics?: React.ReactNode[] }) {
   return (
-    <div className="etVersus">
+    <div className="etVersus" data-n={of.sides.length}>
       <small>{of.title}</small>
       <h3>{of.ask}</h3>
       <p>{of.body}</p>
-      <div className="etPair">
-        {of.sides.map((s) => (
-          <section key={s.clip}>
-            <ClipView side={s} />
+      <div className="etPair" data-n={of.sides.length}>
+        {of.sides.map((s, i) => (
+          <section key={s.name}>
+            {pics ? <div className="etPic">{pics[i]}</div> : <ClipView side={s} />}
             <h4>
               {s.name} <span>{s.full}</span>
             </h4>
