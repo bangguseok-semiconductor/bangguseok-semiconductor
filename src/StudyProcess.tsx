@@ -1,3 +1,4 @@
+import { processIntro } from './fabscope/processIntro'
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { Icon } from './Icon'
 import type { NavLesson } from './lessonNav'
@@ -24,7 +25,8 @@ export function StudyProcess({ id, menu, profile, onBack, onWorkspace, onQuiz, o
         </Suspense>
       </>
     )
-  const def = fabLessons[id],
+  const intro = processIntro[id],
+    def = fabLessons[id],
     topics = studyTopics[id],
     steps = stepsOf(def)
   let rows: Row[], next: number, going: boolean
@@ -82,10 +84,20 @@ export function StudyProcess({ id, menu, profile, onBack, onWorkspace, onQuiz, o
           </div>
         </section>
         <section className="srList" aria-labelledby="sr-list">
+          <div className="srIntro">
+            <h2>{intro.ask}</h2>
+            <p>{intro.mean}</p>
+            <dl>
+              <div><dt>이번 공정에서는</dt><dd>{intro.job}</dd></div>
+              <div><dt>왜 하나요</dt><dd>{intro.why}</dd></div>
+              <div><dt>무엇이 되나요</dt><dd className="srFlow"><span>{intro.from}</span><Icon name="chevron-right" size={16} /><b>{intro.to}</b></dd></div>
+            </dl>
+            <details><summary>{intro.more[0]}<Icon name="chevron-down" size={16} /></summary><p>{intro.more[1]}</p></details>
+          </div>
           <h2 id="sr-list">{topics ? '어떤 주제부터 볼까요?' : '어떤 단계부터 볼까요?'}</h2>
-          <ol data-cards={topics ? '' : undefined}>
+          <ol data-path="">
             {rows.map((r, i) => (
-              <li key={r.id} data-next={(topics && going && i === to && next >= 0) || undefined}>
+              <li key={r.id} data-next={(i === to && next >= 0) || undefined} data-past={r.done || undefined}>
                 <button type="button" onClick={() => go(i)}>
                   <img src={`study/${id}-${r.id}.jpg`} alt="" width={96} height={60} />
                   <i>{i + 1}</i>

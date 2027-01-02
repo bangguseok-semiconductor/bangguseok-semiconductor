@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type WheelEvent } from 'react'
 import { Icon } from './Icon'
+import { Basics } from './Basics'
 import { catalog, didLine, findLessons, lineCards, type CatalogId } from './catalog'
 import { fabLessons, fabLessonIds, isFabLesson, type FabLessonId } from './fabscope/fabLessons'
 import { progressOf, type Progress } from './fabscope/study/progress'
@@ -17,6 +18,7 @@ export function StudyHome({ profile, menu, start, onOpen, onWorkspace }: { profi
     [query, setQuery] = useState(''),
     [finding, setFinding] = useState(false),
     [picked, pick] = useState<CatalogId>(start),
+    [basic, setBasic] = useState(false),
     input = useRef<HTMLInputElement>(null)
   const [all] = useState(() => Object.fromEntries(fabLessonIds.map((id) => [id, progressOf(id, stagesOf(id))])) as Record<FabLessonId, Progress>)
   const q = query.trim(),
@@ -71,7 +73,14 @@ export function StudyHome({ profile, menu, start, onOpen, onWorkspace }: { profi
               <Icon name="search" size={20} />
             </button>
           )}
+          {!finding && tab === 'process' && (
+            <button type="button" className="srNew" onClick={() => setBasic(true)}>
+              <Icon name="book-open" size={18} />
+              반도체가 처음이라면
+            </button>
+          )}
         </div>
+        {basic && <Basics close={() => setBasic(false)} />}
         <p className="sr-only" role="status">
           {found ? `검색 결과 ${found.length}개` : ''}
         </p>

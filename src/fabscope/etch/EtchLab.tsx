@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react'
 import { amount, base, dial, etch, film as wafer, filmOf, num, gas0, glow, moves, results, trench, windowOf, type Flaw, type Gas, type Knob, type Knobs } from './model.ts'
+import type { Cut as Cut3 } from './cut3d.ts'
 import type { EtchFig } from './quiz.ts'
 import { cases, checks, example, flaws, knobs, units, oxygen, undercut, sample, sources, steps, tools, whyMeasure, wrap, type Card, type Cause, type Chain, type Fact, type Fixed, type Tool } from './course.ts'
 /* 식각 주제별 학습에서 쓰는 화면 조각들. 어떤 순서로 나오는지는 topics.tsx가 정하고, 다음·이전 단추는 바깥 틀(study)이 그려요 */
@@ -62,6 +63,30 @@ export const looks = {
   plain: { bg: 'var(--et-bg,#fff)', si: '#96a3b3', ox: '#d5e0eb', mask: '#616d84', edge: 'var(--et-edge,#3f4854)', text: 'var(--et-text,#5b636e)' },
   sem: { bg: '#15181c', si: '#5a6068', ox: '#383d44', mask: '#7a8089', edge: '#eef1f4', text: '#ffffffb8' },
 }
+/* 3D로 그린 단면 위에 글씨와 선을 얹어요. 3D를 못 쓰거나 아직 불러오는 중이면 아래의 평면 그림이 나와요 */
+let cutter: typeof import('./cut3d.ts') | null = null
+export function useCut(spec: Cut3 | null) {
+  const el = useRef<HTMLCanvasElement>(null),
+    [ok, set] = useState(!!cutter),
+    want = !!spec
+  useEffect(() => {
+    if (!want || cutter) return
+    let on = true
+    import('./cut3d.ts').then((m) => { cutter = m; if (on) set(true) }).catch(() => {})
+    return () => { on = false }
+  }, [want])
+  useEffect(() => {
+    const c = el.current
+    if (!c || !spec || !cutter) return
+    const w = Math.round(Math.min(1400, Math.max(480, c.clientWidth * Math.min(2, devicePixelRatio || 1)))),
+      h = Math.round((w * spec.view[3]) / spec.view[2])
+    if (c.width !== w || c.height !== h) Object.assign(c, { width: w, height: h })
+    if (!cutter.paintCut(c, spec)) { cutter = null; set(false) }
+  })
+  return [el, ok && want] as const
+}
+/** 그림 위의 이름. 어떤 재료 위에서도 읽히게 어두운 테두리를 둘러요 */
+export const Name = (p: React.SVGProps<SVGTextElement>) => <text {...p} fill="#fff" stroke="#14181d" strokeWidth="3.5" strokeOpacity=".82" strokeLinejoin="round" paintOrder="stroke" fontWeight="600" />
 /* 재료 질감: 앞면은 위에서 빛을 받고, 구멍 안쪽은 둥근 뒷벽이 보여요 */
 export const Skin = ({ id }: { id: string }) => {
   const g = (n: string, c: string[], flat = false) => (
@@ -109,8 +134,14 @@ export function Section({ k, fine = 1, worn = 0, ghost = false, mark, sem = fals
   /* 이온이 닿는 자리를 화살표로 가리킬 때는 동그라미를 그리지 않아요 */
   const marks = path ? [] : [mark ?? []].flat().filter((m) => c.flaws.includes(m))
   const tilt = 3 + Math.max(0, v.p) * 7
-  return (
+  const view: Cut3['view'] = crop ? [0, 22, 384, 262] : [0, 0, 600, 352],
+    [el, real] = useCut(
+      sem ? null : { view, mask: TOP - h, top: TOP, base: TOP + DEEP, low: TOP + DEEP + 52, back: 62, facet: [cx, cy], coat: film ? { t: coat, kind: 'film' } : undefined, holes: holes.map(([x, half, d]) => ({ x, r: (y) => wall(c, half, (y - TOP) / DEEP), end: TOP + d * DEEP })) },
+    )
+  const drawing = (
     <svg className="etSvg" viewBox={crop ? '0 22 384 262' : '0 0 600 352'} role="img" aria-label={label ?? `식각 단면. ${c.flaws.length ? c.flaws.map(nameOf).join(', ') : '불량 없음'}`}>
+      {!real && (
+        <>
       {!sem && <Skin id={id} />}
       <rect width="600" height="352" fill={p.bg} />
       {!sem && <rect width="600" height="64" fill={`url(#${id}pl)`} />}
@@ -129,7 +160,16 @@ export function Section({ k, fine = 1, worn = 0, ghost = false, mark, sem = fals
       {[[0, 112 - 44], [112 + 44, 268 - thin], [268 + thin, 468 - 44], [468 + 44, 600]].map(([a, b], i) => (
         <path key={i} d={`M${a},${TOP}${a ? `L${a},${TOP - h + cy}L${a + cx},${TOP - h}` : `L0,${TOP - h}`}${b < 600 ? `L${b - cx},${TOP - h}L${b},${TOP - h + cy}` : `L600,${TOP - h}`}L${b},${TOP}Z`} fill={sem ? p.mask : `url(#${id}pr)`} />
       ))}
-      {holes.map(([x, half, d, g], i) => (
+        </>
+      )}
+      {real &&
+        holes.map(([x, half, d, g], i) => (
+          <g key={i} fill="none" strokeLinejoin="round">
+            <path d={hole(c, x, half, d).replace('Z', '')} stroke="#0d1218" strokeOpacity=".5" strokeWidth="1.25" />
+            {ghost && <path d={hole(z, x, half, g).replace('Z', '')} stroke="#fff" strokeWidth="2" strokeDasharray="5 5" />}
+          </g>
+        ))}
+      {!real && holes.map(([x, half, d, g], i) => (
         <g key={i}>
           <path d={hole(c, x, half, d)} fill={sem ? p.bg : `url(#${id}oxIn)`} stroke={sem ? p.edge : '#46505d'} strokeWidth={sem ? 2.5 : 1.75} strokeLinejoin="round" />
           {!sem && (
@@ -162,7 +202,7 @@ export function Section({ k, fine = 1, worn = 0, ghost = false, mark, sem = fals
               y1 = 10,
               y2 = y1 + Math.cos(a) * len
             return (
-              <g key={d + x} stroke={p.edge} strokeWidth="1.5" strokeLinecap="round" fill="none">
+              <g key={d + x} stroke={p.edge} strokeWidth={real ? 2 : 1.5} strokeLinecap="round" fill="none">
                 <path d={`M${x + d},${y1}L${x2},${y2}`} />
                 <path d={`M${x2 - 4},${y2 - 5}L${x2},${y2}L${x2 + 4},${y2 - 5}`} />
               </g>
@@ -184,6 +224,21 @@ export function Section({ k, fine = 1, worn = 0, ghost = false, mark, sem = fals
           })()}
         </g>
       )}
+      {real ? (
+        <g fontSize="15">
+          {h > 15 && <Name x="592" y={TOP - h / 2 + 5} textAnchor="end">감광막</Name>}
+          <Name x="592" y={TOP + DEEP / 2 + 4} textAnchor="end">산화막</Name>
+          <Name x="592" y={TOP + DEEP + 32} textAnchor="end">실리콘</Name>
+          <text x={path === 'mask' ? 178 : 168} y="26" fill={p.text} fontWeight="600">이온</text>
+          {film && (
+            <>
+              <Name x="360" y={TOP + 38} textAnchor="middle">보호막</Name>
+              <Name x="360" y={TOP + 60} textAnchor="middle">{v.o > 0.5 ? '얇음' : v.o < -0.5 ? '두꺼움' : '적당'}</Name>
+              <path d={`M392 ${TOP + 34}H${468 - wall(c, 44, 0.2) + Math.min(3, coat / 2)}`} stroke="#fff" strokeWidth="2" fill="none" />
+            </>
+          )}
+        </g>
+      ) : (
       <g fill={p.text} fontSize="13" fontWeight="500">
         <text x="592" y={TOP - h / 2 + 5} textAnchor="end" fill={sem ? p.text : '#fff'} opacity={h > 18 ? 1 : 0}>감광막</text>
         <text x="592" y={TOP + DEEP / 2 + 4} textAnchor="end" fill={sem ? p.text : '#3a4656'}>산화막</text>
@@ -199,6 +254,7 @@ export function Section({ k, fine = 1, worn = 0, ghost = false, mark, sem = fals
           </>
         )}
       </g>
+      )}
       <g fill={p.text} fontSize="13" textAnchor="middle">
         <text x="112" y="340">큰 구멍</text>
         <text x="268" y="340">작은 구멍</text>
@@ -209,6 +265,7 @@ export function Section({ k, fine = 1, worn = 0, ghost = false, mark, sem = fals
       ))}
     </svg>
   )
+  return sem ? drawing : <div className="etCut"><canvas ref={el} hidden={!real} />{drawing}</div>
 }
 /** 실리콘에 판 홈 셋(ICP). 언더컷은 여기서 배워요 */
 export function Trench({ gas, ghost = false, film = false, mark = false, crop = false, label }: { gas: Partial<Gas>; ghost?: boolean; film?: boolean; mark?: boolean; crop?: boolean; label?: string }) {
@@ -229,15 +286,28 @@ export function Trench({ gas, ghost = false, film = false, mark = false, crop = 
     return 'M' + r.map(([w, y]) => `${(x + w).toFixed(1)},${y.toFixed(1)}`).join('L') + 'L' + [...r].reverse().map(([w, y]) => `${(x - w).toFixed(1)},${y.toFixed(1)}`).join('L') + 'Z'
   }
   const spot = half + c.undercut * 80
-  return (
-    <svg className="etSvg" viewBox={crop ? '24 60 340 236' : '0 0 600 352'} role="img" aria-label={label ?? `실리콘 식각 단면. ${c.flaw ? '감광막 바로 아래가 옆으로 파였어요' : '벽이 곧아요'}`}>
+  const wide = (u: number) => half + u * 160
+  const [el, real] = useCut({ view: crop ? [24, 24, 340, 272] : [0, 0, 600, 352], mask: top - 34, top, base: 312, low: 312, back: 56, bare: true, coat: film ? { t: c.film, kind: 'film' } : undefined, holes: xs.map((x) => ({ x, r: (y) => half + (wide(c.undercut) - half) * Math.sqrt(Math.max(0, 1 - (Math.max(0, Math.min(1, (y - top) / deep)) * 0.98) ** 2.6)), end: top + deep })) })
+  const drawing = (
+    <svg className="etSvg" viewBox={crop ? '24 24 340 272' : '0 0 600 352'} role="img" aria-label={label ?? `실리콘 식각 단면. ${c.flaw ? '감광막 바로 아래가 옆으로 파였어요' : '벽이 곧아요'}`}>
+      {!real && (
+        <>
       <Skin id={id} />
       <rect width="600" height="352" fill={p.bg} />
       <rect width="600" height="56" fill={`url(#${id}pl)`} />
       <rect x="0" y={top} width="600" height="216" fill={`url(#${id}si)`} />
       <rect x="0" y={top - 47} width="600" height="13.5" fill="#98a4b8" />
       {xs.map((x) => <rect key={x} x={x - half} y={top - 47} width={half * 2} height="49" fill={`url(#${id}prIn)`} />)}
-      {xs.map((x, i) => (
+        </>
+      )}
+      {real &&
+        xs.map((x) => (
+          <g key={x} fill="none">
+            <path d={cut(x, c.undercut).replace('Z', '')} stroke="#0d1218" strokeOpacity=".5" strokeWidth="1.25" />
+            {ghost && <path d={cut(x, trench(gas0).undercut).replace('Z', '')} stroke="#fff" strokeWidth="2" strokeDasharray="5 5" />}
+          </g>
+        ))}
+      {!real && xs.map((x, i) => (
         <g key={x}>
           <path d={cut(x, c.undercut)} fill={`url(#${id}siIn)`} stroke="#39424d" strokeWidth="1.75" strokeLinejoin="round" />
           {film && (
@@ -252,7 +322,7 @@ export function Trench({ gas, ghost = false, film = false, mark = false, crop = 
           {ghost && <path d={cut(x, trench(gas0).undercut)} fill="none" stroke={p.text} strokeWidth="1.25" strokeDasharray="3 4" opacity=".75" />}
         </g>
       ))}
-      {[[0, xs[0] - half], [xs[0] + half, xs[1] - half], [xs[1] + half, xs[2] - half], [xs[2] + half, 600]].map(([a, b]) => (
+      {!real && [[0, xs[0] - half], [xs[0] + half, xs[1] - half], [xs[1] + half, xs[2] - half], [xs[2] + half, 600]].map(([a, b]) => (
         <rect key={a} x={a} y={top - 34} width={b - a} height="34" fill={`url(#${id}pr)`} />
       ))}
       {xs.map((x) =>
@@ -263,6 +333,20 @@ export function Trench({ gas, ghost = false, film = false, mark = false, crop = 
           return <path key={x + d} d={`M${x + d},12L${x2},${y2}M${x2 - 4},${y2 - 5}L${x2},${y2}L${x2 + 4},${y2 - 5}`} stroke={p.edge} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" fill="none" />
         }),
       )}
+      {real ? (
+        <g fontSize="15">
+          <Name x="592" y={top - 12} textAnchor="end">감광막</Name>
+          <Name x="592" y={top + 204} textAnchor="end">실리콘</Name>
+          <text x="176" y="26" fill={p.text} fontWeight="600">이온</text>
+          {film && (
+            <>
+              <Name x="292" y={top + 96} textAnchor="middle">보호막</Name>
+              <Name x="292" y={top + 118} textAnchor="middle">{v.o < -0.5 ? '얇음' : '적당'}</Name>
+            </>
+          )}
+          <text x="300" y="340" textAnchor="middle" fill={p.text}>나란히 판 구멍 세 개</text>
+        </g>
+      ) : (
       <g fill={p.text} fontSize="13" fontWeight="500">
         <text x="592" y={top - 12} textAnchor="end" fill="#fff">감광막</text>
         <text x="592" y={top + 204} textAnchor="end" fill="#1d2229">실리콘</text>
@@ -275,9 +359,11 @@ export function Trench({ gas, ghost = false, film = false, mark = false, crop = 
         )}
         <text x="300" y="340" textAnchor="middle" fontWeight="400">나란히 판 홈 세 개</text>
       </g>
+      )}
       {mark && c.flaw && <ellipse cx={xs[0] + spot} cy={top + 14} rx="28" ry="24" fill="none" stroke="var(--c-accent)" strokeWidth="2.5" />}
     </svg>
   )
+  return <div className="etCut"><canvas ref={el} hidden={!real} />{drawing}</div>
 }
 /** OES: 시간에 따른 빛의 세기. 식각을 멈춘 곳까지만 그려요 */
 export function Oes({ k, fine = 1, worn = 0 }: { k: Knobs; fine?: number; worn?: number }) {

@@ -149,3 +149,7 @@
 /* 어두운 모드: 회색 단계를 뒤집으면 나머지 색이 따라와요. 라인(섀도 루트)에는 닿지 않아요 */
 :root[data-dark] :is(.fab-lab,.etLab){color-scheme:dark;--gray-0:#181c21;--gray-50:#21252b;--gray-100:#2d323a;--gray-200:#353b44;--gray-300:#4e555e;--gray-400:#666d76;--gray-500:#8c929b;--gray-600:#aab0b7;--gray-700:#cfd3d8;--gray-925:#eceef0;--orange-50:#3a2615;--c-accent-strong:var(--orange-500);--et-card:#181c21;--et-bg:#1b2026;--et-edge:#e3e6e9;--et-text:#aab0b7}
 :root[data-dark] .fab-lab .etLab .etOrder span,:root[data-dark] .etLab{--c-accent-strong:var(--orange-500)}
+
+/* 3D 단면: 그림판 위에 글씨와 선(svg)을 겹쳐요 */
+.etCut{position:relative;display:block;width:100%;overflow:hidden;border-radius:inherit;background:linear-gradient(color-mix(in srgb,#8f78de 34%,var(--et-bg,#fff)),var(--et-bg,#fff) 30%)}.etCut[data-sky=off]{background:var(--et-bg,#fff)}.etCut canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.etCut canvas[hidden]{display:none}.etCut .etSvg{position:relative}
+.mission-pic .etCut{grid-column:1/-1;order:-1;border-radius:8px}.etPick .etCut,.etWhen .etCut{margin-bottom:4px;border-radius:8px}

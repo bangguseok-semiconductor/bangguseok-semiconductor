@@ -68,3 +68,7 @@
 @media(max-width:700px){.lh-c{flex-direction:column;gap:20px}.lh button{top:calc(44% + 136px)}.lh .lh-e,.lh .lh-b{display:none}.lh .lh-d{bottom:auto;top:calc(44% + 200px);left:0;right:0;text-align:center}.lh-d::after{display:none}}
 .lh>p{margin:0 -12px;padding:4px 12px;border-radius:8px;background:#161a1f}
 @media(max-width:700px){.lh>.lh-d{margin:0;background:none}}
+
+/* 보는 위치 */
+.gown-eye{position:absolute;z-index:5;left:50%;top:12px;display:flex;padding:4px;transform:translateX(-50%);border-radius:12px;background:#fff;box-shadow:0 0 0 1px #161a1f14,0 4px 12px #161a1f1f}.gown-eye button{height:36px;padding:0 16px;border:0;border-radius:8px;background:none;color:#4e555e;font:500 14px/20px var(--font-sans);white-space:nowrap;cursor:pointer}.gown-eye button:hover{color:#161a1f}.gown-eye button[aria-pressed=true]{background:#161a1f;color:#fff;font-weight:600}
+@media(max-width:1000px){.gown-eye{top:68px}}

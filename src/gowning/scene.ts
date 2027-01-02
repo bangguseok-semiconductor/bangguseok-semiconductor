@@ -134,6 +134,8 @@ export class GownScene{
   const add=(g:THREE.BufferGeometry,m:THREE.Material,mirrorOnly:boolean,shade:boolean)=>{const me=new THREE.SkinnedMesh(g,m);me.bindMode=THREE.DetachedBindMode;me.bind(this.skel,new THREE.Matrix4());me.frustumCulled=false;me.castShadow=shade;me.receiveShadow=true;if(mirrorOnly)me.layers.set(1);me.layers.enable(2);this.avatar.add(me);this.bodyMeshes.push(me);return me};
   for(const [name,texName] of p.json.groups as [string,string,number][]){
    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p.vec(name+'.pos'),3));g.setAttribute('uv',new THREE.BufferAttribute(p.vec(name+'.uv'),2));g.setAttribute('normal',at(name+'.nor',3,true));g.setAttribute('skinIndex',at(name+'.si',4));g.setAttribute('skinWeight',weights(p.raw(name+'.sw'),p.raw(name+'.si'),this.half));g.setAttribute('aShr',at(name+'.shr',3,true));g.setAttribute('aPart',at(name+'.part',4));g.setIndex(new THREE.BufferAttribute(p.raw(name+'.idx'),1));
+   /* 옷깃 속 목덜미: 고개를 숙이면 뒤로 튀어나와서 안쪽으로 조금 넣어 둬요 */
+   if(name==='head'){const v=g.getAttribute('position'),c=rest[(p.json.bones as string[]).indexOf('Neck')];for(let i=0;i<v.count;i++){const y=v.getY(i),z=v.getZ(i);if(z<c[2])v.setZ(i,c[2]+(z-c[2])*(1-.42*(1-smooth(c[1]-.02,c[1]+.075,y))))}}
    /* 소매 속에 있는 팔은 소매보다 뒤에 그려서 뚫고 나오지 않게 */
    if(name==='arm'){const v=g.getAttribute('position'),J=p.json.bones as string[],k=new Float32Array(v.count*2);for(const S of['L','R']){const a=rest[J.indexOf(S+' UpperArm')],b=rest[J.indexOf(S+' Forearm')],d=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],q=d[0]**2+d[1]**2+d[2]**2;for(let i=0;i<v.count;i++)if(v.getX(i)*a[0]>0){const t=((v.getX(i)-a[0])*d[0]+(v.getY(i)-a[1])*d[1]+(v.getZ(i)-a[2])*d[2])/q;k[i*2]=1-smooth(.46,.53,t);const h=rest[J.indexOf(S+' Hand')],dx=v.getX(i)-h[0],dy=v.getY(i)-h[1],dz=v.getZ(i)-h[2],e=[h[0]-b[0],h[1]-b[1],h[2]-b[2]],el=Math.hypot(e[0],e[1],e[2]);k[i*2+1]=smooth(.035,.075,-(dx*e[0]+dy*e[1]+dz*e[2])/el)*(1-k[i*2])}}g.setAttribute('aIn',new THREE.BufferAttribute(k,2))}
    const skin=name==='head'||name==='arm',m=new THREE.MeshStandardMaterial(name==='lash'?{color:0x0d0a09,roughness:.9,side:THREE.DoubleSide}:{map:t[texName],normalMap:t[texName+'_n']??null,roughness:name==='eye'?.12:name==='arm'?.54:name==='head'?.48:.82,envMapIntensity:name==='body'?.8:.72});
@@ -336,7 +338,7 @@ export class GownScene{
  }
  private draw(){
   const P=this.playing,c=this.close;
-  if(c&&P?.i===4&&this.stage==='gown'){const t=P.t-GLOVE.in,k=smooth(-.24,.16,t)*(1-smooth(CLIP-.20,CLIP+.22,t));
+  if(c&&P?.i===4&&this.stage==='gown'&&this.out<.5){const t=P.t-GLOVE.in,k=smooth(-.24,.16,t)*(1-smooth(CLIP-.20,CLIP+.22,t));
    c.sync(clamp(t,0,CLIP-.02),this.run&&!this.held&&!this.paused&&t>=0&&t<CLIP-.05,this.speed);
    if(k>.001){c.render(this.renderer,this.scene,this.cam,k,clamp(t/CLIP,0,1),this.zoom);return}}
   else c?.sync(0,false,1);
@@ -378,6 +380,20 @@ export class GownScene{
   const d=Math.hypot(this.at.x,this.at.z),v=Math.min(d,dt*(this.reduced?99:Math.max(1.4,d*2.6)));if(d>1e-4){this.at.x-=this.at.x/d*v;this.at.z-=this.at.z/d*v}this.pace(v,d>1.4);this.walkAmt+=((d>.05?1:0)-this.walkAmt)*Math.min(1,dt*9);this.body3+=wrap(-this.body3)*Math.min(1,dt*7);
   if(d<.02&&Math.abs(wrap(this.body3))<.04){this.at.set(0,0,0);this.body3=0;this.home=true}
  }
+ /* 갱의실 시점: 1인칭 · 뒤에서 · 앞에서. 밖에서 볼 때 끌면 몸을 가운데 두고 돌아요 */
+ view:'first'|'third'|'front'='first';private out=0;private spot=new THREE.Vector3(0,1.5,-1.6);private gaze=new THREE.Vector3(0,1.1,0);
+ setView(v:'first'|'third'|'front'){if(this.view===v)return;this.view=v;this.look.x=this.look.y=this.look.tx=this.look.ty=0}
+ private outside(dt:number){
+  const on=this.stage==='gown'&&this.view!=='first';this.out+=((on?1:0)-this.out)*(this.reduced?1:1-Math.exp(-dt*6));if(this.stage!=='gown')this.out=0;
+  /* 머리와 모자는 거울 속에만 그려요. 밖에서 볼 때는 같이 그려요 */
+  if(this.out>.4)this.cam.layers.enable(1);else this.cam.layers.disable(1);
+  if(this.out<.004)return;
+  const back=this.view==='third',a=this.body3+(back?Math.PI-.32:.0)-this.look.x,tall=this.cam.aspect<1,d=back?(tall?1.72:1.5):(tall?1.8:1.62),y=clamp((back?1.72:1.32)-this.look.y*1.1,.35,2.15);
+  const to=new THREE.Vector3(clamp(this.at.x+Math.sin(a)*d,-2,2),y,clamp(this.at.z+Math.cos(a)*d,-1.8,1.84)),see=new THREE.Vector3(this.at.x+(back?Math.sin(this.body3)*.35:0),back?1.2:1.12,this.at.z+(back?Math.cos(this.body3)*.35:0)),k=this.reduced?1:1-Math.exp(-dt*9);
+  this.spot.lerp(to,k);this.gaze.lerp(see,k);
+  const u=smooth(0,1,this.out),dir=new THREE.Vector3();this.cam.getWorldDirection(dir);const p=this.cam.position.clone().lerp(this.spot,u),g=this.cam.position.clone().addScaledVector(dir,1.5).lerp(this.gaze,u);this.cam.position.copy(p);this.cam.lookAt(g);
+  const fov=THREE.MathUtils.lerp(this.cam.fov,tall?72:back?62:67,u)/Math.max(1,1+(this.zoom-1)*u);this.cam.fov=fov;this.cam.updateProjectionMatrix();
+ }
  private camera(dt:number){
   /* 입는 부위로 다가갔다가 빠져나오기 + 직접 확대 */
   {const P=this.playing;let n=0,a=0;if(P&&this.stage==='gown'&&!this.reduced){const it=ITEMS[P.i],L=this.lens[P.i],e=it==='glove'?.45:.9,w=smooth(0,e,P.t)*(1-smooth(L-Math.min(.8,e+.1),L,P.t));n=NEAR[it][0]*w;a=w;this.aim=NEAR[it][1]}
@@ -411,6 +427,7 @@ export class GownScene{
   else{const t=this.stageT,c=smooth(0,2.1,t);this.avatar.visible=false;yaw=-Math.PI/2;pitch=0;goal.set(-2.82-c*1.98,EYE+Math.sin(t*9.2)*.010*(c>0&&c<1?1:0),DOOR_Z);rate=1-Math.exp(-dt*14);if(t>1.9&&this.hooks.lineReady?.()!==false&&!this.sent){this.sent=true;this.hooks.onArrive()}}
   if(this.stage!=='toLine'&&this.stage!=='express')this.sent=false;this.eye.lerp(goal,rate);if(this.stage==='toAir'||this.stage==='express'||this.stage==='back'){this.dirY=yaw;this.dirP=pitch}else if(!(this.stage==='gown'&&!this.playing&&!this.facing)){this.dirY+=wrap(yaw-this.dirY)*damp;this.dirP+=(pitch-this.dirP)*damp}
   const y=this.dirY+L.x,p=clamp(this.dirP+L.y,-1.3,1.1);this.cam.position.copy(this.eye);this.cam.lookAt(this.eye.x+Math.sin(y)*Math.cos(p),this.eye.y+Math.sin(p),this.eye.z+Math.cos(y)*Math.cos(p));
+  this.outside(dt);
   this.sun.position.set(this.avatar.position.x+1.1,3.4,this.avatar.position.z+1.5);this.sun.target.position.set(this.avatar.position.x,.9,this.avatar.position.z);
  }
  private fx(dt:number){

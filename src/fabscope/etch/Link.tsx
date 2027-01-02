@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Facts, Figure, looks, Skin, useEased, useTop } from './EtchLab.tsx'
+import { Facts, Figure, looks, Name, Skin, useCut, useEased, useTop } from './EtchLab.tsx'
 import { scenes, shapeOf, width, type Scene, type Stage } from './link.ts'
 /* 앞뒤 공정의 단면 그림. 포토부터 금속 배선까지 같은 구멍 두 개가 이어서 바뀌어요 */
 const TOP = 132,
@@ -17,8 +17,16 @@ export function FlowCut({ stage, label }: { stage: Stage; label: string }) {
     h = v.half,
     dirty = v.flaw
   const gap = (x: number) => `M${x - h},${TOP - 1}V${low - 4}Q${x - h},${low} ${x - h + 4},${low}H${x + h - 4}Q${x + h},${low} ${x + h},${low - 4}V${TOP - 1}`
-  return (
+  const [el, real] = useCut({
+    view: [0, 0, 600, 352], mask: TOP - v.mask, top: TOP, base: TOP + DEEP, low: 324, back: 96, pads: 78,
+    coat: v.crumb > 0.02 ? { t: 8 * v.crumb, kind: 'crumb' } : undefined, metal: v.metal, over: 26 * v.over, wire: 34 * v.wire,
+    gap: dirty > 0.05 ? { x: XS[1] + 4, y: low - 54, rx: 15 * dirty, ry: 34 * dirty } : undefined,
+    holes: XS.map((x) => ({ x, r: () => h, end: low })),
+  })
+  const drawing = (
     <svg className="etSvg" viewBox="0 0 600 352" role="img" aria-label={label}>
+      {!real && (
+        <>
       <rect width="600" height="352" fill={p.bg} />
       <Skin id="lks" />
       <rect y={TOP + DEEP} width="600" height={352 - TOP - DEEP} fill="url(#lkssi)" />
@@ -65,38 +73,42 @@ export function FlowCut({ stage, label }: { stage: Stage; label: string }) {
       {v.over > 0.01 && <rect y={TOP - 26 * v.over} width="600" height={26 * v.over + 1} fill={METAL} />}
       {v.wire > 0.01 && XS.map((x) => <rect key={x} x={x - 88} y={TOP - 34} width="176" height="34" rx="2" fill={METAL} opacity={v.wire} />)}
       {v.wire > 0.01 && <path d={`M0 ${TOP}H600`} stroke={p.edge} strokeWidth="1" opacity=".3" />}
+        </>
+      )}
       {/* 이어진 길: 위쪽 배선 → 금속 → 아래쪽 회로 */}
       {stage === 'joined' && (
         <g className="etPath" fill="none" stroke="var(--c-accent)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" opacity={v.wire}>
           {XS.map((x) => (
-            <path key={x} d={`M${x - 64} ${TOP - 17}H${x}V${TOP + DEEP + 14}M${x - 7} ${TOP + DEEP + 6}L${x} ${TOP + DEEP + 14}L${x + 7} ${TOP + DEEP + 6}`} />
+            <path key={x} d={`M${x - 64} ${TOP - 17}H${x}V${TOP + DEEP - 2}M${x - 7} ${TOP + DEEP - 10}L${x} ${TOP + DEEP - 2}L${x + 7} ${TOP + DEEP - 10}`} />
           ))}
         </g>
       )}
-      <g fill={p.text} fontSize="14" fontWeight="500">
+      <g fill={p.text} fontSize="15" fontWeight="500">
         {stage === 'photo' && <Size x={XS[0]} half={shapeOf.photo.half} y={TOP - 14} name="ADI" nm={width.adi} up={TOP - 86} />}
         {stage === 'etched' && (
           <>
-            <path d={[-1, 1].map((e) => `M${XS[0] + e * shapeOf.photo.half} ${TOP - 30}V${TOP + 70}`).join('')} stroke={p.edge} strokeWidth="1.5" strokeDasharray="4 4" />
+            <path d={[-1, 1].map((e) => `M${XS[0] + e * shapeOf.photo.half} ${TOP - 30}V${TOP + 70}`).join('')} stroke="#fff" strokeWidth="2" strokeDasharray="5 5" />
             <Size x={XS[0]} half={shapeOf.etched.half} y={TOP + 12} name="AEI" nm={width.aei} up={TOP - 48} />
           </>
         )}
-        {v.mask > 20 && <text x="300" y={TOP - v.mask / 2 + 5} textAnchor="middle" fill="#fff">감광막</text>}
-        {stage !== 'joined' && v.over > 0.5 && <text x="300" y={TOP - 8} textAnchor="middle" fill="#fff">금속</text>}
-        {stage === 'joined' && <text x={XS[1] + 82} y={TOP - 12} textAnchor="end" fill="#fff">위쪽 배선</text>}
-        <text x="300" y={TOP + DEEP / 2 + 5} textAnchor="middle">산화막</text>
-        <text x="300" y={TOP + DEEP + 20} textAnchor="middle" fill="#3a414a">실리콘</text>
+        {v.mask > 20 && <Name x="300" y={TOP - v.mask / 2 + 5} textAnchor="middle">감광막</Name>}
+        {stage !== 'joined' && v.over > 0.5 && <Name x="300" y={TOP - 8} textAnchor="middle">금속</Name>}
+        {stage === 'joined' && <Name x={XS[1] + 82} y={TOP - 12} textAnchor="end">위쪽 배선</Name>}
+        <Name x="300" y={TOP + DEEP / 2 + 5} textAnchor="middle">산화막</Name>
+        <Name x="300" y={TOP + DEEP + 32} textAnchor="middle">실리콘</Name>
         {stage === 'bare' && (
           <>
-            <text x={XS[0]} y={TOP - 20} textAnchor="middle" fill={p.edge} fontWeight="600">찌꺼기</text>
-            <path d={`M${XS[0]} ${TOP - 12}V${low - 20}M${XS[0] - 5} ${low - 27}L${XS[0]} ${low - 20}L${XS[0] + 5} ${low - 27}`} fill="none" stroke={p.edge} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            <Name x={XS[0]} y={TOP - 20} textAnchor="middle">찌꺼기</Name>
+            <path d={`M${XS[0]} ${TOP - 12}V${low - 20}M${XS[0] - 5} ${low - 27}L${XS[0]} ${low - 20}L${XS[0] + 5} ${low - 27}`} fill="none" stroke="#fff" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" />
           </>
         )}
-        {(stage === 'dirty' ? ['바닥이 막혔어요', '속이 비었어요'] : ['아래쪽 회로', '아래쪽 회로']).map((t, i) => (
-          <text key={i} x={XS[i]} y="334" textAnchor="middle" fill={stage === 'dirty' ? p.edge : p.text} fontWeight={stage === 'dirty' ? 600 : 500}>
-            {t}
-          </text>
+        {XS.map((x) => (
+          <Name key={x} x={x} y={TOP + DEEP + 21} textAnchor="middle">아래쪽 회로</Name>
         ))}
+        {stage === 'dirty' &&
+          ['바닥이 막혔어요', '속이 비었어요'].map((t, i) => (
+            <text key={t} x={XS[i]} y="343" textAnchor="middle" fill={p.edge} fontWeight="600">{t}</text>
+          ))}
       </g>
       {stage === 'dirty' && v.flaw > 0.9 && (
         <g fill="none" stroke="var(--c-accent)" strokeWidth="2.5">
@@ -106,14 +118,16 @@ export function FlowCut({ stage, label }: { stage: Stage; label: string }) {
       )}
     </svg>
   )
+  return <div className="etCut" data-sky="off"><canvas ref={el} hidden={!real} />{drawing}</div>
 }
 /* 폭을 재는 자. 숫자는 위쪽에 적어요 */
 const Size = ({ x, half, y, name, nm, up }: { x: number; half: number; y: number; name: string; nm: number; up: number }) => (
   <>
-    <path d={`M${x - half} ${y}H${x + half}M${x - half} ${y - 7}v14M${x + half} ${y - 7}v14`} stroke="var(--c-accent)" strokeWidth="2.5" fill="none" />
-    <text x={x} y={up} textAnchor="middle" fill={p.edge} fontWeight="600">
+    <path d={`M${x - half} ${y}H${x + half}M${x - half} ${y - 7}v14M${x + half} ${y - 7}v14`} stroke="#14181d" strokeOpacity=".7" strokeWidth="6" strokeLinecap="round" fill="none" />
+    <path d={`M${x - half} ${y}H${x + half}M${x - half} ${y - 7}v14M${x + half} ${y - 7}v14`} stroke="#fff" strokeWidth="2.5" fill="none" />
+    <Name x={x} y={up} textAnchor="middle">
       {name} {nm} nm
-    </text>
+    </Name>
   </>
 )
 export function Link({ id }: { id: keyof typeof scenes }) {

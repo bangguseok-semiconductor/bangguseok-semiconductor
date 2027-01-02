@@ -244,11 +244,12 @@ export function make(v: View): Model {
     cy(x, y + 0.32, z, 0.09, 0.13, brass)
   }
   function foup(x: number, y: number, z: number) {
-    b(x, y, z, 0.6, 0.52, 0.55, 0x335573)
-    for (const s of [-1, 1]) b(x + s * 0.28, y, z, 0.068, 0.45, 0.57, 0x4e87af)
-    b(x, y + 0.27, z, 0.43, 0.04, 0.39, dark)
-    b(x, y + 0.325, z, 0.23, 0.08, 0.25, amber)
-    for (let i = 0; i < 5; i++) b(x, y - 0.17 + 0.08 * i, z + 0.28, 0.46, 0.018, 0.015, 0x71c7f0)
+    b(x, y, z, 0.58, 0.5, 0.52, 0x8a5212)
+    for (const s of [-1, 1]) for (const t of [-1, 1]) cy(x + s * 0.28, y, z + t * 0.25, 0.035, 0.5, 0xe39a35)
+    b(x, y - 0.255, z, 0.62, 0.05, 0.56, black)
+    b(x, y + 0.26, z, 0.5, 0.05, 0.44, black)
+    b(x, y + 0.325, z, 0.3, 0.04, 0.28, dark)
+    for (let i = 0; i < 6; i++) b(x, y - 0.17 + 0.065 * i, z + 0.262, 0.44, 0.016, 0.012, 0xe2ad68)
   }
   function chamber(x: number, z: number, r: number, etch = false) {
     b(x, 0.48, z, r * 1.96, 0.78, r * 1.94, silver)
@@ -1597,43 +1598,56 @@ export function make(v: View): Model {
     const transform = new T.Matrix4().makeRotationY(angle).setPosition(x, y, z)
     for (let a = start; a < pieces.length; a++) pieces[a].mat.premultiply(transform)
   }
+  /* 웨이퍼 통(FOUP): 주황빛으로 비치는 몸통, 둥근 모서리, 검은 뚜껑과 손잡이. 안에는 선반에 꽂힌 웨이퍼가 보여요 */
   function pod(x: number, bt: number, z: number) {
-    b(x, bt + 0.038, z, 0.68, 0.076, 0.57, black)
-    b(x, bt + 0.307, z, 0.596, 0.5, 0.535, 0x79531c)
-    for (let i = 0; i < 15; i++) b(x, bt + 0.092 + i * 0.03, z + 0.272, 0.517, 0.009, 0.014, 0xa77837)
-    for (const s of [-1, 1]) {
-      b(x + s * 0.304, bt + 0.3, z, 0.027, 0.474, 0.49, 0xc9842b)
-      b(x + s * 0.332, bt + 0.276, z, 0.054, 0.055, 0.325, grey)
-      for (const t of [-1, 1]) b(x + s * 0.288, bt + 0.309, z + t * 0.25, 0.044, 0.49, 0.045, amber)
+    const S = [-1, 1],
+      mid = bt + 0.307,
+      n = 13,
+      at = (i: number) => bt + 0.105 + i * 0.0335
+    b(x, bt + 0.032, z, 0.66, 0.064, 0.57, black)
+    for (const s of S) b(x + s * 0.2, bt + 0.07, z + 0.27, 0.1, 0.02, 0.05, dark)
+    /* 둥근 모서리 기둥과 위아래 테두리 */
+    for (const s of S) for (const t of S) cy(x + s * 0.276, mid, z + t * 0.244, 0.032, 0.49, v.fp ? 0xe39a35 : 0xf5b543)
+    for (const y of [bt + 0.078, bt + 0.54]) {
+      for (const t of S) b(x, y, z + t * 0.262, 0.55, 0.03, 0.026, v.fp ? 0xe39a35 : 0xf5b543)
+      for (const s of S) b(x + s * 0.295, y, z, 0.026, 0.03, 0.49, v.fp ? 0xe39a35 : 0xf5b543)
     }
-    b(x, bt + 0.555, z, 0.635, 0.063, 0.559, amber)
-    b(x, bt + 0.605, z, 0.2, 0.087, 0.17, steel)
-    b(x, bt + 0.67, z, 0.367, 0.059, 0.32, dark)
-    b(x, bt + 0.302, z - 0.283, 0.566, 0.47, 0.04, grey)
-    for (const s of [-1, 1]) b(x + 0.15 * s, bt + 0.302, z - 0.316, 0.052, 0.098, 0.014, black)
-    b(x, bt + 0.218, z + 0.29, 0.158, 0.088, 0.015, white)
-    for (let i = 0; i < 9; i++)
-      b(x - 0.065 + i * 0.016, bt + 0.218, z + 0.301, i % 3 ? 0.005 : 0.01, 0.057, 0.004, black)
     if (v.fp) {
-      mark(x, bt + 0.218, z + 0.305, 0.154, 0.085, 27)
-      for (const d of [-1, 1]) {
-        for (let j = 0; j < 15; j++) {
-          b(x + d * 0.32, bt + 0.09 + j * 0.03, z + 0.019, 0.008, 0.009, 0.365, 0x95560d)
-        }
-        for (let j = 0; j < 3; j++)
-          b(x + d * 0.321, bt + 0.304, z + (j - 1) * 0.192, 0.012, 0.446, 0.018, 0xab6112)
-        b(x + d * 0.334, bt + 0.277, z, 0.059, 0.096, 0.288, 0x494d50)
-        b(x + d * 0.363, bt + 0.277, z, 0.015, 0.06, 0.226, 0xd6d3c9)
-        b(x + d * 0.172, bt + 0.558, z + 0.018, 0.014, 0.023, 0.536, 0x905609)
+      /* 멀리서 보는 라인: 비쳐 보이는 속을 짙은 바탕과 웨이퍼 테두리로 그려요 */
+      b(x, mid, z, 0.572, 0.46, 0.506, 0x7a470f)
+      for (let i = 0; i < n; i++) {
+        const c = i % 4 === 1 ? 0xf0c48a : 0xc98f4a
+        b(x, at(i), z + 0.252, 0.43, 0.011, 0.012, c)
+        for (const s of S) b(x + s * 0.285, at(i), z, 0.012, 0.011, 0.36, c)
       }
-      for (const side of [-1, 1])
-        for (const y of [0.106, 0.52]) b(x + side * 0.19, bt + y, z + 0.285, 0.053, 0.024, 0.009, 0xf1b64a)
+      for (const s of S) for (const t of S) b(x + s * 0.289, mid, z + t * 0.13, 0.014, 0.43, 0.014, 0xa8641a)
+    } else {
+      for (const s of S) b(x + s * 0.296, mid, z, 0.012, 0.44, 0.46, 0xad6416)
+      b(x, mid, z + 0.262, 0.52, 0.44, 0.012, 0xad6416)
+      b(x, bt + 0.085, z, 0.54, 0.012, 0.48, 0xe49b31)
+      for (let i = 0; i < n; i++) {
+        cy(x, at(i), z - 0.01, 0.226, 0.007, 0x39485c)
+        for (const s of S) b(x + s * 0.262, at(i) - 0.008, z - 0.01, 0.046, 0.007, 0.36, grey)
+      }
     }
-    for (const dir of [-1, 1]) {
-      b(x + 0.267 * dir, bt + 0.283, z + 0.29, 0.036, 0.345, 0.035, dark)
-      b(x + 0.267 * dir, bt + 0.36, z + 0.316, 0.035, 0.093, 0.024, silver)
-      cy(x + 0.26 * dir, bt + 0.512, z + 0.287, 0.021, 0.016, steel, [PI / 2, 0, 0])
+    /* 검은 뚜껑과 천장 운반차가 집는 손잡이 */
+    b(x, bt + 0.562, z, 0.57, 0.022, 0.51, v.fp ? 0xd58a2a : 0xf5b543)
+    b(x, bt + 0.585, z, 0.46, 0.03, 0.4, black)
+    cy(x, bt + 0.622, z, 0.075, 0.05, dark)
+    b(x, bt + 0.66, z, 0.36, 0.03, 0.31, black)
+    for (const s of S) b(x + s * 0.12, bt + 0.68, z, 0.06, 0.012, 0.24, dark)
+    /* 옆 손잡이 */
+    for (const s of S) {
+      for (const t of S) b(x + s * 0.318, bt + 0.3, z + t * 0.13, 0.05, 0.05, 0.04, black)
+      b(x + s * 0.345, bt + 0.3, z, 0.03, 0.06, 0.32, black)
     }
+    /* 장비 쪽 문 */
+    b(x, bt + 0.302, z - 0.283, 0.55, 0.47, 0.04, grey)
+    for (const s of S) b(x + 0.15 * s, bt + 0.302, z - 0.316, 0.052, 0.098, 0.014, black)
+    /* 이름표 */
+    b(x, bt + 0.2, z + 0.275, 0.17, 0.096, 0.012, white)
+    for (let i = 0; i < 9; i++) b(x - 0.065 + i * 0.016, bt + 0.2, z + 0.283, i % 3 ? 0.005 : 0.01, 0.057, 0.004, black)
+    if (v.fp) mark(x, bt + 0.2, z + 0.287, 0.154, 0.085, 27)
   }
   function shuttle(seconds: number) {
     const { x, z, angle, bottom, claw } = carrier(seconds)

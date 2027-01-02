@@ -60,14 +60,27 @@
 .srCard em[data-did]{padding-bottom:0;color:#fff}
 @media(max-width:600px){.srRail[data-loose] li{flex:none}}
 
-/* 주제는 그림이 큰 카드로. 지금 할 주제만 흰 테두리 */
-.srList ol[data-cards]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding:0;border:0;background:none}.srList [data-cards] li+li{margin:0}
-.srList [data-cards] button{display:grid;grid-template-columns:auto minmax(0,1fr);align-content:start;gap:0 8px;height:100%;padding:8px 8px 16px;border-radius:20px;background:var(--glass);box-shadow:inset 0 0 0 1px var(--edge)}.srList [data-cards] button:hover{background:var(--glass);box-shadow:inset 0 0 0 1px #ffffff8c}.srList [data-next] button,.srList [data-next] button:hover{box-shadow:inset 0 0 0 2px #fff}
-.srList [data-cards] img{grid-column:1/-1;width:100%;height:auto;aspect-ratio:16/9;margin-bottom:12px;border-radius:12px}.srList [data-cards] i{width:auto;margin-left:8px;color:#fff;font-size:16px}.srList [data-cards] button>span{padding-right:8px}.srList [data-cards] em{grid-column:2;margin-top:4px}.srList [data-cards] em[data-done]:not([data-again]){color:#ffb877}.srList [data-cards] button>svg{display:none}
-.srMain.srInside:has([data-cards]){grid-template-columns:272px minmax(0,856px)}
-@media(max-width:1100px){.srList ol[data-cards]{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:900px){.srMain.srInside:has([data-cards]){grid-template-columns:minmax(0,640px)}}
-@media(max-width:600px){.srList ol[data-cards]{gap:12px}.srList [data-cards] img{width:100%;height:auto}.srList [data-cards] small{display:none}.srList [data-cards] small[data-again]{display:block}}
+.srMain.srInside{grid-template-columns:304px minmax(0,720px)}
+/* 번호를 선으로 이어 차례가 보이게. 끝낸 번호는 주황, 지금 할 번호는 흰색이에요 */
+.srList [data-path] img{width:112px;height:70px}.srList [data-path] li{position:relative}.srList [data-path] i{position:relative;z-index:1;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#4a515b;box-shadow:inset 0 0 0 1px #ffffff4d;color:#fff;font-size:14px}.srList [data-path] li+li:before{content:'';position:absolute;z-index:0;top:calc(-50% + 12px);left:149px;width:2px;height:calc(100% - 20px);background:#ffffff40;pointer-events:none}
+.srList [data-path] [data-past] i{background:var(--orange-500);box-shadow:none}.srList [data-path] [data-next] i{background:#fff;color:var(--gray-900);box-shadow:none}.srList [data-path] [data-past]+li:before{background:var(--orange-500)}.srList [data-path] [data-next]>button{background:#ffffff14}
+@media(max-width:900px){.srMain.srInside{grid-template-columns:minmax(0,640px)}}
+@media(max-width:600px){.srList [data-path] img{width:72px;height:56px}.srList [data-path] li+li:before{left:105px}}
 :root[data-dark] .srRoom{--glass:#22262ce6;--edge:#ffffff29;background:var(--gray-950)}:root[data-dark] .srRoom .selection-background{filter:brightness(.42)}
-.srList [data-cards] i{align-self:start}
-@media(min-width:1280px){.srMain.srInside:has([data-cards]){grid-template-columns:272px minmax(0,960px);gap:40px}.srList ol[data-cards]{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* 공정의 첫 설명 */
+.srIntro{margin-bottom:32px;padding:24px;border:1px solid var(--edge);border-radius:24px;background:var(--glass)}.srList .srIntro h2{margin:0;font-size:22px;line-height:32px}.srIntro>p{margin-top:8px!important;color:#fff;font-size:16px;line-height:26px}
+.srIntro dl{display:grid;gap:12px;margin:20px 0 0}.srIntro dl>div{display:grid;grid-template-columns:112px minmax(0,1fr);gap:12px}.srIntro dt{color:var(--soft);font-size:14px;line-height:24px}.srIntro dd{margin:0;color:#fff;font-size:15px;line-height:24px}.srFlow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}.srList .srFlow b{display:inline;font-size:15px}
+.srIntro details{margin-top:16px;padding-top:12px;border-top:1px solid #ffffff29}.srIntro summary{display:flex;align-items:center;justify-content:space-between;min-height:32px;color:#fff;font-size:15px;font-weight:600;line-height:24px;cursor:pointer;list-style:none}.srIntro summary::-webkit-details-marker{display:none}.srIntro details[open] summary svg{transform:rotate(180deg)}.srIntro details p{margin-top:4px!important;color:var(--gray-200);font-size:15px;line-height:24px}.srIntro summary:focus-visible{outline:2px solid #fff;outline-offset:4px;border-radius:4px}
+.srMain.srInside{align-items:start}.srMain.srInside>.srCover{position:sticky;top:24px}
+.srNew{display:flex;align-items:center;gap:8px;height:48px;padding:0 16px;border:0;border-radius:16px;background:#ffffff1a;box-shadow:inset 0 0 0 1px #ffffff26;color:#fff;font-size:14px;font-weight:500;white-space:nowrap}.srNew:hover{background:#ffffff2b}
+/* 반도체 기초 다섯 장 */
+.bs{width:min(640px,calc(100vw / var(--z,1) - 32px));max-width:none;max-height:none;margin:auto;padding:0;border:0;border-radius:24px;background:none;color:var(--c-ink);font-family:var(--font-sans);overflow:visible}.bs::backdrop{background:#0e1114b3;backdrop-filter:blur(4px)}.bs>div{position:relative;border-radius:24px;background:var(--c-surface);overflow:hidden;box-shadow:0 30px 80px -24px #000000a6}
+.bsPic{display:grid;place-items:center;height:280px;background:linear-gradient(#3a414b,#21252b);animation:mq-fade .25s}.bsPic svg{width:min(520px,92%)}.bsPic img{width:100%;height:100%;object-fit:cover;object-position:50% 34%}@keyframes mq-fade{from{opacity:0}}
+.bsX{position:absolute;z-index:1;top:12px;right:12px;display:grid;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:12px;background:#ffffff24;color:#fff}.bsX:hover{background:#ffffff3d}
+.bsText{min-height:176px;padding:28px 32px 0;word-break:keep-all}.bsText h2{margin:0;font-size:22px;font-weight:600;line-height:32px;outline:0}.bsText p{margin:8px 0 0;color:var(--c-ink-2);font-size:16px;line-height:26px}.bsText .bsKey{color:var(--c-ink);font-weight:600}
+.bs footer{display:flex;align-items:center;gap:8px;padding:20px 32px 28px}.bs ol{display:flex;gap:4px;margin:0 auto 0 -8px;padding:0;list-style:none}.bs ol button{display:grid;place-items:center;width:24px;height:24px;padding:0;border:0;background:none}.bs ol button:before{content:'';width:8px;height:8px;border-radius:4px;background:var(--gray-300);transition:width .2s}.bs ol [aria-current]:before{width:20px;background:var(--c-accent)}
+.bsBack{height:48px;padding:0 20px;border:0;border-radius:12px;background:none;box-shadow:inset 0 0 0 1px var(--c-line);color:var(--c-ink);font-size:15px;font-weight:500}.bsBack:hover{background:var(--c-hover)}
+@media(max-width:900px){.srMain.srInside>.srCover{position:static}}
+@media(max-width:600px){.srBar{flex-wrap:wrap;justify-content:center;height:auto}.srIntro{padding:20px;margin-bottom:24px}.srIntro dl>div{grid-template-columns:1fr;gap:0}.bsPic{height:200px}.bsText{min-height:244px;padding:20px 20px 0}.bs footer{padding:16px 20px 20px}}
+@media(prefers-reduced-motion:reduce){.bsPic{animation:none}}

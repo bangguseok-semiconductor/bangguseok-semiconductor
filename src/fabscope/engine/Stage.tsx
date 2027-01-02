@@ -1,3 +1,5 @@
+import { cutOut, carry } from './shot.ts'
+import { setStageCapture } from '../../stageCapture'
 import React, { useRef, useState, useLayoutEffect, useEffect, useMemo } from 'react'
 import { motion, motionPieces, phases, vacuumKinds } from './motion.ts'
 import { darkroom, type Darkroom } from './photo/darkroom.ts'
@@ -474,8 +476,42 @@ export function Stage({ v, model: m, labels, time, onPick, camera: cam, setCamer
       ] || ''
     )
   }
+  /* 길게 누르기(0.45초): 배경을 지운 장비 그림을 들어 올려요 */
+  const hold = useRef(0)
+  const snap = () => {
+    const r = raster.current,
+      el = glass.current,
+      d = room.current
+    if (!photo || !r || !el || !d) return null
+    last.current()
+    for (let i = 0; i < 20 && d.stage.refine(); i++);
+    const g = el.getBoundingClientRect(),
+      b = box.current!.getBoundingClientRect(),
+      k = el.width / g.width
+    return cutOut(el, { x: (b.left - g.left) * k, y: (b.top - g.top) * k, w: b.width * k, h: b.height * k }, { hit: r.hit, w: r.w, h: r.h, empty: (n) => !r.keys[n] })
+  }
+  useEffect(() => {
+    if (!photo) return
+    setStageCapture(snap)
+    return () => {
+      clearTimeout(hold.current)
+      setStageCapture(null)
+    }
+  }, [photo])
   function down(e: React.PointerEvent) {
     halt()
+    clearTimeout(hold.current)
+    if (photo && e.button === 0 && e.isPrimary && pick(e)) {
+      const { clientX, clientY } = e
+      hold.current = window.setTimeout(() => {
+        if (!drag.current || drag.current.moved) return
+        const url = snap()
+        if (!url) return
+        drag.current = null
+        show('')
+        carry(url, clientX, clientY, () => {})
+      }, 450)
+    }
     drag.current = { x: e.clientX, y: e.clientY, cam, pan: e.button !== 0 || e.shiftKey, moved: false }
     e.currentTarget.setPointerCapture(e.pointerId)
   }
@@ -487,7 +523,10 @@ export function Stage({ v, model: m, labels, time, onPick, camera: cam, setCamer
     }
     const dx = e.clientX - a.x,
       dy = e.clientY - a.y
-    if (Math.abs(dx) + Math.abs(dy) > 3) a.moved = true
+    if (Math.abs(dx) + Math.abs(dy) > 3) {
+      a.moved = true
+      clearTimeout(hold.current)
+    }
     if (!a.moved) return
     show('')
     if (a.pan && !cam.walk) set({ ...a.cam, dx: a.cam.dx + dx / W, dy: a.cam.dy + dy / H })
@@ -502,6 +541,7 @@ export function Stage({ v, model: m, labels, time, onPick, camera: cam, setCamer
       })
   }
   function up(e: React.PointerEvent) {
+    clearTimeout(hold.current)
     if (drag.current && !drag.current.moved) {
       /* 부품 설명이 떠 있으면, 바깥 어디를 눌러도 먼저 설명을 닫고 전체로 돌아가요 */
       const selected = v.detail && v.part ? '' : pick(e)

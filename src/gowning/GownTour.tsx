@@ -17,7 +17,9 @@ const isReduced=()=>typeof window.matchMedia==='function'&&window.matchMedia('(p
 type P={hidden:boolean;guide:number;onApi:(s:GownScene|null)=>void;onReady:()=>void;onStage:(s:Stage)=>void;onArrive:()=>void;lineReady:()=>boolean;onSkipToLine:()=>void;onWorn?:(n:number)=>void;onCancel?:()=>void};
 export function GownTour({hidden,guide,onApi,onReady,onStage,onArrive,lineReady,onSkipToLine,onWorn,onCancel}:P){
  const host=useRef<HTMLDivElement>(null),api=useRef<GownScene|null>(null),tag=useRef<HTMLButtonElement>(null),pip=useRef<HTMLCanvasElement>(null),load=useRef<HTMLElement>(null),left=useRef<HTMLElement>(null),signal=useRef<((s:Signal,n:number)=>void)|null>(null),act=useRef<()=>void>(()=>{});
- const[ready,setReady]=useState(false),[failed,setFailed]=useState(false),[worn,setWorn]=useState(0),[busy,setBusy]=useState<number|null>(null),[stage,setStage]=useState<Stage>('gown'),[running,setRunning]=useState(false),[aim,setAim]=useState(false),[retry,setRetry]=useState(0),[hint,setHint]=useState(''),[tips,setTips]=useState(false);
+ const[ready,setReady]=useState(false),[failed,setFailed]=useState(false),[worn,setWorn]=useState(0),[busy,setBusy]=useState<number|null>(null),[stage,setStage]=useState<Stage>('gown'),[running,setRunning]=useState(false),[aim,setAim]=useState(false),[retry,setRetry]=useState(0),[hint,setHint]=useState(''),[tips,setTips]=useState(false),[view,setView]=useState<'first'|'third'|'front'>(()=>{try{const v=localStorage.getItem('semilab.gown.view');return v==='third'||v==='front'?v:'first'}catch{return 'first'}});
+ const look=(v:typeof view)=>{setView(v);try{localStorage.setItem('semilab.gown.view',v)}catch{/* 저장이 막힌 브라우저 */}};
+ useEffect(()=>{api.current?.setView(view)},[view,ready]);
  const on=useRef({onReady,onStage,onArrive,lineReady,onApi,onWorn});on.current={onReady,onStage,onArrive,lineReady,onApi,onWorn};
  useEffect(()=>{let dead=false,s:GownScene|null=null;setFailed(false);
   import('./scene').then(async m=>{if(dead||!host.current)return;
@@ -45,6 +47,7 @@ export function GownTour({hidden,guide,onApi,onReady,onStage,onArrive,lineReady,
   {aim&&<button ref={tag} type="button" className="gown-tag" data-on="false" tabIndex={-1} aria-hidden="true" onClick={()=>api.current?.wear(worn)}><i/><em/></button>}
   {hint&&!hidden&&<div className="gown-hint" role="status">{hint}</div>}
   {ready&&<figure className="gown-pip" data-on={stage==='air'||undefined} aria-hidden={stage!=='air'||undefined}><canvas ref={pip}/><figcaption>두 팔을 어깨 위로 들어요</figcaption></figure>}
+  {ready&&gown&&!tips&&<div className="gown-eye" role="group" aria-label="보는 위치">{([['first','1인칭'],['third','3인칭'],['front','정면']] as const).map(([v,n])=><button key={v} type="button" aria-pressed={view===v} onClick={()=>look(v)}>{n}</button>)}</div>}
   {ready&&title&&<div className="ov-foot" data-plain="">
    <div className="ov-head">
     <div className="ov-copy">{gown&&!all&&<small>{cur+1} / 6</small>}{stage==='air'&&<small key="left" ref={left}>8초 남음</small>}<div aria-live="polite"><h1>{title}</h1><p>{text}</p></div></div>

@@ -9,6 +9,8 @@ import {clearVisitor,loadVisitor} from './visitorStore';
 import {FabTour} from './gowning/FabTour';
 import {readWaferProgress,readWaferNote} from './waferProgress';
 import {waferSteps} from './WaferLesson';
+import {stepsOf} from "./fabscope/steps";
+import {progressOf} from './fabscope/study/progress';
 import {markLine,lineCards,type CatalogId,type LineCard} from './catalog';
 import {StudyHome} from './StudyHome';
 import {StudyProcess} from './StudyProcess';
@@ -80,19 +82,23 @@ function App({visitor,onWelcome,onLogout,active,pendingNav,onNavDone}:{visitor:V
  const waferRecord=readWaferProgress(),waferNote=readWaferNote();const hasWaferRecord=!!(waferRecord.data.updated||waferNote.trim()),showWaferRecord=hasWaferRecord&&('제1공정 · 웨이퍼 제조 기초 학습 '+waferNote).includes(search);
  const selected=attempts.find(a=>a.id===selectedAttempt)||attempts[0];const score=selected?selected.answers.filter((a,i)=>a===questions[i].a).length:0;
  const ls=(k:string)=>{try{return localStorage.getItem(k)}catch{return null}};
+ /* 학습 기록에 함께 적는 장비 이름 */
+ const machine:Record<string,string>={wafer:'단결정 성장로',oxidation:'수직 산화로',litho:'DUV 노광기',etch:'ICP 플라즈마 식각기',deposition:'PECVD 증착기',metal:'구리 배선 CMP',eds:'웨이퍼 프로버',package:'다이 본더',gowning:'방진복',gown:'방진복',ffu:'팬 필터 유닛',rie:'RIE 식각기'};
+ const pic=(k:string)=>isFabLesson(k)||['ffu','rie','mosfet','circuit'].includes(k)?`thumbs/${k}.jpg`:k==='gown'||k==='gowning'?'thumbs/tour.jpg':k==='photo'?'thumbs/litho.jpg':undefined;
  const wsItems:WsItem[]=page!=='workspace'?[]:[
   /* 학습 기록: 실제로 열어 공부한 학습마다 한 장 (블렌더 단계 학습은 마지막으로 본 단계까지) */
   ...(()=>{let seen:Record<string,string>={};try{seen=JSON.parse(ls('semilab.recent')||'{}')||{}}catch{}
    const meta:Record<string,[string,IconName]>={...Object.fromEntries(fabLessonIds.map(k=>[k,['8대 공정','layers'] as [string,IconName]])),photo:['8대 공정','sun'],ffu:['장비','fan'],gown:['장비','person-standing'],rie:['장비','box'],mosfet:['설계','boxes'],circuit:['설계','sliders'],gowning:['장비','person-standing']};
    return Object.entries(meta).flatMap(([k,[area,icon]])=>{const t=seen[k];if(!t)return [];let detail='학습하기';
     if(!isFabLesson(k)&&isGlbLesson(k)){try{const v=JSON.parse(ls(`semilab.glb.${k}.step`)||'null');const st=glbLessons[k].tracks.find(x=>x.id===v?.t)?.stages[v?.i];if(st)detail='이어서 학습 · '+st.title}catch{}}
-    return [{id:k+'-progress',kind:'progress',title:lessonTitle(k,LESSON_NAMES[k]),module:area,detail,updated:t,icon,open:()=>open(k as Module),remove:()=>{try{const r=JSON.parse(localStorage.getItem('semilab.recent')||'{}');delete r[k];localStorage.setItem('semilab.recent',JSON.stringify(r));localStorage.removeItem(`semilab.glb.${k}.step`)}catch{}}} as WsItem]})})(),
+    if(isFabLesson(k)){const p=progressOf(k,stepsOf(fabLessons[k]).length);detail=p.state==='done'?'끝까지 봤어요':p.state==='on'?`${p.total}개 중 ${p.done}개 공부함`:'둘러봄'}
+    return [{id:k+'-progress',kind:'progress',title:lessonTitle(k,LESSON_NAMES[k]),module:machine[k]??area,detail,thumb:pic(k),updated:t,icon,open:()=>open(k as Module),remove:()=>{try{const r=JSON.parse(localStorage.getItem('semilab.recent')||'{}');delete r[k];localStorage.setItem('semilab.recent',JSON.stringify(r));localStorage.removeItem(`semilab.glb.${k}.step`)}catch{}}} as WsItem]})})(),
   /* 학습 화면마다의 기본 메모 */
   ...LESSONS.flatMap(k=>{const n=readLessonNote(k);if(!n.text.trim())return [];const name=lessonTitle(k,LESSON_NAMES[k]);return [{id:'note-'+k,kind:'memo',title:name+' 메모',module:name,detail:noteToText(n.text).slice(0,80),updated:n.updated,icon:'file-earmark-text',open:()=>open(k as Module),remove:()=>{writeLessonNote(k,'')}} as WsItem]}),
   ...(()=>{const n=readLessonNote('cleanroom');return n.text.trim()?[{id:'note-cleanroom',kind:'memo',title:'팹 둘러보기 메모',module:'팹 둘러보기',detail:noteToText(n.text).slice(0,80),updated:n.updated,icon:'file-earmark-text',open:()=>requestTransition(()=>{navigate('home');onWelcome('tour')}),remove:()=>{writeLessonNote('cleanroom','')}} as WsItem]:[]})(),
   ...getNotebook().entries.filter(e=>e.kind==='memo'&&e.text.trim()).map(e=>({id:'nb-'+e.id,kind:'memo',title:entryTitle(e.text,'새 메모'),module:lessonTitle(e.lesson,LESSON_NAMES[e.lesson]??baseName(e.lesson)),detail:entryPreview(e.text),updated:e.updated,icon:'file-earmark-text',open:()=>{openEntry(e.lesson,'memo',e.id);setRightTab('notes');open(e.lesson as Module)},remove:()=>deleteEntry(e.id)}) as WsItem),
-  ...loadDiagnoses().map(d=>({id:'diag-'+d.id,kind:'progress',title:d.name,module:'이상 진단',detail:'원인을 찾고 가상 조치를 마쳤어요',updated:d.date,icon:'check2-circle',open:()=>open('trouble'),remove:()=>removeDiagnosis(d.id)}) as WsItem),
-  ...loadMissionResults().map(r=>({id:'mission-'+r.id,kind:'quiz',title:`${lessonTitle(r.lesson,missionNames[r.lesson])} 미션`,level:r.level,module:'퀴즈 미션',detail:`공정 수율 ${r.yield}%`,updated:r.date,icon:'trophy',wrong:r.wrong||undefined,open:()=>startMission(r.lesson),remove:()=>removeMissionResults([r.id])}) as WsItem),
+  ...loadDiagnoses().map(d=>({id:'diag-'+d.id,kind:'progress',title:d.name,module:'이상 진단',thumb:'thumbs/trouble.jpg',detail:'원인을 찾고 가상 조치를 마쳤어요',updated:d.date,icon:'check2-circle',open:()=>open('trouble'),remove:()=>removeDiagnosis(d.id)}) as WsItem),
+  ...loadMissionResults().map(r=>({id:'mission-'+r.id,kind:'quiz',title:`${lessonTitle(r.lesson,missionNames[r.lesson])} 미션`,level:r.level,module:'퀴즈 미션',thumb:pic(r.lesson),score:`${r.yield}%`,detail:`${r.total}문제 중 ${r.correct}개 정답`,updated:r.date,icon:'trophy',wrong:r.wrong||undefined,open:()=>startMission(r.lesson),remove:()=>removeMissionResults([r.id])}) as WsItem),
   ...attempts.map(a=>{const sc=a.answers.filter((x,j)=>x===questions[j].a).length;return {id:a.id,kind:'quiz',title:'FFU 개념 확인',module:moduleName('ffu'),detail:`${sc} / 3 정답`,updated:a.date,icon:'trophy',wrong:3-sc,open:()=>{setSelectedAttempt(a.id);setPage('results')},remove:()=>{const next=loadData(HISTORYKEY,validAttempts,[]).data.filter(x=>x.id!==a.id);setAttempts(next);persist(HISTORYKEY,next)}} as WsItem}),
  ];
  const profile=<ProfileBadge name={visitor.nickname} org={visitor.organization} count={passed} page={page==='mission'?missionLesson:page} onLogout={()=>go('logout')}/>;
