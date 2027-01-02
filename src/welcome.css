@@ -392,3 +392,9 @@
 .fab-wait{position:fixed;inset:0;display:grid;place-items:center;background:var(--c-canvas);color:var(--c-ink-2);font-size:var(--fs-body)}
 
 .entry-line{background:#c9d0d6}.entry-line img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.entry-line canvas{position:absolute;inset:0;opacity:0;transition:opacity 1.2s ease}.entry-line[data-on] canvas{opacity:1}
+
+/* 다시 온 사람: 입력칸 대신 이름을 보여줘요 */
+:root .entry-page .welcome-card .entry-again{margin:0 0 20px;font-size:var(--t-title);line-height:1.5;color:var(--gray-0)}
+.entry-again strong{font-weight:700}
+.entry-again small{display:block;margin-top:4px;font-size:var(--t-ui);color:#c9ced6}
+:root .entry-page .welcome-card .entry-switch{align-self:center;margin-top:8px}

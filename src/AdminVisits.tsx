@@ -9,10 +9,10 @@ const device=(ua:string|null)=>!ua?'':/iPhone|Android.+Mobile/.test(ua)?'휴대�
 const csvCell=(s:string)=>/[",\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s;
 
 export function AdminVisits({onClose}:{onClose:()=>void}){
- const[pass,setPass]=useState(''),[rows,setRows]=useState<Visit[]|null>(null),[state,setState]=useState<'idle'|'loading'|'denied'|'error'>('idle'),[q,setQ]=useState(''),[sel,setSel]=useState<Set<number>>(new Set()),[confirming,setConfirming]=useState(false),[msg,setMsg]=useState('');
+ const[pass,setPass]=useState(''),[rows,setRows]=useState<Visit[]|null>(null),[state,setState]=useState<'idle'|'loading'|'denied'|'error'|'offline'>('idle'),[q,setQ]=useState(''),[sel,setSel]=useState<Set<number>>(new Set()),[confirming,setConfirming]=useState(false),[msg,setMsg]=useState('');
  const passInput=useRef<HTMLInputElement>(null),dialog=useRef<HTMLDivElement>(null);
  useEffect(()=>{passInput.current?.focus();const k=(e:KeyboardEvent)=>{if(e.key==='Escape')onClose()};document.addEventListener('keydown',k);return()=>document.removeEventListener('keydown',k)},[onClose]);
- const load=async()=>{setState('loading');try{const r=await fetchVisits(pass);setRows(r);setSel(s=>new Set([...s].filter(id=>r.some(v=>v.id===id))));setState('idle')}catch(e){setState((e as Error).message==='denied'?'denied':'error')}};
+ const load=async()=>{setState('loading');try{const r=await fetchVisits(pass);setRows(r);setSel(s=>new Set([...s].filter(id=>r.some(v=>v.id===id))));setState('idle')}catch(e){setState((e as Error).message==='denied'?'denied':e instanceof TypeError?'offline':'error')}};
  const shown=useMemo(()=>{const t=q.trim().toLowerCase();return(rows??[]).filter(r=>!t||(r.nickname+' '+(r.organization??'')).toLowerCase().includes(t))},[rows,q]);
  const today=useMemo(()=>{const d=new Date().toDateString();return(rows??[]).filter(r=>new Date(r.created_at).toDateString()===d).length},[rows]);
  const orgs=useMemo(()=>new Set((rows??[]).map(r=>r.organization?.trim()).filter(Boolean)).size,[rows]);
@@ -29,6 +29,7 @@ export function AdminVisits({onClose}:{onClose:()=>void}){
      <label htmlFor="admin-pass">관리자 비밀번호</label>
      <div><input ref={passInput} id="admin-pass" type="password" autoComplete="current-password" value={pass} onChange={e=>{setPass(e.target.value);if(state!=='loading')setState('idle')}} aria-invalid={state==='denied'} aria-describedby={state!=='idle'?'admin-msg':undefined}/><button type="submit" disabled={!pass||state==='loading'}>{state==='loading'?'확인 중…':'보기'}</button></div>
      {state==='denied'&&<p id="admin-msg" className="admin-err" role="alert">비밀번호가 맞지 않아요.</p>}
+     {state==='offline'&&<p id="admin-msg" className="admin-err" role="alert">기록 서버에 연결되지 않아요. 인터넷 연결을 확인하고, 그래도 안 되면 Supabase 대시보드에서 프로젝트가 멈췄는지 확인해 주세요.</p>}
      {state==='error'&&<p id="admin-msg" className="admin-err" role="alert">기록을 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.</p>}
     </form>:
    <>
