@@ -139,8 +139,10 @@ function Deck({ items, at, onPick, onOpen, all }: Of & { onOpen: (id: CatalogId)
     return () => removeEventListener('resize', on)
   }, [])
   const phone = size.w < 600,
-    art = Math.round(Math.max(168, Math.min(336, size.h - 504, size.w * (phone ? 0.64 : 0.26)))),
-    w = art + 20,
+    /* 가로로 눕힌 휴대폰: 카드를 줄여서 공부하기 단추까지 한 화면에 */
+    short = size.h < 500,
+    art = Math.round(short ? Math.max(88, size.h - 296) : Math.max(168, Math.min(336, size.h - 504, size.w * (phone ? 0.64 : 0.26)))),
+    w = (short ? Math.round(art * 1.6) : art) + 20,
     h = art + 88,
     seen = Math.min(2.4, loop ? n / 2 - 1 : 2.4),
     front = mod(Math.round(pos), n)

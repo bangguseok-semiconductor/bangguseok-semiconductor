@@ -16,14 +16,15 @@ type State={left:boolean;right:boolean;wl:number;wr:number;sheet:Sheet;dragH:num
    휴대폰(600px 이하)에선 펼친 패널이 아래에서 올라오는 시트가 되고, 손잡이로 높이를 바꿔요. */
 const mq=(q:string)=>typeof window!=='undefined'&&window.matchMedia?window.matchMedia(q):null;
 const phoneMq=mq('(max-width:600px)');
-/* 휴대폰 시트에서만 한 번에 하나 — 데스크톱 · 태블릿은 양쪽을 따로 접고 펴요 */
-const isNarrow=()=>!!phoneMq?.matches;
+/* 태블릿과 가로로 눕힌 휴대폰: 양쪽 패널을 다 펴면 가운데 3D가 가려져서 한 번에 하나만 펴요 */
+const midMq=mq('(min-width:601px) and (max-width:1023px)');
+const isNarrow=()=>!!phoneMq?.matches||!!midMq?.matches;
 /* 패널 너비: 피그마처럼 안쪽 가장자리를 끌어 조절 (4px 단위, 240~480px). 이 브라우저에 기억해요. */
 export const PANEL_MIN=240,PANEL_MIN_R=304,PANEL_MAX=480,PANEL_DEFAULT={wl:300,wr:352};
 const readWidths=()=>{try{const v=JSON.parse(localStorage.getItem('semilab.panels')||'{}');const ok=(n:unknown,d:number,min:number)=>typeof n==='number'&&n>=min&&n<=PANEL_MAX?n:d;return {wl:ok(v.wl,PANEL_DEFAULT.wl,PANEL_MIN),wr:ok(v.wr,PANEL_DEFAULT.wr,PANEL_MIN_R)}}catch{return {...PANEL_DEFAULT}}};
 /* 처음엔 양쪽 다 펼침. 사용자가 접고 편 상태는 이 브라우저에 기억해서 다음에 그대로 */
 const readOpen=()=>{try{const v=JSON.parse(localStorage.getItem('semilab.panels')||'{}');return {left:v.left===true,right:v.right===true}}catch{return {left:false,right:false}}};
-const saveAll=()=>{if(phoneMq?.matches)return;try{localStorage.setItem('semilab.panels',JSON.stringify({wl:state.wl,wr:state.wr,left:state.left,right:state.right}))}catch{}};
+const saveAll=()=>{if(isNarrow())return;try{localStorage.setItem('semilab.panels',JSON.stringify({wl:state.wl,wr:state.wr,left:state.left,right:state.right}))}catch{}};
 let state:State={...readOpen(),...readWidths(),sheet:'half',dragH:null};
 const listeners=new Set<()=>void>();
 const emit=()=>listeners.forEach(l=>l());
@@ -31,8 +32,9 @@ const subscribe=(l:()=>void)=>{listeners.add(l);return()=>{listeners.delete(l)}}
 /* 휴대폰에선 아래 시트가 늘 하나는 떠 있어요(접힘 높이까지만 내려감) */
 /* 휴대폰 시트는 패널 하나만: 둘 다 열렸거나 둘 다 닫혔으면 학습 가이드를 보여 줘요(저장은 안 함). 넓어지면 저장한 상태로 돌아가요 */
 const phoneFix=(s:State):State=>s.left===s.right?{...s,left:false,right:true}:s;
-const onPhoneChange=()=>{state=phoneMq?.matches?phoneFix(state):{...state,...readOpen()};emit()};
-phoneMq?.addEventListener?.('change',onPhoneChange);if(phoneMq?.matches)state=phoneFix(state);
+const fit=(s:State):State=>phoneMq?.matches?phoneFix(s):midMq?.matches&&!s.left?{...s,right:true}:s;
+const onPhoneChange=()=>{state=fit({...state,...(isNarrow()?{}:readOpen())});emit()};
+phoneMq?.addEventListener?.('change',onPhoneChange);midMq?.addEventListener?.('change',onPhoneChange);state=fit(state);
 export const toggleShellPanel=(side:ShellSide)=>{const opening=state[side],other:ShellSide=side==='left'?'right':'left';
  state={...state,[side]:!opening,...(opening&&isNarrow()?{[other]:true}:{}),...(opening&&phoneMq?.matches&&state.sheet==='peek'?{sheet:'half' as Sheet}:{})};emit();saveAll()};
 const setSheet=(sheet:Sheet,dragH:number|null=null)=>{state={...state,sheet,dragH};emit()};

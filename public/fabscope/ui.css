@@ -4198,3 +4198,20 @@ header.tHead { padding-left: clamp(18px, 2.35vw, 48px); }
   .scrView svg:not([data-half]) { display: none; }
   .scrView svg[data-half] { display: block; }
 }
+
+/* 가로로 눕힌 휴대폰: 배우기 창을 아래가 아니라 오른쪽에 세워서 장비와 나란히 봐요 */
+@media (max-height: 500px) and (orientation: landscape) {
+  .walkApp .processHMI, .walkApp .processHMI.gdPanel, .walkApp .processHMI.gdPanel[data-wide] { inset: 0 0 0 auto; width: 56%; height: 100%; border-radius: 16px 0 0 16px; }
+  .walkApp .gdPanel .phTop { height: 52px; }
+  .walkApp .gdPanel .phView { height: 168px; }
+  .app.equip .mode { top: 8px; }
+
+
+  .app.equip .camera { bottom: 8px; }
+}
+/* 가운데가 좁을 때: 보기 단추는 글자만 두고, 오른쪽 위 메모 단추와 메뉴 자리를 비워요 */
+@media (min-width: 601px) and (max-width: 1023px) {
+  .app.equip .mode { left: var(--l); right: auto; transform: none; }
+  .app.equip .mode button svg { display: none; }
+  .app.equip .mode button { padding: 0 12px; }
+}

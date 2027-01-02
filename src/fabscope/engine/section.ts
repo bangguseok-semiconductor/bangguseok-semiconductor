@@ -82,13 +82,21 @@ export function section(c: CanvasRenderingContext2D, f: Frame, labels: boolean, 
     c.fillText(s, x, y)
     c.restore()
   }
+  const taken = { left: [] as number[], right: [] as number[] }
   function note(s: string, x: number, y: number, right = false, col = paper) {
     if (!labels) return
     const edge = right ? 653 : 147,
-      tx = right ? 665 : 135
+      tx = right ? 665 : 135,
+      /* 그림이 작아지는 좁은 화면에서도 부품 이름은 읽을 수 있는 크기로 */
+      shrink = Math.hypot(c.getTransform().a, c.getTransform().b) / (globalThis.devicePixelRatio || 1),
+      size = Math.min(23, Math.max(14, 11.5 / (shrink || 1))),
+      rows = right ? taken.right : taken.left
+    let ty = y
+    for (const q of rows) if (Math.abs(ty - q) < size * 1.15) ty = q + size * 1.15
+    rows.push(ty)
     path('M' + x + ' ' + y + ' H' + edge, '#9bb4c3ac', 1.15)
     dot(x, y, 2.6, col)
-    label(s, tx, y, col, right ? 'left' : 'right', 14)
+    label(s, tx, ty, col, right ? 'left' : 'right', size)
   }
   function glow(x: number, y: number, w: number, h: number, col: string, level: number) {
     if (level < 0.003) return

@@ -38,6 +38,7 @@ import {fabLessons,fabLessonIds,isFabLesson,bayLessons,type FabLessonId} from '.
 import {loadDiagnoses,saveDiagnosis,removeDiagnosis} from './fabscope/diagnosisStore';
 import './buttons.css';
 import './radius.css';
+import './fit.css';
 
 const reducedMotion=()=>typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 type Module=FabLessonId|LineCard|'mission'|'home'|'gown'|'ffu'|'workspace'|'results'|'gowning'|'mosfet'|'photo'|'rie'|'circuit';

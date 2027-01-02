@@ -651,9 +651,11 @@ export function Walk({
           f.done?.()
         }
       }
-      const wantX = operating.current >= 0 && w > 900 ? Math.min(560, Math.max(400, w * 0.36)) / 2 : 0,
+      /* 배우기 창이 놓이는 쪽(넓은 화면 오른쪽 · 가로 휴대폰 오른쪽 · 세로 화면 아래)만큼 장면을 비켜요 */
+      const side = h <= 500 && w > h
+      const wantX = operating.current < 0 ? 0 : side && w <= 900 ? w * 0.28 : w > 900 ? Math.min(560, Math.max(400, w * 0.36)) / 2 : 0,
         /* 운반 설명이 위에 있으니 장면은 그만큼 아래로 */
-        wantY = operating.current >= 0 && w <= 900 ? h * 0.3 : follow.current ? -Math.min(80, h * 0.1) : 0,
+        wantY = operating.current >= 0 && w <= 900 && !side ? h * 0.3 : follow.current ? -Math.min(80, h * 0.1) : 0,
         ease = calm() ? 1 : 1 - Math.exp(-dt * 7)
       const moveS = Math.abs(wantX - shift[0]) + Math.abs(wantY - shift[1]) > 0.4
       shift[0] = moveS ? shift[0] + (wantX - shift[0]) * ease : wantX
@@ -766,7 +768,10 @@ export function Walk({
             px = cap(mx, 60, w - 60),
             py = y - shift[1],
             on = z > 0.1 && mx > 8 && mx < w - 8 && py > 88 && py < h - 190
-          tag.style.visibility = on ? 'visible' : 'hidden'
+          /* 휴대폰의 둥근 조작 원과 겹치면 숨겨요 */
+          const pad = tag.parentElement?.parentElement?.querySelector<HTMLElement>('.ov-stick')
+          const hit = !!pad && pad.offsetWidth > 0 && Math.abs(px - pad.offsetLeft - pad.offsetWidth / 2) < pad.offsetWidth / 2 + 48 && Math.abs(py - pad.offsetTop - pad.offsetHeight / 2) < pad.offsetHeight / 2 + 32
+          tag.style.visibility = on && !hit ? 'visible' : 'hidden'
           if (on) tag.style.transform = `translate(-50%,-50%) translate(${px}px,${py}px)`
         }
         const used: { x: number; y: number; w: number }[] = []

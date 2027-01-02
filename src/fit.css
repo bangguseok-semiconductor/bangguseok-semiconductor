@@ -1,0 +1,51 @@
+/* 가로로 눕힌 휴대폰(높이 500 아래): 첫 화면 · 시작 방법 · 공정 고르기를 스크롤 없이 한 화면에 */
+@media(max-height:500px) and (orientation:landscape){
+ :root .entry-page .entry-top{padding:12px 16px!important}
+ :root .entry-page .entry-footer{display:none}
+ :root .entry-page.entry-welcome .entry-admin{top:12px!important;right:136px!important}
+ :root .entry-page .welcome-card,:root .entry-page .entry-choice-card{left:50%;right:auto;bottom:max(8px,env(safe-area-inset-bottom,0px))!important;transform:translateX(-50%);width:min(680px,calc(100vw - 32px))!important;max-height:calc(100dvh - 72px)!important;animation:none}
+ :root .entry-page .welcome-card{grid-template-columns:168px minmax(0,1fr)!important;grid-template-rows:auto!important}
+ :root .entry-page .welcome-card .guide-portrait{height:auto!important}
+ :root .entry-page .welcome-card .welcome-copy{padding:8px 12px 4px 20px!important}
+ :root .entry-page .welcome-card :is(.entry-english,.entry-intro){display:none}
+ :root .entry-page .welcome-card h1{margin:0 0 12px!important;font-size:22px!important}
+ :root .entry-page .welcome-card form{gap:8px!important}
+ :root .entry-page .welcome-card form input{height:40px!important}
+ :root .entry-page .entry-choice-card{padding:16px 20px!important}
+ :root .entry-page .entry-choice-card h1{margin:0 0 12px!important;font-size:20px!important}
+ :root .entry-page .entry-choice-card>p,:root .entry-page .entry-options b{display:none}
+ :root .entry-page .entry-choice-card .entry-options{grid-template-columns:repeat(3,1fr)!important;gap:12px;margin:0 0 8px!important}
+ :root .entry-page .entry-choice-card .entry-options button{padding:16px!important}
+ :root .entry-page .entry-options strong{margin:0 0 4px!important;font-size:17px!important}
+ .srHead{height:64px;padding:12px 64px 0 16px}
+ .srCard img{aspect-ratio:1.6}
+ .srPick{gap:8px;padding:0 0 8px}.srPick>h1,.srPick .srRail{display:none}
+ .srPick .srBar{height:44px}.srInside{grid-template-columns:200px minmax(0,1fr);gap:24px;align-content:start;align-items:start;padding:0 16px 16px}
+ .srFace{display:block;padding:8px}.srFace img{width:100%;height:84px;object-position:50% 40%}.srFace>div{padding:8px}
+}
+/* 태블릿 · 가로 휴대폰: 접힌 메모 단추는 그림만 */
+@media(min-width:601px) and (max-width:1023px){
+ :root .shell-page .shell-chip.shell-chip-right{width:48px;padding:0!important;justify-content:center}
+ :root .shell-page .shell-chip-right .shell-chip-title{display:none}
+}
+/* 태블릿: 손가락으로 누르기 좋은 크기 */
+@media(pointer:coarse){
+ .srBack,.srRoom .srQuiet{min-height:44px}
+}
+@media(max-height:500px) and (orientation:landscape){.fab-tour[data-panel] .ov-top>.ov-side:last-child{display:none}}
+
+/* 재생 막대가 위쪽 단추와 겹치지 않게 */
+@media(min-width:601px) and (max-width:1023px){
+ :root .shell-page .shell-center>.fab-view{top:136px}
+}
+@media(min-width:740px) and (max-width:1023px){
+ :root .shell-page .shell-center>.glb-player{top:16px!important;left:calc(var(--shell-l,0px) + 12px)!important;transform:none}
+ :root .shell-page .shell-center>.fab-view{top:76px;left:calc(var(--shell-l,0px) + 12px);transform:none}
+}
+@media(max-width:600px){
+ :root .shell-page .shell-center>.glb-player{max-width:calc(100vw - 128px)}
+}
+@media(max-width:430px){
+ :root .shell-page .glb-player .fab-speed{display:none}
+}
+@media(prefers-reduced-motion:reduce){:root .entry-page .entry-choice-card{animation:none!important}}

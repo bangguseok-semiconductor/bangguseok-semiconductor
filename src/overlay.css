@@ -70,3 +70,17 @@
 }
 @media(max-width:700px){.ov-foot[data-plain]{padding:80px 16px 16px;background:linear-gradient(#1d222900,#1d22298f 96px,#1d2229b8)}.ov-story{top:12px;padding:12px 20px 16px}.ov-story h1{font-size:18px;line-height:24px}.ov-story p{font-size:14px;line-height:20px;min-height:40px}}
 @media(prefers-reduced-motion:reduce){.ov-pop,.ov-story,.ov-says{animation:none}.ov-foot,.ov-main{transition:none}}
+
+/* 가로로 눕힌 휴대폰: 이름은 왼쪽, 배우기 버튼은 오른쪽 한 줄에. 조작 원은 그 위 빈 자리에 */
+@media(max-height:500px) and (orientation:landscape){
+ .ov-top{padding:8px 16px 32px}.ov-white{height:40px}
+ .ov-foot{padding:48px 16px 4px;background:linear-gradient(#1d222900,#1d22298f 64px,#1d2229c7)}
+ .ov-head{flex-direction:row;align-items:flex-end;justify-content:space-between;gap:16px;padding:0 0 4px}
+ .ov-copy h1{margin:0;font-size:20px;line-height:28px}.ov-copy small{margin:0}.ov-copy p,.ov-pick span{display:none}
+ .ov-act{align-items:center}.ov-pick{flex:none;width:112px}.ov-pick b{height:40px;font-size:14px;line-height:40px}
+ .ov-row{flex-wrap:nowrap}.ov-names{order:0;display:flex;flex:0 1 auto}
+ .ov-stick{left:16px;bottom:136px;width:96px;height:96px}
+ .ov-story{top:8px;left:16px;transform:none;width:min(320px,42%);padding:12px 16px}.ov-story p{min-height:0;font-size:14px;line-height:20px}.ov-story h1{font-size:16px;line-height:24px}
+ .ov-end{bottom:12px}
+ @keyframes ov-story{from{opacity:0;transform:translateY(-12px)}}
+}
