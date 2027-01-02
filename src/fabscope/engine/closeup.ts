@@ -27,7 +27,7 @@ export function lumps(pieces: Shape[], name: string): Lump[] {
   return all.map((box) => ({ box, at: box.getCenter(new T.Vector3()).toArray() as V, size: box.getSize(new T.Vector3()).toArray() as V }))
 }
 /** 덩어리가 화면 가운데(y는 높이 비율)에 오고 화면의 fill만큼 차게 맞춘 눈 */
-export function aim(m: Model, v: View, base: Camera, l: Lump, w: number, h: number, y = 0.42, fill = 0.46): Camera {
+export function aim(m: Model, v: View, base: Camera, l: Lump, w: number, h: number, y = 0.42, fill = 0.24): Camera {
   const c = { ...base, dx: 0, dy: 0, zoom: 1 },
     f = frameProjection(m, v, c, w, h)
   let x0 = 1e9,
@@ -41,7 +41,7 @@ export function aim(m: Model, v: View, base: Camera, l: Lump, w: number, h: numb
     y0 = Math.min(y0, Y)
     y1 = Math.max(y1, Y)
   }
-  const zoom = Math.min(8, Math.max(1, Math.min((w * fill) / Math.max(1, x1 - x0), (h * fill * 0.9) / Math.max(1, y1 - y0))))
+  const zoom = Math.min(3, Math.max(1, Math.min((w * fill) / Math.max(1, x1 - x0), (h * fill * 0.9) / Math.max(1, y1 - y0))))
   const near = { ...c, zoom },
     [X, Y] = frameProjection(m, v, near, w, h).project(...l.at)
   return { ...near, dx: 0.5 - X / w, dy: y - Y / h }

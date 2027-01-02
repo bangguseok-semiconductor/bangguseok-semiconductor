@@ -23,11 +23,11 @@ export function equipLesson(k:number):EquipLesson|null{
  const leave=(p:number):Flow=>p<.74?{k,stage:'out',p:p/.74,above:0}:{k,stage:'out',p:1,above:(p-.74)/.26};
  const side=(kind:'implant'|'plate'|'dice'|'seal'|'slice',flow:EquipStep['flow'])=>{const c=clip(kind);if(c)add(def.extra?.[kind]??{title:c.title,body:''},6,'side',flow,p=>c.start+p*c.length*.999)};
  side('implant',()=>({k,stage:'wait',p:0,above:1}));side('plate',()=>({k,stage:'wait',p:0,above:1}));
- add({title:k?'통에서 꺼내기':'빈 통 받기',body:enterSay[k].body,key:k===3||k===4?'공정을 하는 방은 늘 진공이에요. 그래서 공기를 빼는 방(로드 록)을 꼭 거쳐요.':undefined},k===0?6:k===1||k===3||k===4?12:9,'in',come,null);
+ add({title:k?'통에서 꺼내기':'웨이퍼를 만드는 곳',body:enterSay[k].body,key:k===3||k===4?'공정을 하는 방은 늘 진공이에요. 그래서 공기를 빼는 방(로드 록)을 꼭 거쳐요.':undefined},k===0?6:k===1||k===3||k===4?12:9,'in',come,null);
  side('dice',()=>({k,stage:'run',p:0,t:0}));
  const main=clip('process')!;
  def.stages.forEach((s,i)=>add(s,k===6&&i===3?8:6,'work',p=>({k,stage:'run',p:0,t:Math.min(4.999,i+p)}),p=>main.start+(i+Math.min(p,.999))*unitTime));
  side('slice',p=>({k,stage:'slice',p}));side('seal',()=>({k,stage:'run',p:0,t:4.999}));
- const out=leaveSay(k);add({title:k===7?'칩 내보내기':'통에 담아 보내기',body:k===7?out.body:`${k?'공정을 마친':'완성한'} 웨이퍼를 통에 담아요. 천장 운반차가 통을 들어 올려 다음 공정인 ${names[k+1]} 장비로 옮겨요.`},k===7?6:k===1||k===3||k===4?12:9,'out',leave,null);
+ const out=leaveSay(k);add({title:k===7?'칩 내보내기':k?'통에 담아 보내기':'칩 공장으로 보내기',body:k===7||!k?out.body:`공정을 마친 웨이퍼를 통에 담아요. 천장 운반차가 통을 들어 올려 다음 공정인 ${names[k+1]} 장비로 옮겨요.`},k===7?6:k===1||k===3||k===4?12:9,'out',leave,null);
  const made_={k,id,title:def.title,intro:def.intro,terms:def.terms,timeline,steps,length:at};made.set(k,made_);return made_;
 }

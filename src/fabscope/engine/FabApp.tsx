@@ -63,7 +63,7 @@ import { Stage, Preview } from './Stage.tsx'
 import { Walk } from './Walk.tsx'
 import { aux, seq, lineup, order } from './line.ts'
 import { runs } from './motion.ts'
-import { body } from './journey.ts'
+import { body, standAt } from './journey.ts'
 import { Sheets } from './Sheets.tsx'
 import { LineNav, lineExit } from './LineNav.tsx'
 const colors = ['#f2862b', '#8fb7ff', '#ffd08a', '#46e4b0']
@@ -253,7 +253,7 @@ export function App({ start, onExit, onDiagnosis }: AppProps) {
     }
   }
   function zoom(k: number) {
-    setCam({ ...cam, zoom: Math.min(8, Math.max(0.4, cam.zoom * k)) })
+    setCam({ ...cam, zoom: Math.min(6, Math.max(0.4, cam.zoom * k)) })
   }
   function pick(id: string) {
     if (id === 'OHT') {
@@ -348,7 +348,7 @@ export function App({ start, onExit, onDiagnosis }: AppProps) {
       } else select(id, false, false, '', v.floor === 1)
     },
     play: () => {
-      if (!v.cut) setCam({ ...home(), pitch: 0.37 })
+      if (!v.cut) setCam({ ...home(), yaw: standAt(eq.step), pitch: 0.37 })
       patch({ play: true, cycle: undefined, cut: true, xray: false, exploded: 0, part: '', removed: [] })
     },
     explode: () => {

@@ -4,7 +4,7 @@ export const MICRO = 15,
   EDGE = 1.1,
   DIVE = MICRO + 2 * EDGE
 /** 장비가 일하는 시간 중 어디에서 들어갈지. 플라즈마나 빛이 켜져 있을 때예요 */
-const START = [0.5, 0.62, 0.5, 0.68, 0.68, 0.68, 0.5, 0.66]
+const START = [0.5, 0.62, 0.47, 0.68, 0.68, 0.55, 0.5, 0.66]
 const cap = (n: number) => Math.max(0, Math.min(1, n))
 const soft = (u: number) => u * u * u * (u * (u * 6 - 15) + 10)
 /** u: 공정을 시작한 뒤 지난 시간, run: 장비가 일하는 시간(크게 보기를 뺀 값) */

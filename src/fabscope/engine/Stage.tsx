@@ -290,7 +290,7 @@ export function Stage({ v, model: m, labels, time, onPick, camera: cam, setCamer
     function wheel(e: WheelEvent) {
       e.preventDefault()
       halt()
-      set({ ...cam, zoom: Math.min(8, Math.max(0.39, cam.zoom * Math.exp(-e.deltaY * 0.00145))) })
+      set({ ...cam, zoom: Math.min(6, Math.max(0.39, cam.zoom * Math.exp(-e.deltaY * 0.00145))) })
     }
     el.addEventListener('wheel', wheel, { passive: false })
     return () => el.removeEventListener('wheel', wheel)

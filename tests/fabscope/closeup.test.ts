@@ -17,7 +17,7 @@ test('모든 부품에 설명이 있고, 고르면 화면 가운데에 더 크�
       for (const l of all) {
         const c = aim(m, v, { ...home(), pitch: 0.4, far: 15 }, l, 400, 700),
           [x, y] = frameProjection(m, v, c, 400, 700).project(...l.at)
-        assert.ok(c.zoom >= 1 && c.zoom <= 8)
+        assert.ok(c.zoom >= 1 && c.zoom <= 3)
         assert.ok(Math.abs(x - 200) < 1 && Math.abs(y - 294) < 1, `${k} ${name} ${x} ${y}`)
       }
     }

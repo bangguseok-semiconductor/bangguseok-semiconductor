@@ -788,7 +788,7 @@ export function make(v: View): Model {
         cy(x, 0.812, z, r, 0.206, polished)
         cy(x, 0.949, z, r * 1.038, 0.075, inox)
         cy(x, 1.012, z, r * 0.985, 0.056, iron)
-        if (!open || idx % 2 === 1) {
+        if (!open) {
           cy(x, 1.242, z, r, 0.421, inox)
           cy(x, 1.482, z, r * 1.056, 0.072, polished)
           cy(x, 1.572, z, r * 0.978, 0.103, pale)

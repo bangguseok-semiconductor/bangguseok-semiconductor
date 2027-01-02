@@ -1,5 +1,6 @@
 import { partNote } from './partNote.ts'
 import { keyParts, learnWhat, partRole } from './partRole.ts'
+import { ScreenSheet } from './ScreenSheet.tsx'
 import { fabHost, findDialog, realTarget } from './host.ts'
 import { SoundButton, useRoom, ohtSound, quiet } from './sound.tsx'
 import { optics, lighting } from './optical.ts'
@@ -36,12 +37,12 @@ const cap = (n: number, min: number, max: number) => Math.max(min, Math.min(n, m
 export const REST = 5.5
 export const stay = (k: number) => {
   const go = k === 0 ? 3 : k === 3 || k === 4 ? 9.5 : k === 1 ? 9 : 7,
-    work = (k === 0 || k === 6 ? 14 : 12) + DIVE,
+    work = [17, 12, 16.5, 12, 12, 13, 14, 12][k] + DIVE,
     back = k === 7 ? 4 : k === 3 || k === 4 ? 9.5 : k === 1 ? 9 : 7
   return { go, work, back, all: go + work + back }
 }
 /* 잉곳은 키운 뒤에 자르는 시간이 따로 있어요 */
-const CUT = 4.5
+const CUT = 7.5
 /** 공정 시간 안에서 웨이퍼 속을 크게 보는 순간 */
 export const zoomAt = (k: number, h: number) => {
   const { go, work } = stay(k)
@@ -299,6 +300,11 @@ export function Walk({
   )
   useEffect(() => engine.current?.mark(part), [part])
   const world = useMemo(() => dressLine(make(opts)), [opts])
+  /* 조작 화면 8개의 자리 */
+  const monitors = useMemo(
+    () => Array.from({ length: 8 }, (_, i) => world.pieces.find((p) => p.finish === i + 1)?.mat.elements.slice(12, 15) as [number, number, number] | undefined),
+    [world],
+  )
   /* 카메라 이동: 순간 이동 없이 통로를 따라 미끄러지듯 가요 */
   type Flight = { from: Camera; to: Camera; mid: [number, number]; t: number; len: number; out: boolean; must: boolean; done?: () => void }
   const flight = useRef<Flight | null>(null)
@@ -408,10 +414,14 @@ export function Walk({
       fabHost.ready = false
     }
   }, [])
+  /* 조작 화면 크게 보기 */
+  const [reading, setReading] = useState(-1)
+  const readTag = useRef<HTMLButtonElement>(null)
   function choose(key: string) {
     if (!key || follow.current) return
     if (key.startsWith('SCREEN:')) {
-      launch(+key.slice(7))
+      focus(+key.slice(7))
+      setReading(+key.slice(7))
       return
     }
     if (key.startsWith('PART:')) highlight(key.slice(5))
@@ -760,6 +770,18 @@ export function Walk({
             return { node, i, x: x - shift[0], y: y - shift[1], z }
           })
           .sort((a, b) => b.z - a.z)
+        /* 지금 서 있는 장비의 조작 화면 아래에 단추 하나 */
+        const tag = readTag.current,
+          m = monitors[+(tag?.dataset.bay ?? -1)]
+        if (tag && m) {
+          const [x, y, z] = project(m[0], m[1] - 0.44, m[2]),
+            mx = x - shift[0],
+            px = cap(mx, 60, w - 60),
+            py = y - shift[1],
+            on = z > 0.1 && mx > 8 && mx < w - 8 && py > 88 && py < h - 190
+          tag.style.visibility = on ? 'visible' : 'hidden'
+          if (on) tag.style.transform = `translate(-50%,-50%) translate(${px}px,${py}px)`
+        }
         const used: { x: number; y: number; w: number }[] = []
         for (const { node, i, x, y, z } of points) {
           if (!node) continue
@@ -894,6 +916,11 @@ export function Walk({
             {i + 1} {n}
           </button>
         ))}
+        {active < 0 && !following && access < 0 && !part && monitors[near] && list[near] === order[near] && (
+          <button ref={readTag} data-bay={near} className="wScreen" style={{ visibility: 'hidden' }} onClick={() => setReading(near)}>
+            화면 읽기
+          </button>
+        )}
         {(access >= 0 || part) && active < 0 && !following && (
           <div className="wPart">
             <button aria-label="부품 정보 닫기" onClick={() => (access >= 0 ? jump(near) : highlight(''))}>
@@ -991,6 +1018,7 @@ export function Walk({
           </div>
         </div>
       )}
+      {reading >= 0 && <ScreenSheet k={reading} name={profiles[reading].name} close={() => setReading(-1)} />}
       {active >= 0 && (
         <ProcessHMI
           lesson={lesson}
