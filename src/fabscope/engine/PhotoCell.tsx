@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { photoStage, type Photo, type Shot } from './photo/stage.ts'
 import { touch } from './photo/parts.ts'
-import type { V } from './mesh.ts'
+import type { Shape, V } from './mesh.ts'
 /* 사진 같은 3D 캔버스. 이름표는 호스트 칸 기준으로 놓고, 캔버스는 그보다 넓게 펼쳐져도 돼요.
    WebGL을 못 쓰는 기기에서는 onFail을 불러 예전 그림으로 돌아가요 */
-export function PhotoCanvas({ shot, labels, label, onFail, onPick, ...on }: { shot: Omit<Shot, 'safe'>; labels?: { el: React.RefObject<(HTMLSpanElement | null)[]>; at: V[]; show: boolean }; label: string; onFail: () => void; onPick?: (key: string) => void } & Pick<React.DOMAttributes<HTMLCanvasElement>, 'onPointerDown' | 'onPointerMove' | 'onPointerUp' | 'onPointerCancel' | 'onPointerLeave' | 'onWheel'>) {
+export function PhotoCanvas({ shot, labels, label, onFail, onPick, picks, ...on }: { shot: Omit<Shot, 'safe'>; labels?: { el: React.RefObject<(HTMLSpanElement | null)[]>; at: V[]; show: boolean }; label: string; onFail: () => void; onPick?: (key: string) => void; picks?: Shape[] } & Pick<React.DOMAttributes<HTMLCanvasElement>, 'onPointerDown' | 'onPointerMove' | 'onPointerUp' | 'onPointerCancel' | 'onPointerLeave' | 'onWheel'>) {
   const canvas = useRef<HTMLCanvasElement>(null),
     stage = useRef<Photo>(null),
     now = useRef({ shot, labels }),
@@ -37,7 +37,7 @@ export function PhotoCanvas({ shot, labels, label, onFail, onPick, ...on }: { sh
     if (!queue.current) queue.current = requestAnimationFrame(paint)
   }
   useEffect(() => {
-    const st = photoStage(canvas.current!)
+    const st = photoStage(canvas.current!, ask)
     if (!st) {
       onFail()
       return
@@ -61,6 +61,6 @@ export function PhotoCanvas({ shot, labels, label, onFail, onPick, ...on }: { sh
     on.onPointerMove?.(e)
     if (!onPick || !stage.current) return
     const b = e.currentTarget.getBoundingClientRect()
-    onPick(touch(now.current.shot.pieces, stage.current.ray((e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height)))
+    onPick(touch(picks ?? now.current.shot.pieces, stage.current.ray((e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height)))
   }} />
 }

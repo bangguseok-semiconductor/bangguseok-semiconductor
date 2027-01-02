@@ -101,6 +101,8 @@ const table: Record<number, Look> = {
   0xb7d4de: solid(0xf2efe6, 0, 0.35),
   0x263739: clear(0x33505a, 0.06), 0x367293: clear(0x4f8fae, 0.06), 0x97550d: clear(0xd98518, 0.12),
   0xad6416: clear(0xe0831c, 0.24), 0xf5b543: clear(0xf0982c, 0.24), 0xe49b31: clear(0xec8f22, 0.24), 0xffb947: clear(0xf0982c, 0.3),
+  /* 꾸밈 부품 전용 색 */
+  0xf2c200: solid(0xf0b400, 0, 0.36), 0xc8102e: solid(0xb80f24, 0, 0.3), 0x2f6fb0: solid(0x2c67a5, 0, 0.34), 0x2b4a5c: solid(0x35586b, 0.2, 0.05), 0x0f1214: solid(0x15181b, 0, 0.5), 0xdad9d2: solid(0xefeee8, 0, 0.38), 0xc0c4c6: solid(0xcfd0ce, 1, 0.2, 0.15), 0x9fa4a6: solid(0xa9acad, 1, 0.34, 0.35),
   0x1fa6d1: solid(0x1b86b8, 0, 0.32), 0xe8ab4e: solid(0xef8a2b, 0, 0.32),
   0x647786: solid(0xb3b7b9, 1, 0.34, 0.5), 0xc4d0da: inox, 0xc1d3db: solid(0xd6d6d3, 1, 0.14), 0x95a9b9: inox, 0xb4c4d3: inox, 0xb7c6cb: inox, 0x97b6be: solid(0xeeeeea, 0, 0.3),
   /* RF가 켜졌다는 표시 */

@@ -7,11 +7,15 @@ import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js'
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js'
 import type { Model, Shape, V } from '../mesh.ts'
+import { atlas, sheetQuads, type Print } from './prints.ts'
+import { asset } from '../host.ts'
 import { asIs, look, roundBox, roundCylinder } from './parts.ts'
 export type Shot = {
   pieces: Shape[]
   /** 움직이지 않는 꾸밈 조각. 같은 배열이면 다시 만들지 않아요 */
   still?: Shape[]
+  /** 라벨·화면 그림 */
+  labels?: Print[]
   wafers?: { at: V; turn: number; r: number; tint: number }[]
   emission?: Model['emission']
   yaw: number
@@ -87,21 +91,33 @@ function bend(m: T.Material, clear = false) {
   return m
 }
 /* ---------- 조명 상자: 천장 등이 줄지어 있는 흰 방 ---------- */
-function lights(gl: T.WebGLRenderer) {
+function lights(gl: T.WebGLRenderer, room?: T.Texture) {
   const s = new T.Scene(),
     add = (w: number, h: number, d: number, x: number, y: number, z: number, c: number, k: number, back = false) => {
       const m = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k), side: back ? T.BackSide : T.FrontSide }))
       m.position.set(x, y, z)
       s.add(m)
     }
-  add(30, 12, 30, 0, 4, 0, 0xd3d9dc, 1.05, true)
+  if (room) {
+    /* 실제 공장 안을 찍은 빛 지도(CC0). 제곱근으로 줄여 담은 밝기를 되돌려요 */
+    const m = new T.Mesh(
+      new T.SphereGeometry(22, 48, 32),
+      new T.ShaderMaterial({
+        side: T.BackSide,
+        uniforms: { t: { value: room } },
+        vertexShader: 'varying vec3 d; void main() { d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: 'uniform sampler2D t; varying vec3 d; void main() { vec3 n = normalize(d); vec2 u = vec2(atan(n.z, n.x) * 0.1591549 + 0.5, asin(clamp(n.y, -1.0, 1.0)) * 0.3183099 + 0.5); vec3 c = textureLod(t, u, 0.0).rgb; c = c * c * 16.0; gl_FragColor = vec4(mix(vec3(0.95, 0.98, 1.0), c * 1.5, 0.62), 1.0); }',
+      }),
+    )
+    s.add(m)
+  } else add(30, 12, 30, 0, 4, 0, 0xd3d9dc, 1.05, true)
   for (let i = -3; i <= 3; i++) add(1.1, 0.1, 22, i * 3.6, 9.6, 0, 0xffffff, i % 2 ? 7 : 10)
   add(0.1, 7, 12, -14.5, 3, 2, 0xffffff, 1.6)
   add(0.1, 5, 7, 14.5, 3, 4, 0xfff3e2, 1.5)
-  add(30, 0.1, 30, 0, -1.9, 0, 0xc9cac8, 0.95)
+  if (!room) add(30, 0.1, 30, 0, -1.9, 0, 0xc9cac8, 0.95)
   /* 어두운 띠가 있어야 금속이 금속처럼 보여요 */
-  for (const x of [-9, 3]) add(1.2, 6, 0.2, x, 2, 14.5, 0x1b2126, 1)
-  for (const x of [-7, 1, 9]) add(1.8, 6, 0.2, x, 2, -14.5, 0x2a3238, 1)
+  if (!room) for (const x of [-9, 3]) add(1.2, 6, 0.2, x, 2, 14.5, 0x1b2126, 1)
+  if (!room) for (const x of [-7, 1, 9]) add(1.8, 6, 0.2, x, 2, -14.5, 0x2a3238, 1)
   const p = new T.PMREMGenerator(gl),
     t = p.fromScene(s, 0.012).texture
   p.dispose()
@@ -187,7 +203,7 @@ const Grade = {
 }
 type Pool = { mesh: T.InstancedMesh; mat: T.InstancedBufferAttribute; cap: number; used: number }
 export type Photo = ReturnType<typeof photoStage>
-export function photoStage(canvas: HTMLCanvasElement) {
+export function photoStage(canvas: HTMLCanvasElement, changed: () => void = () => {}) {
   let gl: T.WebGLRenderer
   try {
     gl = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
@@ -204,7 +220,17 @@ export function photoStage(canvas: HTMLCanvasElement) {
   scene.background = new T.Color(WALL)
   scene.fog = new T.Fog(WALL, 14, 34)
   scene.environment = lights(gl)
-  scene.environmentIntensity = 0.6
+  scene.environmentIntensity = 0.54
+  let gone = false
+  new T.TextureLoader().load(asset('room-light.webp'), (t) => {
+    if (gone) return t.dispose()
+    t.generateMipmaps = false
+    t.minFilter = T.LinearFilter
+    scene.environment?.dispose()
+    scene.environment = lights(gl, t)
+    t.dispose()
+    changed()
+  })
   const sun = new T.DirectionalLight(0xfffaf2, 2.7),
     fill = new T.DirectionalLight(0xdcebff, 0.45)
   sun.position.set(-3.4, 9, 4.6)
@@ -253,9 +279,10 @@ export function photoStage(canvas: HTMLCanvasElement) {
             geo.setAttribute('aMat', mat)
             const mesh = new T.InstancedMesh(geo, see ? clear : solid, cap)
             mesh.frustumCulled = false
-            mesh.castShadow = true
+            /* 가는 고리의 그림자는 자글거려서 빼요 */
+            mesh.castShadow = geo.type !== 'TorusGeometry'
             mesh.receiveShadow = !see
-            mesh.userData.air = see
+            mesh.userData.air = see || geo.type === 'TorusGeometry'
             mesh.setColorAt(0, color)
             scene.add(mesh)
             pools.set(id, (q = { mesh, mat, cap, used: 0 }))
@@ -287,6 +314,14 @@ export function photoStage(canvas: HTMLCanvasElement) {
   const moving = crowd(),
     still = crowd()
   let lastStill: Shape[] | undefined
+  const sheet = atlas(),
+    decalLook = new T.MeshStandardMaterial({ map: sheet, roughness: 0.38, transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, emissiveMap: sheet, emissive: 0xffffff, emissiveIntensity: 1 })
+  decalLook.onBeforeCompile = (m) => {
+    m.vertexShader = m.vertexShader.replace('#include <common>', '#include <common>\nattribute float aLit; varying float vLit;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit = aLit;')
+    m.fragmentShader = m.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLit;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vLit;')
+  }
+  let decals: T.Mesh | undefined,
+    lastLabels: Print[] | undefined
   const waferGeo = waferShape(),
     waferMat = waferLook(),
     discs: T.Mesh[] = []
@@ -362,8 +397,8 @@ export function photoStage(canvas: HTMLCanvasElement) {
       o.visible = false
       aoAny._visibilityCache.push(o)
     })
-  ao.updateGtaoMaterial({ radius: 0.34, distanceExponent: 1.5, thickness: 1, scale: 1.15, samples: 12 })
-  ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, rings: 2, samples: 12 })
+  ao.updateGtaoMaterial({ radius: 0.26, distanceExponent: 1.5, thickness: 1, scale: 1.15, samples: 12 })
+  ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 8, rings: 2, samples: 16 })
   chain.addPass(new RenderPass(scene, camera))
   chain.addPass(ao)
   chain.addPass(bloom)
@@ -402,6 +437,17 @@ export function photoStage(canvas: HTMLCanvasElement) {
       }
       if (o.still !== lastStill) still.fill((lastStill = o.still) ?? [])
       moving.fill(o.pieces)
+      if (o.labels !== lastLabels) {
+        lastLabels = o.labels
+        if (decals) {
+          scene.remove(decals)
+          decals.geometry.dispose()
+        }
+        decals = new T.Mesh(sheetQuads(o.labels ?? []), decalLook)
+        decals.receiveShadow = true
+        decals.userData.air = true
+        scene.add(decals)
+      }
       const wafers = o.wafers ?? []
       while (discs.length < wafers.length) {
         const m = new T.Mesh(waferGeo, waferMat)
@@ -479,6 +525,10 @@ export function photoStage(canvas: HTMLCanvasElement) {
       return caster.ray
     },
     dispose() {
+      gone = true
+      decals?.geometry.dispose()
+      decalLook.dispose()
+      sheet.dispose()
       moving.dispose()
       still.dispose()
       shapes.forEach((g) => g.dispose())

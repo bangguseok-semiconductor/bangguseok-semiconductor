@@ -8,7 +8,7 @@ import { RotateCcw, Minus, Plus } from 'lucide-react'
 import { PhotoCanvas } from './PhotoCell.tsx'
 import { dressCell } from './photo/dress.ts'
 import type { V } from './mesh.ts'
-const dress = dressCell()
+const kits = new Map<number, ReturnType<typeof dressCell>>()
 const spots: V[] = [[-2.54, 1.16, 0.62], [-1.25, 1.16, 0.84], [0, 1.16, 0.8], [1.25, 1.16, 0.95], [2.54, 1.16, 0.74], [-1.25, 1.62, -1.5]]
 const START = [0.2, 0.56, 1]
 export function RobotCell({ s, k }: { s: Robot; k: number }) {
@@ -91,6 +91,7 @@ export function RobotCell({ s, k }: { s: Robot; k: number }) {
     onPointerCancel: () => void (drag.current = null),
     onWheel: (e: React.WheelEvent) => scale(Math.exp(-e.deltaY * 0.001)),
   }
+  const dress = kits.get(k) ?? kits.set(k, dressCell(k === 3)).get(k)!
   const name = 'ATM RBT 및 VTM RBT 웨이퍼 이송 3D 시연'
   return (
     <div className="phCanvas three mech" data-photo={!flat || undefined}>
@@ -100,7 +101,7 @@ export function RobotCell({ s, k }: { s: Robot; k: number }) {
         <PhotoCanvas
           label={name}
           onFail={() => setFlat(true)}
-          shot={{ ...shot, still: dress, yaw: a[0], pitch: a[1], at: [0, 0.92, -0.08], span: [6.5 / a[2], 3.3 / a[2]], floor: 0 }}
+          shot={{ ...shot, still: dress.still, labels: dress.labels, yaw: a[0], pitch: a[1], at: [0, 0.92, -0.08], span: [6.5 / a[2], 3.3 / a[2]], floor: 0 }}
           labels={{ el: labels, at: spots, show: Math.cos(a[0]) > 0.35 }}
           {...on}
         />

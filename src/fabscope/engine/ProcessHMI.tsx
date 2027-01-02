@@ -4,6 +4,10 @@ import { route, frameAt, transferLabels } from './sequence.ts'
 import { RobotCell } from './RobotCell.tsx'
 import { PhotoCanvas } from './PhotoCell.tsx'
 import { lowest } from './photo/parts.ts'
+import { dressChamber } from './photo/dress.ts'
+/* 확대한 챔버의 꾸밈은 한 번만 만들어요 */
+const kits = new Map<number, ReturnType<typeof dressChamber>>()
+const kit = (k: number) => kits.get(k) ?? kits.set(k, dressChamber(k === 3)).get(k)!
 import { Guide } from './Guide.tsx'
 import { currentNote, currentTitle, Detail, Supplement, lessons } from './Progress.tsx'
 import React, { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react'
@@ -43,7 +47,7 @@ export function ModelCanvas({ f, three, labels }: { f: Frame; three: boolean; la
   const pick = useRef<ReturnType<typeof draw> | null>(null)
   const probe = useRef<HTMLSpanElement>(null)
   const [size, resize] = useState([800, 480]),
-    [pose, setPose] = useState(canFocus ? [0.29, 0.105, 1] : [0.41, 0.44, 1]),
+    [pose, setPose] = useState(canFocus ? [0.29, 0.2, 1] : [0.41, 0.44, 1]),
     [flat, setFlat] = useState(false)
   const photo = three && !flat
   const v: View = useMemo(
@@ -102,7 +106,7 @@ export function ModelCanvas({ f, three, labels }: { f: Frame; three: boolean; la
   }, [size, pose, f, three, labels, close, photo])
   function reset(on: boolean) {
     isolate(on)
-    setPose(on ? [0.29, 0.105, 1] : [0.41, 0.44, 1])
+    setPose(on ? [0.29, 0.2, 1] : [0.41, 0.44, 1])
     if (probe.current) probe.current.textContent = ''
   }
   function inspect(e: React.PointerEvent<HTMLCanvasElement>) {
@@ -121,6 +125,7 @@ export function ModelCanvas({ f, three, labels }: { f: Frame; three: boolean; la
   const name = profiles[f.k].name + (three ? ' 3D 동작' : ' 공정 단면 애니메이션'),
     scene = photo ? actuate(model, f, close) : null,
     lens = pose[2] * (close ? (f.k === 3 ? 3.16 : 3.57) : 1.11),
+    near = photo && close ? kit(f.k) : null,
     /* 장비 가장 아래를 바닥으로 삼아요 */
     ground = useMemo(() => (photo ? lowest(actuate(model, f, close).pieces) : 0), [model, close, photo])
   const hand = {
@@ -153,14 +158,17 @@ export function ModelCanvas({ f, three, labels }: { f: Frame; three: boolean; la
           label={name}
           onFail={() => setFlat(true)}
           shot={{
-            pieces: scene!.pieces,
+            pieces: near ? scene!.pieces.filter((p) => p.key !== '챔버 후벽' && p.key !== '체결 볼트') : scene!.pieces,
+            still: near?.still,
+            labels: near?.labels,
             emission: scene!.emission,
             yaw: pose[0],
             pitch: Math.max(-0.02, pose[1]),
-            at: [0, 1.49, 0],
-            span: [6.37 / lens, 5.75 / lens],
-            floor: ground,
+            at: [0, near ? 1.44 : 1.49, 0],
+            span: near ? [7.2 / lens, 6.35 / lens] : [6.37 / lens, 5.75 / lens],
+            floor: near ? 0.1 : ground,
           }}
+          picks={scene!.pieces}
           onPick={(key) => {
             if (probe.current) probe.current.textContent = drag.current ? '' : key
           }}
