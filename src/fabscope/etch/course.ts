@@ -87,7 +87,7 @@ export type Side = { clip?: Clip; name: string; full: string; alt: string; tags?
 export type Versus = { title: string; ask: string; body: string; sides: Side[]; field: string; why: string; note?: string }
 export const versus: Record<'tool' | 'way' | 'si' | 'ox', Versus> = {
   way: {
-    title: '방법 비교', ask: '꼭 플라즈마로만 깎을까요?', body: '약액에 담가서 깎는 방법도 있어요. 다 깎인 뒤 벽 모양이 어떻게 다른지 보세요.',
+    title: '방법 비교', ask: '깎는 방법에는 무엇이 있을까요?', body: '플라즈마로 깎는 건식과, 약액에 담그는 습식이 있어요. 다 깎인 뒤 벽 모양이 어떻게 다른지 보세요.',
     sides: [
       {
         clip: 'dry', name: '건식 식각', full: '플라즈마로 깎아요', alt: '이온이 곧게 내려와 가림막이 열린 곳만 아래로 깎여요', tags: [['가림막', 0.2, 0.28], ['깎을 막', 0.2, 0.62]],
@@ -133,7 +133,7 @@ export const versus: Record<'tool' | 'way' | 'si' | 'ox', Versus> = {
     note: '벽 모양의 차이를 알아보기 쉽게 크게 그렸어요.',
   },
   ox: {
-    title: '산화막을 깎는 가스', ask: '보호막 두께는 가스로도 바꿀 수 있을까요?', body: '둘 다 산화막을 깎으면서 보호막도 만들어요. 탄소에 비해 불소가 적을수록 막이 잘 쌓여요.',
+    title: '산화막을 깎는 가스', ask: '산화막은 어떤 가스로 깎을까요?', body: '둘 다 산화막을 깎으면서, 옆벽을 지키는 얇은 막(보호막)도 만들어요. 탄소에 비해 불소가 적을수록 막이 잘 쌓여요.',
     sides: [
       {
         clip: 'c4f8', name: 'C₄F₈', full: '탄소 4개에 불소 8개', alt: '보호막이 얇아서 벽 가운데가 조금 불룩해요', tags: [['C₄F₈', 0.21, 0.32], ['얇은 보호막', 0.78, 0.7], ['산화막', 0.13, 0.83]],
@@ -219,7 +219,7 @@ export const checks: { id: 'depth' | 'bow' | 'silicon' | 'mask'; name: string; g
 ]
 /** 가림막 비교: 두께는 같고 선택비만 달라요. 깊이를 바꾸면 남는 두께를 계산해요 */
 export const masks = {
-  title: '가림막 비교', ask: '구멍이 깊어지면 감광막이 끝까지 버틸까요?', body: '두 가림막은 똑같이 660 nm예요. 구멍 깊이에 20%를 더해 깎을 때, 얼마나 남는지 비교해 보세요.',
+  title: '가림막 비교', ask: '구멍이 깊어지면 감광막이 끝까지 버틸까요?', body: '두 가림막은 똑같이 660 nm예요. 구멍 깊이에 20%를 더해 깎을 때, 얼마나 남는지 비교해 보세요. 선택비 6은 산화막이 가림막보다 6배 빨리 깎인다는 뜻이에요.',
   depths: [2000, 3000, 4000, 5000],
   sides: [
     { name: '감광막', full: '빛으로 바로 만드는 막', sel: 6 },
@@ -453,6 +453,8 @@ export const wrap = {
   answer: '감광막 벽에서 튄 이온, 얇은 옆벽 보호막, 비스듬히 들어온 이온 때문에 생길 수 있어요. 먼저 단면에서 감광막 모서리를 보고, 멀쩡하면 산소와 압력 기록을 확인할게요.',
 }
 export const sources = [
+  ['접촉 구멍을 포토 뒤보다 좁게 만드는 식각 (US 7,319,067)', 'https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/7319067'],
+  ['감광막을 없앤 뒤에 식각 뒤 폭 재기 (US 6,625,497)', 'https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/6625497'],
   ['포토 뒤 폭(ADI)과 식각 뒤 폭(AEI)의 차이 (US 7,306,746)', 'https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/7306746'],
   ['접촉 구멍의 식각 뒤 폭 관리 (US 7,378,341)', 'https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/7378341'],
   ['애싱 뒤에 약액으로 한 번 더 씻는 이유 (샌디아 연구소, 1997)', 'https://digital.library.unt.edu/ark:/67531/metadc691361/m2/1/high_res_d/563165.pdf'],

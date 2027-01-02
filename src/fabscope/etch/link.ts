@@ -1,14 +1,14 @@
 import type { Fact, Versus } from './course.ts'
-import { spec, BIAS } from './data.ts'
+import { spec, signed, BIAS } from './data.ts'
 /* 앞뒤 공정: 포토 → 식각 → 감광막 없애기·세정 → 금속 채우기. 단면 그림 하나가 단계마다 바뀌어요.
    포토 학습과 같은 말(감광막, 노광, 현상)을 써요 */
 export type Stage = 'photo' | 'etched' | 'bare' | 'dirty' | 'clean' | 'filled' | 'joined'
 /** 그림의 모양. mask 감광막 두께, half 구멍 폭의 절반, deep 뚫린 정도, crumb 찌꺼기, metal 채운 금속, over 위에 남은 금속, wire 위쪽 배선, flaw 빈틈.
     폭의 차이는 눈에 보이게 크게 그려요 */
 export type Shape = { mask: number; half: number; deep: number; crumb: number; metal: number; over: number; wire: number; flaw: number }
-const open: Shape = { mask: 0, half: 50, deep: 1, crumb: 0, metal: 0, over: 0, wire: 0, flaw: 0 }
+const open: Shape = { mask: 0, half: 44, deep: 1, crumb: 0, metal: 0, over: 0, wire: 0, flaw: 0 }
 export const shapeOf: Record<Stage, Shape> = {
-  photo: { ...open, mask: 72, half: 38, deep: 0 },
+  photo: { ...open, mask: 72, half: 56, deep: 0 },
   etched: { ...open, mask: 34, crumb: 0.3 },
   bare: { ...open, crumb: 1 },
   dirty: { ...open, crumb: 1, metal: 1, flaw: 1 },
@@ -24,14 +24,14 @@ export const scenes: Record<'bias' | 'strip' | 'fill', Scene> = {
     title: '포토에서 식각으로', from: 'photo',
     tabs: [
       ['photo', '포토 뒤', '현상이 끝나고 감광막이 열린 폭을 재요'],
-      ['etched', '식각 뒤', '산화막에 뚫린 구멍의 윗폭을 재요. 점선이 포토 뒤의 폭이에요'],
+      ['etched', '식각 뒤', '점선이 포토 뒤의 폭이에요. 현장에서는 보통 감광막을 없앤 뒤에 재요'],
     ],
     ask: '식각 전과 후에 왜 폭을 두 번 잴까요?',
-    mean: '포토에서 만든 폭이 식각을 거치며 조금 달라지기 때문이에요.',
+    mean: '식각할 때 생긴 보호막이 감광막 옆벽에도 쌓여서, 구멍이 조금 좁아지기 때문이에요.',
     facts: [
       ['ADI', `포토 뒤에 잰 폭, ${width.adi} nm`, '현상한 다음(After Development)에 확인한다는 뜻이에요'],
       ['AEI', `식각 뒤에 잰 폭, ${width.aei} nm`, '식각한 다음(After Etch)에 확인한다는 뜻이에요'],
-      ['식각 바이어스', `AEI − ADI = ${width.bias} nm`, `넓어지면 +, 좁아지면 −예요. 그만큼을 미리 빼고 포토에서 ${width.adi} nm로 만들어요`],
+      ['식각 바이어스', `AEI − ADI = ${signed(width.bias)}`, `넓어지면 +, 좁아지면 −예요. 좁아질 만큼을 더해 포토에서 ${width.adi} nm로 만들어요`],
     ],
     word: '바이어스 파워와는 다른 말이에요. 바이어스 파워는 이온을 끌어당기는 전력(W)이고, 식각 바이어스는 폭의 차이(nm)예요.',
   },
@@ -85,4 +85,4 @@ export const strip: Versus = {
   note: '찌꺼기는 알아보기 쉽게 크게 그렸어요.',
 }
 /** 확인 문제의 측정 기록. 식각 바이어스는 기준과 같고, 들어올 때부터 넓었어요 */
-export const wide = { adi: 153, aei: 158 }
+export const wide = { adi: 163, aei: 158 }

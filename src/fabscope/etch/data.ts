@@ -2,13 +2,15 @@
    구멍 윗폭의 기준 150 nm, 관리 한계 144~156 nm. 3/2~3/15 동안 챔버 셋에서 하루 한 로트씩 깎았어요.
    seed가 정해져 있어 누가 열어도 같은 값이 나와요 */
 export const spec = { mid: 150, low: 144, high: 156 }
-/** 식각 바이어스(AEI − ADI). 식각하면서 넓어지는 폭이에요 */
-export const BIAS = 5
+/** 식각 바이어스(AEI − ADI). 보호막이 감광막 옆벽에도 쌓여서 구멍이 조금 좁아져요 */
+export const BIAS = -5
+/** −5 nm처럼 */
+export const signed = (n: number) => `${n < 0 ? '−' : n > 0 ? '+' : ''}${Math.abs(n)} nm`
 export const chambers = ['A', 'B', 'C'] as const
 export type Chamber = (typeof chambers)[number]
 export const day = (d: number) => `3/${d + 2}`
 export const out = (v: number) => v < spec.low || v > spec.high
-/** 식각 전 폭(ADI)은 식각에서 넓어질 만큼 작게 만들어 둬요 */
+/** 식각 전 폭(ADI)은 식각에서 좁아질 만큼 크게 만들어 둬요 */
 export const outPre = (v: number) => out(v + BIAS)
 export type Lot = { id: string; d: number; c: Chamber; pre: number; v: number; scanner: number }
 export type Die = { x: number; y: number; v: number }

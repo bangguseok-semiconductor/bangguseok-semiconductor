@@ -47,19 +47,19 @@ const finds: Page[] = dataCases.map((c, n) => ({
 export const etchCourse: Course = {
   foot: <Sources />,
   topics: [
-    { id: 'gear', keep: keep.gear, pages: [show('gear1', () => <Compare of={versus.tool} />), { id: 'gear2', task: true, View: (p) => <Which pass={p.pass} /> }] },
     {
       id: 'material', keep: keep.material,
       pages: [show('way', () => <Compare key="way" of={versus.way} />), show('si', () => <Compare key="si" of={versus.si} />), show('ox', () => <Compare key="ox" of={versus.ox} />), show('mask', () => <Masks />), ...quick('material')],
     },
+    { id: 'gear', keep: keep.gear, pages: [show('gear1', () => <Compare of={versus.tool} />), { id: 'gear2', task: true, View: (p) => <Which pass={p.pass} /> }] },
     { id: 'condition', keep: keep.condition, pages: tunes },
-    {
-      id: 'flaw', keep: keep.flaw,
-      pages: [...flaws.map((f, i) => show('flaw' + i, () => <Flaws key={i} at={i} />)), show('undercut', () => <Undercut />), { id: 'match', task: true, View: (p) => <Match pass={p.pass} /> }, ...solves, { id: 'wrap', View: (p) => <Wrap text={typeof p.saved === 'string' ? p.saved : ''} write={p.save} /> }],
-    },
     {
       id: 'measure', keep: keep.measure,
       pages: [show('why', () => <WhyMeasure />), show('oes', () => <ReadOes />), show('stop', () => <Compare of={stop} pics={[<Glow key="a" weak={false} label={stop.sides[0].alt} />, <Glow key="b" weak label={stop.sides[1].alt} />]} />), show('gauges', () => <Compare of={gauges} pics={gaugePics} />), ...quick('measure')],
+    },
+    {
+      id: 'flaw', keep: keep.flaw,
+      pages: [...flaws.map((f, i) => show('flaw' + i, () => <Flaws key={i} at={i} />)), show('undercut', () => <Undercut />), { id: 'match', task: true, View: (p) => <Match pass={p.pass} /> }, ...solves, { id: 'wrap', View: (p) => <Wrap text={typeof p.saved === 'string' ? p.saved : ''} write={p.save} /> }],
     },
     { id: 'link', keep: keep.link, pages: [show('bias', () => <Link key="bias" id="bias" />), show('strip', () => <Link key="strip" id="strip" />), show('ash', () => <Compare of={strip} />), show('fill', () => <Link key="fill" id="fill" />), ...quick('link')] },
     { id: 'data', keep: keep.data, pages: [show('map', () => <ReadMap />), show('chart', () => <ReadChart />), show('order', () => <Order />), ...finds] },

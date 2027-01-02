@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { CdSem, Figure, Oes, Section, useTop, type Mark } from './EtchLab.tsx'
 import { Field } from './Compare.tsx'
 import { base } from './model.ts'
-import { chambers, day, dies, makeSet, out, outPre, shownLots, spec, type Chamber, type Die, type Lot, type Set3 } from './data.ts'
+import { chambers, day, dies, makeSet, out, outPre, shownLots, signed, spec, type Chamber, type Die, type Lot, type Set3 } from './data.ts'
 import { wide, width } from './link.ts'
 import { chartTip, dataCases, order, shapes, sheets, trends, type Check, type Sheet } from './inspect.ts'
 /* 웨이퍼 지도 · 관리도 · 기록을 읽는 화면. 주황은 한계를 벗어난 것에만 써요 */
@@ -256,7 +256,7 @@ export function Quick({ of, n, count, pick, set }: { of: Check; n: number; count
         <div className="etLeft">
           <Figure tag="폭 측정 기록" sub="구멍의 윗폭">
             <div className="etPaper" data-short="">
-              <Table name="폭 측정 기록" head={['잰 때', '기준', '이 로트']} rows={[{ cells: ['포토 뒤(ADI)', `${width.adi} nm`, `${wide.adi} nm`], hot: [2] }, { cells: ['식각 뒤(AEI)', `${width.aei} nm`, `${wide.aei} nm`], hot: [2] }, { cells: ['식각 바이어스', `${width.bias} nm`, `${wide.aei - wide.adi} nm`] }]} />
+              <Table name="폭 측정 기록" head={['잰 때', '기준', '이 로트']} rows={[{ cells: ['포토 뒤(ADI)', `${width.adi} nm`, `${wide.adi} nm`], hot: [2] }, { cells: ['식각 뒤(AEI)', `${width.aei} nm`, `${wide.aei} nm`], hot: [2] }, { cells: ['식각 바이어스', signed(width.bias), signed(wide.aei - wide.adi)] }]} />
             </div>
           </Figure>
         </div>
