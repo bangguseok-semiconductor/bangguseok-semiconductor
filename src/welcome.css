@@ -400,3 +400,7 @@
 :root .entry-page .welcome-card .entry-switch{align-self:center;margin-top:8px}
 /* 좁은 화면: 관리자 버튼이 카드 글을 가리지 않게 위쪽 줄에 아이콘으로 둬요 */
 @media(max-width:850px){:root .entry-page.entry-welcome .entry-admin{position:absolute;left:auto;bottom:auto;top:24px;right:148px;width:40px;height:40px;padding:0;justify-content:center;gap:0;font-size:0!important;border-radius:var(--r-md)}}
+.entry-mine{min-height:48px;padding:0 24px;border:1px solid #ffffff80;border-radius:var(--r-md);background:#ffffff14;color:var(--gray-0);font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.entry-mine:hover{background:#ffffff24}
+.entry-mine:disabled{opacity:.6;cursor:default}
+.entry-field-error{line-height:1.6;word-break:keep-all}

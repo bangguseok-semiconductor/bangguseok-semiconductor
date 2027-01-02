@@ -15,11 +15,23 @@ function clientId(){
 }
 
 /* 시작하기: 닉네임이 다른 사람 것이면 'taken'. 연결이 안 되면 막지 않고 'offline'으로 넘어가요. */
-export async function claimVisit(v:{organization:string;nickname:string}):Promise<'ok'|'taken'|'offline'>{
+export async function claimVisit(v:{organization:string;nickname:string},mine=false):Promise<'ok'|'taken'|'offline'>{
+ const nick=v.nickname.trim();
+ const r=await claim(v.organization,nick);
+ if(r!=='taken'||!(mine||isMine(nick)))return r;
+ /* 본인이 다른 기기나 브라우저로 온 것: 이름은 그대로 쓰고, 방문 기록에는 기기를 구분해 남겨요 */
+ const note=` (다른 기기 ${clientId().slice(0,4)})`;
+ if(await claim(v.organization,nick.slice(0,30-note.length)+note)==='taken')return 'offline';
+ try{localStorage.setItem(MINE,nick.toLowerCase())}catch{/* 저장이 막힌 브라우저: 다음에 한 번 더 물어봐요 */}
+ return 'ok';
+}
+const MINE='semilab.mine';
+function isMine(nick:string){try{return localStorage.getItem(MINE)===nick.toLowerCase()}catch{return false}}
+async function claim(org:string,nick:string):Promise<'ok'|'taken'|'offline'>{
  if(!visitLogReady())return 'ok';
  const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),5000);
  try{
-  const r=await fetch(`${SUPABASE_URL}/rest/v1/rpc/claim_visit`,{method:'POST',headers:headers(),signal:ctl.signal,body:JSON.stringify({p_org:v.organization.trim().slice(0,60),p_nick:v.nickname.trim().slice(0,30),p_ua:navigator.userAgent.slice(0,300),p_client:clientId()})});
+  const r=await fetch(`${SUPABASE_URL}/rest/v1/rpc/claim_visit`,{method:'POST',headers:headers(),signal:ctl.signal,body:JSON.stringify({p_org:org.trim().slice(0,60),p_nick:nick.slice(0,30),p_ua:navigator.userAgent.slice(0,300),p_client:clientId()})});
   if(!r.ok)return 'offline';
   const res=await r.json();return res==='taken'?'taken':'ok';
  }catch{return 'offline'}finally{clearTimeout(t)}
