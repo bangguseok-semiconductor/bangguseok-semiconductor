@@ -23,8 +23,8 @@ const wall = () => glaze(0x3b4558, { metalness: 0.5, roughness: 0.5, flat: true 
   cutFace = () => glaze(0x8d99ac, { metalness: 0.15, roughness: 0.55, flat: true }),
   copper = () => glaze(0xff8a3a, { metalness: 0.2, roughness: 0.4, rim: 0.25, rimColor: 0xffc79a, flat: true }),
   ringy = () => glaze(0x6d7890, { roughness: 0.6, flat: true }),
-  waferTop = () => glaze(0x2c4a7c, { metalness: 0.35, roughness: 0.3, rim: 0.35, rimColor: 0x8fb4f0, flat: true }),
-  waferCut = () => glaze(0x6f8fc4, { metalness: 0.2, roughness: 0.4, flat: true })
+  waferTop = () => glaze(0x8a929c, { metalness: 0.5, roughness: 0.25, rim: 0.2, rimColor: 0xe6ecf2, flat: true }),
+  waferCut = () => glaze(0x9aa1aa, { metalness: 0.2, roughness: 0.4, flat: true })
 const sky = { top: '#3a2470', mid: '#1d1838', low: '#0e1018', glow: '#8b5cff' }
 /* 공통: 방 벽과 바닥, 웨이퍼 받침 */
 function chamber(k: Kit, top: number) {
@@ -101,16 +101,16 @@ function ccp(): World {
   const k = kit()
   chamber(k, 3.05)
   half(k, [0, 3.4, 3.05, 3.3], wall(), cutFace())
-  const cu = copper()
+  const cu = glaze(0xaeb5bd, { metalness: 0.5, roughness: 0.35, rim: 0.2, rimColor: 0xffffff, flat: true })
   /* 위쪽 전극판. 작은 구멍으로 가스도 나와요 */
   half(k, [0, 2.5, 1.95, 2.55], cu)
-  for (let i = -5; i <= 5; i++) k.block(i * 0.42, 1.95, 0.006, 0.07, 0.6, 0.012, glaze(0x5b2c10, { roughness: 1, flat: true }), 0.005)
+  for (let i = -5; i <= 5; i++) k.block(i * 0.42, 1.95, 0.006, 0.07, 0.6, 0.012, glaze(0x2a2f36, { roughness: 1, flat: true }), 0.005)
   half(k, [0, 0.35, 2.55, 3.05], wall(), cutFace())
   half(k, [0, 2.45, -0.75, -0.08], cu)
   half(k, [0, 1.6, -0.9, -0.75], glaze(0xe9eef6, { roughness: 0.4, flat: true }))
   half(k, [2.1, 2.5, -0.08, 0.12], ringy(), cutFace())
   half(k, [0, 2.02, -0.06, 0.02], waferTop(), waferCut())
-  half(k, [0, 2.02, 0.02, 0.12], glaze(0x4f9be0, { roughness: 0.25, rim: 0.4, rimColor: 0x9ad2ff, flat: true }), glaze(0x7cc4ff, { roughness: 0.35, flat: true }), 0.01)
+  half(k, [0, 2.02, 0.02, 0.12], glaze(0xa8c4cb, { roughness: 0.25, rim: 0.25, rimColor: 0xe0eff2, flat: true }), glaze(0xbfd8de, { roughness: 0.35, flat: true }), 0.01)
   const g = glow(k, 1.25, 2.1, 0.75, 0.32),
     r = rain(k, 17, 0.98, 0.14, 0.066, 2)
   return {
@@ -124,13 +124,16 @@ function ccp(): World {
     step(s) { g(s); r(s) },
   }
 }
+/* 실제 재료에 가까운 색: 감광막은 호박색, 실리콘은 짙은 회색 */
+const amber = () => glaze(0x94582f, { roughness: 0.45, rim: 0.2, rimColor: 0xd9a06c }),
+  gray = () => glaze(0x62676e, { metalness: 0.3, roughness: 0.45 })
 /* 건식과 습식: 같은 막, 같은 가림막, 같은 깊이. 옆으로 깎이는지만 달라요 */
 const W = 12, TH = 3, OPEN = 0.95, DEEP = 9, FULL = 1.75
 function film(k: Kit) {
-  const mat = glaze(0x5f9fdc, { roughness: 0.3, clearcoat: 0.4, clearcoatRoughness: 0.3, rim: 0.3, rimColor: 0xa5d2ff }),
+  const mat = glaze(0x86aab3, { roughness: 0.3, clearcoat: 0.4, clearcoatRoughness: 0.3, rim: 0.2, rimColor: 0xd5e8ec }),
     mesh = k.put(new T.BufferGeometry(), mat)
-  k.put(new T.BoxGeometry(2 * W, 4, DEEP), looks.silicon(), 0, -6, -DEEP / 2)
-  for (const e of [-1, 1]) k.block(e * (OPEN + W / 2), TH, -DEEP / 2, W, 0.5, DEEP, looks.resist(), 0.07)
+  k.put(new T.BoxGeometry(2 * W, 4, DEEP), gray(), 0, -6, -DEEP / 2)
+  for (const e of [-1, 1]) k.block(e * (OPEN + W / 2), TH, -DEEP / 2, W, 0.5, DEEP, amber(), 0.07)
   /* side: 옆으로 파인 정도 */
   return (d: number, side: number) => {
     const s = new T.Shape()

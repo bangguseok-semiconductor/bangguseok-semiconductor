@@ -1,6 +1,6 @@
 import type { Ask, Course, Page } from '../study/Study.tsx'
 import { Compare, Field, Which } from './Compare.tsx'
-import { Example, Flaws, ReadOes, Solve, Sources, Tune, Undercut, WhyMeasure, type Mark } from './EtchLab.tsx'
+import { Example, Flaws, Opening, ReadOes, Solve, Sources, Tune, Undercut, Walk3, WhenStop, WhyMeasure, type Mark } from './EtchLab.tsx'
 import { DataAgain, DataSolve, dataStart, FindAgain, Order, Quick, ReadChart, ReadMap, type DataMark } from './DataLab.tsx'
 import { Link } from './Link.tsx'
 import { Sheet } from './Sheet.tsx'
@@ -59,6 +59,9 @@ const quick = (topic: 'tune' | 'link'): Page[] =>
       )
     },
   }))
+/* 조건 정하기 → 멈출 때 찾기 → 다 깎은 뒤 재기 */
+const on = (at: 0 | 1 | 2, pages: Page[]) => pages.map((g): Page => ({ ...g, View: (p) => <><Walk3 at={at} />{g.View(p)}</> }))
+const opening = (id: Parameters<typeof Opening>[0]['id']) => show('open-' + id, () => <Opening id={id} />)
 const fresh: Mark = { step: 0, picks: [-1, -1, -1] }
 const markOf = (v: unknown) => ((v as Mark | undefined)?.picks?.length === 3 ? (v as Mark) : fresh)
 const caseId = (n: number, step: number) => (n ? 'solve' : 'flaw') + `/case${n + 1}.${step}`
@@ -121,12 +124,12 @@ const askData: Ask[] = dataCases.flatMap((c, n) => ([c.where, c.act] as const).m
 export const etchCourse: Course = {
   foot: <Sources />,
   topics: [
-    { id: 'way', keep: keep.way, asks: [askWhich], pages: [show('way', () => <Compare key="way" of={versus.way} />, 'way'), show('gear1', () => <Compare key="tool" of={versus.tool} />, 'tool'), { id: 'gear2', task: true, ask: 'way/which', View: (p) => <Which pass={p.pass} choose={(i) => p.answer('way/which', i)} /> }, ...tune(['intro', 'try'])] },
-    { id: 'tune', keep: keep.tune, asks: [...askFind, ...askQuick('tune')], pages: [...tune(['find', 'free']), show('why', () => <WhyMeasure />, 'gauge'), show('oes', () => <ReadOes />, 'stop'), ...quick('tune')] },
-    { id: 'flaw', keep: keep.flaw, asks: askCase(0, 1), pages: [...flaws.map((f, i) => show('flaw' + i, () => <Flaws key={i} at={i} />)), show('undercut', () => <Undercut />, 'si'), solves[0]] },
-    { id: 'solve', keep: keep.solve, asks: askCase(1, cases.length), pages: [show('example', () => <Example />), ...solves.slice(1)] },
-    { id: 'link', keep: keep.link, asks: askQuick('link'), pages: [show('bias', () => <Link key="bias" id="bias" />), show('strip', () => <Link key="strip" id="strip" />, 'strip'), show('fill', () => <Link key="fill" id="fill" />), ...quick('link')] },
-    { id: 'data', keep: keep.data, asks: askData, pages: [show('map', () => <ReadMap />), show('chart', () => <ReadChart />), show('order', () => <Order />, 'order'), ...finds] },
+    { id: 'way', keep: keep.way, asks: [askWhich], pages: [opening('way'), show('way', () => <Compare key="way" of={versus.way} />, 'way'), show('gear1', () => <Compare key="tool" of={versus.tool} />, 'tool'), { id: 'gear2', task: true, ask: 'way/which', View: (p) => <Which pass={p.pass} choose={(i) => p.answer('way/which', i)} /> }, ...tune(['intro', 'try'])] },
+    { id: 'tune', keep: keep.tune, asks: [...askFind, ...askQuick('tune')], pages: [opening('tune'), ...on(0, tune(['find', 'free'])), ...on(1, [show('when', () => <WhenStop />), show('oes', () => <ReadOes />, 'stop'), ...quick('tune')]), ...on(2, [show('why', () => <WhyMeasure />, 'gauge')])] },
+    { id: 'flaw', keep: keep.flaw, asks: askCase(0, 1), pages: [opening('flaw'), ...flaws.map((f, i) => show('flaw' + i, () => <Flaws key={i} at={i} />)), show('undercut', () => <Undercut />, 'si'), solves[0]] },
+    { id: 'solve', keep: keep.solve, asks: askCase(1, cases.length), pages: [opening('solve'), show('example', () => <Example />), ...solves.slice(1)] },
+    { id: 'link', keep: keep.link, asks: askQuick('link'), pages: [opening('link'), show('bias', () => <Link key="bias" id="bias" />), show('strip', () => <Link key="strip" id="strip" />, 'strip'), show('fill', () => <Link key="fill" id="fill" />), ...quick('link')] },
+    { id: 'data', keep: keep.data, asks: askData, pages: [opening('data'), show('map', () => <ReadMap />), show('chart', () => <ReadChart />), show('order', () => <Order />, 'order'), ...finds] },
     { id: 'sheet', pages: [{ id: 'wrap', View: (p) => <Sheet text={typeof p.saved === 'string' ? p.saved : ''} write={p.save} /> }] },
   ],
 }

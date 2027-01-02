@@ -26,6 +26,10 @@ export type Cut = {
   pads?: number
   /** 실리콘만 깎는 그림 */
   bare?: boolean
+  /** 조각의 왼쪽과 오른쪽 끝 */
+  x?: [number, number]
+  /** 가운데를 비워 두 조각으로 나눠요: [첫 조각의 끝, 다음 조각의 시작] */
+  split?: [number, number]
   /** 블록의 두께 */
   back?: number
 }
@@ -35,33 +39,47 @@ type Name = 'resist' | 'oxide' | 'si' | 'metal' | 'crumb' | 'film' | 'pad' | 'da
 /* 실제 재료에 가까운 색: 감광막은 호박색으로 비치고, 산화막은 유리, 실리콘은 거울 같은 짙은 회색이에요.
    구멍 아래의 회로만 알아보기 쉽게 옅은 청록을 섞었어요 */
 const paint: Record<Name, [color: number, metal: number, rough: number, clear: number]> = {
-  resist: [0xa4501f, 0, 0.3, 0.35],
-  oxide: [0xbfd6db, 0, 0.16, 0.6],
-  si: [0x6b727b, 0.45, 0.3, 0.3],
+  resist: [0x94582f, 0, 0.5, 0.12],
+  oxide: [0xa8c4cb, 0, 0.3, 0.35],
+  si: [0x70757c, 0.3, 0.42, 0.15],
   metal: [0xd6d8da, 1, 0.3, 0],
-  crumb: [0x4a3a30, 0, 0.45, 0.4],
+  crumb: [0xffffff, 0, 0.5, 0.25],
   film: [0x6a5240, 0, 0.35, 0.5],
   pad: [0x5b8583, 0.5, 0.34, 0],
   dark: [0x101317, 0, 0.8, 0],
 }
-/* 자른 면의 아주 고운 결 */
-function grain(fade = false) {
-  const c = document.createElement('canvas')
-  c.width = c.height = 256
+/* 재료마다 다른 결. 유리는 비스듬한 빛줄기, 실리콘은 쪼갠 면의 고운 금, 금속은 위로 자란 기둥 모양 결이에요 */
+function grain(kind: 'rough' | 'glass' | 'stone' | 'column' | 'soft') {
+  const W = 1024,
+    H = 512,
+    c = document.createElement('canvas')
+  c.width = W
+  c.height = H
   const g = c.getContext('2d')!,
-    d = g.createImageData(256, 256)
+    d = g.createImageData(W, H)
   let s = 7
-  for (let i = 0; i < 65536; i++) {
-    s = (s * 16807) % 2147483647
-    const v = (fade ? 250 - 62 * ((i >> 8) / 255) + 7 * Math.sin((i >> 8) / 40 + ((i & 255) * Math.PI) / 128) : 238) + (s % (fade ? 9 : 18))
-    d.data.set([v, v, v, 255], i * 4)
-  }
+  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647
+  const col = Array.from({ length: W }, () => rnd()),
+    band = (t: number, at: number, w: number) => Math.exp(-(((t - at) / w) ** 2))
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const u = x / W,
+        v = y / H,
+        t = u - v * 0.28
+      let k = 236 + 10 * rnd()
+      if (kind === 'glass') k = 214 - 26 * v + 34 * band(t, 0.16, 0.05) + 16 * band(t, 0.27, 0.018) + 26 * band(t, 0.66, 0.07) + 12 * band(t, 0.8, 0.02) + 3 * rnd()
+      if (kind === 'stone') k = 226 + 4 * Math.sin(u * 46 + 7 * v + 2 * Math.sin(v * 19)) + 2 * Math.sin(u * 131 - 40 * v) + 9 * rnd()
+      if (kind === 'column') k = 214 + 24 * col[x] * (0.6 + 0.4 * Math.sin(v * 30 + col[(x + 9) % W] * 20)) + 12 * col[(x >> 3) * 7 % W] + 5 * rnd()
+      if (kind === 'soft') k = 238 - 22 * v + 5 * rnd()
+      d.data.set([k, k, k, 255], (y * W + x) * 4)
+    }
   g.putImageData(d, 0, 0)
-  const t = new T.CanvasTexture(c)
-  t.wrapS = T.RepeatWrapping
-  t.wrapT = fade ? T.ClampToEdgeWrapping : T.RepeatWrapping
-  t.colorSpace = T.SRGBColorSpace
-  return t
+  const q = new T.CanvasTexture(c)
+  q.wrapS = T.MirroredRepeatWrapping
+  q.wrapT = T.MirroredRepeatWrapping
+  q.colorSpace = T.SRGBColorSpace
+  q.anisotropy = 4
+  return q
 }
 class Studio {
   gl: T.WebGLRenderer
@@ -91,20 +109,14 @@ class Studio {
     const fill = new T.DirectionalLight(0xe8efff, 0.55)
     fill.position.set(200, 60, 400)
     this.scene.add(sun, sun.target, fill)
-    const map = grain(),
-      fade = grain(true)
+    const map = grain('rough'),
+      faces = { glass: grain('glass'), stone: grain('stone'), column: grain('column'), soft: grain('soft') }
     for (const [n, [color, metalness, roughness, clearcoat]] of Object.entries(paint)) this.mats[n as Name] = new T.MeshPhysicalMaterial({ color, metalness, roughness, clearcoat, clearcoatRoughness: 0.25, map, vertexColors: true, side: T.DoubleSide })
     for (const n of Object.keys(paint) as Name[]) {
       const m = (this.cuts[n] = this.mats[n].clone())
-      m.map = fade
+      m.map = n === 'oxide' ? faces.glass : n === 'si' ? faces.stone : n === 'metal' ? faces.column : faces.soft
       m.clearcoat = 0
-      m.roughness = n === 'metal' ? 0.42 : n === 'si' ? 0.36 : n === 'oxide' || n === 'resist' ? 0.16 : 0.6
-      if (n === 'oxide' || n === 'resist') {
-        m.transparent = true
-        m.opacity = n === 'oxide' ? 0.62 : 0.8
-        m.depthWrite = false
-        m.clearcoat = 0.6
-      }
+      m.roughness = n === 'metal' ? 0.46 : n === 'si' ? 0.5 : 0.62
     }
     /* 비스듬히 내려다보는 눈. 정면으로 계산하면 윗면이 어두워져요 */
     const look = T.ShaderChunk.lights_fragment_begin.replace('vec3( 0, 0, 1 )', `normalize( vec3( ${-SLANT}, ${LIFT}, 1.0 ) )`)
@@ -123,7 +135,9 @@ class Studio {
       b = 2 / vh
     this.cam.projectionMatrix.set(a, 0, -a * SLANT, -1 - a * vx, 0, b, -b * LIFT, 1 + b * vy, 0, 0, -0.004, 0, 0, 0, 0, 1)
     this.cam.projectionMatrixInverse.copy(this.cam.projectionMatrix).invert()
-    const model = build(c, this.mats, this.cuts)
+    const end = 590 - (c.back ?? 110) * SLANT,
+      model = new T.Group()
+    for (const x of (c.split ? [[10, c.split[0]], [c.split[1], end]] : [c.x ?? [10, end]]) as [number, number][]) model.add(build({ ...c, x, holes: c.holes.filter((q) => q.x > x[0] && q.x < x[1]) }, this.mats, this.cuts))
     this.scene.add(model)
     this.gl.setClearColor(0, 0)
     this.gl.render(this.scene, this.cam)
@@ -131,15 +145,28 @@ class Studio {
     model.traverse((o) => (o as T.Mesh).geometry?.dispose())
     const g = out.getContext('2d')!
     g.clearRect(0, 0, w, h)
+    /* 잘라 놓은 조각이 바닥에 놓인 것처럼 옅은 그림자를 둬요 */
+    g.save()
+    g.shadowColor = 'rgba(12,20,30,.34)'
+    g.shadowBlur = w * 0.022
+    g.shadowOffsetY = w * 0.01
     g.drawImage(this.gl.domElement, 0, 0)
+    g.restore()
   }
 }
 type P = [number, number]
+/* 고르지 않은 얼룩(0~1) */
+const spot = (x: number, y: number) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s) }
+const lump = (x: number, y: number) => {
+  const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, f = u * u * (3 - 2 * u), g = v * v * (3 - 2 * v)
+  return (spot(i, j) * (1 - f) + spot(i + 1, j) * f) * (1 - g) + (spot(i, j + 1) * (1 - f) + spot(i + 1, j + 1) * f) * g
+}
+/** 찌꺼기의 색 */
+const SOOT = [0.1, 0.062, 0.04]
 function build(c: Cut, mats: Studio['mats'], cuts: Studio['mats']) {
   const root = new T.Group(),
-    L = -140,
-    R = 740,
     BACK = c.back ?? 110,
+    [L, R] = c.x ?? [10, 590 - BACK * SLANT],
     N = 40
   const mesh = (pos: number[], nor: number[], col: number[], index: number[], m: Name, cut = false) => {
     if (!index.length) return
@@ -156,7 +183,7 @@ function build(c: Cut, mats: Studio['mats'], cuts: Studio['mats']) {
     }
     const g = new T.BufferGeometry(),
       uv: number[] = []
-    for (let i = 0; i < pos.length; i += 3) cut ? uv.push(pos[i] / 190, 1 - (-pos[i + 1] - c.mask) / (c.low - c.mask)) : uv.push((pos[i] + pos[i + 2]) / 190, (pos[i + 1] + pos[i + 2] * 0.6) / 190)
+    for (let i = 0; i < pos.length; i += 3) cut ? uv.push(pos[i] / 600, 1 - (-pos[i + 1] - c.mask) / (c.low - c.mask)) : uv.push((pos[i] + pos[i + 2]) / 380, (pos[i + 1] + pos[i + 2] * 0.6) / 190)
     g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
     g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3))
     g.setAttribute('color', new T.Float32BufferAttribute(col, 3))
@@ -167,12 +194,13 @@ function build(c: Cut, mats: Studio['mats'], cuts: Studio['mats']) {
     root.add(q)
   }
   /* 2D 다각형을 자른 면에 */
-  const face = (pts: P[], m: Name, z = 0, holes: P[][] = [], shade = 1) => {
+  const face = (pts: P[], m: Name, z = 0, holes: P[][] = [], shade: number | number[] = 1) => {
+    const tone = typeof shade === 'number' ? [shade, shade, shade] : shade
     const v = pts.map(([x, y]) => new T.Vector2(x, -y)),
       inner = holes.map((q) => q.map(([x, y]) => new T.Vector2(x, -y))),
       tri = T.ShapeUtils.triangulateShape(v, inner),
       all = [...v, ...inner.flat()]
-    mesh(all.flatMap((p) => [p.x, p.y, z]), all.flatMap(() => [0, 0, 1]), all.flatMap(() => [shade, shade, shade]), tri.flat(), m, true)
+    mesh(all.flatMap((p) => [p.x, p.y, z]), all.flatMap(() => [0, 0, 1]), all.flatMap(() => tone), tri.flat(), m, true)
   }
   /* 윗면: 반원만큼 파인 판 */
   const lid = (y: number, cuts: [x: number, r: number][], m: Name, x0 = L, x1 = R) => {
@@ -180,7 +208,7 @@ function build(c: Cut, mats: Studio['mats'], cuts: Studio['mats']) {
     for (const [x, r] of cuts) for (let i = 0; i <= N; i++) out.push(new T.Vector2(x - r * Math.cos((Math.PI * i) / N), r * Math.sin((Math.PI * i) / N)))
     out.push(new T.Vector2(x1, 0), new T.Vector2(x1, BACK), new T.Vector2(x0, BACK))
     const tri = T.ShapeUtils.triangulateShape(out, [])
-    mesh(out.flatMap((p) => [p.x, -y, -p.y]), out.flatMap(() => [0, 1, 0]), out.flatMap(() => (m === 'resist' ? [0.62, 0.62, 0.62] : [0.92, 0.92, 0.92])), tri.flat(), m)
+    mesh(out.flatMap((p) => [p.x, -y, -p.y]), out.flatMap(() => [0, 1, 0]), out.flatMap(() => (m === 'resist' ? [0.84, 0.84, 0.84] : [0.95, 0.95, 0.95])), tri.flat(), m)
   }
   const disc = (x: number, y: number, r: number, m: Name, shade = 0.8, bump?: (a: number, u: number) => number) => {
     const pos: number[] = [],
@@ -204,17 +232,18 @@ function build(c: Cut, mats: Studio['mats'], cuts: Studio['mats']) {
     mesh(pos, nor, col, ix, m)
   }
   /* 구멍의 뒤쪽 반. 깊을수록 어두워요 */
-  const well = (q: Hole, y0: number, y1: number, m: Name, from = y0, span = 1, r = (y: number, _a: number) => q.r(y)) => {
+  const M = c.coat?.kind === 'crumb' ? 88 : N
+  const well = (q: Hole, y0: number, y1: number, m: Name, from = y0, span = 1, r = (y: number, _a: number) => q.r(y), tint?: (y: number, a: number) => number[]) => {
     if (y1 - y0 < 0.3) return
-    const rows = 26,
+    const rows = tint ? 110 : 26,
       pos: number[] = [],
       nor: number[] = [],
       col: number[] = [],
       ix: number[] = []
     for (let j = 0; j <= rows; j++) {
       const y = y0 + ((y1 - y0) * j) / rows
-      for (let i = 0; i <= N; i++) {
-        const a = (Math.PI * i) / N,
+      for (let i = 0; i <= M; i++) {
+        const a = (Math.PI * i) / M,
           k = r(y, a),
           slope = (r(y + 1, a) - r(y - 1, a)) / 2,
           s = (m === 'oxide' ? 0.66 : 0.9) - 0.42 * Math.min(1, Math.max(0, (y - from) / span)) - 0.12 * Math.sin(a)
@@ -222,10 +251,11 @@ function build(c: Cut, mats: Studio['mats'], cuts: Studio['mats']) {
         const turn = (r(y, a + 0.05) - r(y, a - 0.05)) / 0.1 / Math.max(6, k),
             n = new T.Vector3(-Math.cos(a) - turn * Math.sin(a), -slope, Math.sin(a) - turn * Math.cos(a)).normalize()
         nor.push(n.x, n.y, n.z)
-        col.push(s, s, s)
-        if (j < rows && i < N) {
-          const t = j * (N + 1) + i
-          ix.push(t, t + 1, t + N + 1, t + 1, t + N + 2, t + N + 1)
+        const k3 = tint?.(y, a) ?? [1, 1, 1]
+        col.push(s * k3[0], s * k3[1], s * k3[2])
+        if (j < rows && i < M) {
+          const t = j * (M + 1) + i
+          ix.push(t, t + 1, t + M + 1, t + 1, t + M + 2, t + M + 1)
         }
       }
     }
@@ -255,12 +285,23 @@ function build(c: Cut, mats: Studio['mats'], cuts: Studio['mats']) {
     pts.push([R, y0], [R, y1], [L, y1])
     face(pts, m)
   }
-  const plane = (y0: number, y1: number, m: Name, shade: number) => mesh([L, -y0, -BACK, R, -y0, -BACK, R, -y1, -BACK, L, -y1, -BACK], [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], [...Array(6).fill(shade), ...Array(6).fill(shade * 0.8)], [0, 1, 2, 0, 2, 3], m)
+  /* 조각의 오른쪽 옆면. 층이 쌓인 차례가 옆에서도 보여요 */
+  const side = (y0: number, y1: number, m: Name) => y1 - y0 > 0.5 && mesh([R, -y0, 0, R, -y0, -BACK, R, -y1, -BACK, R, -y1, 0], [1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0], [...Array(6).fill(0.62), ...Array(6).fill(0.5)], [0, 1, 2, 0, 2, 3], m)
+  /* 층이 맞닿은 선 */
+  const seam = (y: number, m: Name) => {
+    let x = L
+    for (const q of [...c.holes, null]) {
+      const open = q && q.end > y + 0.3,
+        to = q ? (open ? q.x - q.r(y) : q.x) : R
+      face([[x, y - 0.7], [to, y - 0.7], [to, y + 0.9], [x, y + 0.9]], m, 0.4, [], 0.42)
+      if (q) x = open ? q.x + q.r(y) : q.x
+    }
+  }
   const rim = (y: number, m: Name, r: (q: Hole) => number) => {
     let x = L
     for (const q of [...c.holes, null]) {
       const to = q ? q.x - r(q) : R
-      face([[x, y], [to, y], [to, y + 1.8], [x, y + 1.8]], m, 0.5, [], 1.9)
+      face([[x, y], [to, y], [to, y + 1.8], [x, y + 1.8]], m, 0.5, [], 1.35)
       if (q) x = q.x + r(q)
     }
   }
@@ -273,12 +314,12 @@ function build(c: Cut, mats: Studio['mats'], cuts: Studio['mats']) {
     layer(c.base, c.low, 'si')
     for (const q of c.holes) if (q.end > c.base + 0.3) well(q, c.base, q.end, 'si', c.mask, deep)
   }
-  /* 유리 같은 막 너머로 보이는 바닥과 뒷면 */
   if (!c.bare) {
-    lid(c.base, c.holes.map((q) => [q.x, q.end > c.base + 0.3 ? q.r(c.base) : 0.01]), 'si')
-    plane(c.top, c.base, 'oxide', 0.8)
+    side(c.base, c.low, 'si')
+    seam(c.base, 'si')
   }
-  if (c.top - c.mask > 0.5) plane(c.mask, c.top, 'resist', 0.75)
+  side(c.top, c.bare ? c.low : c.base, film)
+  side(c.mask, c.top, 'resist')
   /* 깎는 막 */
   const bottom = c.bare ? c.low : c.base
   layer(c.top, bottom, film)
@@ -315,18 +356,20 @@ function build(c: Cut, mats: Studio['mats'], cuts: Studio['mats']) {
       if (q.end < c.top + 4) continue
       const { t, kind } = c.coat,
         rough = kind === 'crumb' ? 1 : 0,
-        th = (y: number, a: number) => t * (1 + rough * (0.45 * Math.sin(y * 0.15 + q.x) * Math.cos(a * 4) + 0.3 * Math.sin(y * 0.09 + 2) * Math.cos(a * 7 + 1) + 0.15 * Math.sin(y * 0.31) * Math.cos(a * 11))),
+        th = (y: number, a: number) => t * (rough ? 0.25 + 1.25 * (0.62 * lump(y / 15 + q.x, a * 2.6) + 0.38 * lump(y / 6.5, a * 6 + q.x)) : 1),
+        /* 두껍게 붙은 곳은 거뭇하고, 얇은 곳은 아래 벽이 비쳐요 */
+        stain = (k: number) => { const m = Math.max(0, Math.min(1, (k - 0.86) / 0.3)), e = m * m * (3 - 2 * m); return [[0.36, 0.055], [0.52, 0.04], [0.57, 0.03]].map(([p, q]) => p + (q - p) * e) },
         y0 = c.top + 0.5,
         y1 = q.end - 0.5,
         ys = Array.from({ length: 49 }, (_, i) => y0 + ((y1 - y0) * i) / 48)
-      for (const e of [-1, 1]) face([...ys.map((y) => [q.x + e * q.r(y), y] as P), ...[...ys].reverse().map((y) => [q.x + e * (q.r(y) - th(y, e > 0 ? 0 : Math.PI)), y] as P)], kind, 0.5)
-      well(q, y0, y1, kind, c.mask, deep, (y, a) => q.r(y) - th(y, a))
+      for (const e of [-1, 1]) face([...ys.map((y) => [q.x + e * q.r(y), y] as P), ...[...ys].reverse().map((y) => [q.x + e * (q.r(y) - th(y, e > 0 ? 0 : Math.PI)), y] as P)], kind, 0.5, [], rough ? SOOT : 1)
+      well(q, y0, y1, kind, c.mask, deep, (y, a) => q.r(y) - th(y, a), rough ? (y, a) => stain(th(y, a) / t) : undefined)
       const rb = q.r(q.end) - 1,
         hump = (x: number) => (kind === 'crumb' ? t * (1.1 + 0.35 * Math.sin(x * 0.12 + q.x) + 0.15 * Math.sin(x * 0.27)) : t * 0.5),
         xs = Array.from({ length: 31 }, (_, i) => -rb + (2 * rb * i) / 30)
       if (kind === 'crumb') {
-        face([...xs.map((x) => [q.x + x, q.end - hump(x)] as P), [q.x + rb, q.end], [q.x - rb, q.end]], kind, 0.6)
-        disc(q.x, q.end, rb, kind, 0.85, (a, u) => hump(rb * u * Math.cos(a)) * (1 - 0.3 * Math.sin(a)))
+        face([...xs.map((x) => [q.x + x, q.end - hump(x)] as P), [q.x + rb, q.end], [q.x - rb, q.end]], kind, 0.6, [], SOOT)
+        disc(q.x, q.end, rb, kind, 0.09, (a, u) => hump(rb * u * Math.cos(a)) * (1 - 0.3 * Math.sin(a)))
       }
     }
   /* 금속 */

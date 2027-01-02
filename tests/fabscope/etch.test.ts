@@ -414,14 +414,14 @@ test('주제별 학습: 묶음마다 세 줄 정리가 있고, 예전에 풀던 
   store.set('semilab.etch.lab', JSON.stringify({ v: 2, marks: [{ step: 2, picks: [1, 0, -1] }, { step: 0, picks: [-1, -1, -1] }], text: '보잉은' }))
   assert.deepEqual(readStudy('etch').pages, { case1: { step: 2, picks: [1, 0, -1] }, wrap: '보잉은' })
   writeStudy('etch', { topic: 'tune', at: { way: 9, tune: 3 }, done: ['way'], pages: {}, first: {}, again: [] })
-  assert.deepEqual(progressOf('etch', 7), { done: 1, total: 7, unit: '주제', state: 'on', now: '맞추고 재기' })
+  assert.deepEqual(progressOf('etch', 7), { done: 1, total: 7, unit: '주제', state: 'on', now: '구멍 완성하기' })
   /* 일곱 주제로 공부하던 기록도 이어져요 */
   store.set('semilab.study.etch', JSON.stringify({ topic: 'flaw', at: { gear: 2, flaw: 7, link: 3 }, done: ['gear', 'material', 'condition', 'measure'], pages: { case2: { step: 1, picks: [2, -1, -1] } } }))
-  assert.deepEqual(readStudy('etch'), { topic: 'solve', at: { flaw: 5, solve: 1, link: 2 }, done: ['way', 'tune'], pages: { case2: { step: 1, picks: [2, -1, -1] } }, first: {}, again: [] })
+  assert.deepEqual(readStudy('etch'), { topic: 'solve', at: { flaw: 6, solve: 2, link: 3 }, done: ['way', 'tune'], pages: { case2: { step: 1, picks: [2, -1, -1] } }, first: {}, again: [] })
   /* 풀이 예시가 없던 때의 기록은 원인 찾기만 한 칸 뒤로 가요. 처음이던 사람은 예시부터 봐요 */
-  for (const [was, now] of [[0, 0], [1, 2], [3, 4], [4, 5]]) {
+  for (const [was, now] of [[0, 0], [1, 3], [3, 5], [4, 6]]) {
     store.set('semilab.study.etch', JSON.stringify({ v: 2, topic: 'solve', at: { way: 3, solve: was }, done: ['way'], pages: { wrap: '보잉은' } }))
-    assert.deepEqual(readStudy('etch'), { topic: 'solve', at: { way: 3, solve: now }, done: ['way'], pages: { wrap: '보잉은' }, first: {}, again: [] })
+    assert.deepEqual(readStudy('etch'), { topic: 'solve', at: { way: 4, solve: now }, done: ['way'], pages: { wrap: '보잉은' }, first: {}, again: [] })
     /* 한 번 옮긴 기록은 다시 옮기지 않아요 */
     writeStudy('etch', readStudy('etch'))
     assert.equal(readStudy('etch').at.solve, now)
@@ -476,8 +476,8 @@ test('주제 순서: 어떤 도구나 말도 배우기 전에 먼저 나오지 �
       return i
     },
     order = (...list: string[]) => list.reduce((a, b) => (assert.ok(at(a) < at(b), `${a} → ${b}`), b))
-  /* 건식 → 건식 장비 두 가지 → 조건 → 합격 찾기 → 재기 → 불량(OES, CD-SEM, 단면 SEM을 골라요) → 폭 비교(ADI, AEI) → 데이터 */
-  order("show('way'", "show('gear1'", "tune(['intro'", "tune(['find'", "show('why'", "show('oes'", '...flaws', 'solves[0]', 'solves.slice(1)', "show('bias'", "show('map'", "'wrap'")
+  /* 건식 → 건식 장비 두 가지 → 조건 → 합격 찾기 → 멈출 때(OES) → 재기(CD-SEM, 단면 SEM) → 불량(OES, CD-SEM, 단면 SEM을 골라요) → 폭 비교(ADI, AEI) → 데이터 */
+  order("show('way'", "show('gear1'", "tune(['intro'", "tune(['find'", "show('when'", "show('oes'", "show('why'", '...flaws', 'solves[0]', 'solves.slice(1)', "show('bias'", "show('map'", "'wrap'")
   assert.deepEqual([...text.matchAll(/\{ id: '(\w+)', (?:keep|pages)/g)].map((m) => m[1]), studyTopics.etch!.map((t) => t.id))
 })
 

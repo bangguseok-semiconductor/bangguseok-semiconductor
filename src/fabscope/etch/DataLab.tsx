@@ -4,20 +4,46 @@ import { steps } from './course.ts'
 import { base, etch } from './model.ts'
 import { chambers, day, dies, makeSet, out, outPre, shownLots, signed, spec, type Chamber, type Die, type Lot, type Set3 } from './data.ts'
 import { wide, width } from './link.ts'
+import { waferPic } from './waferPic.ts'
 import { chartTip, dataCases, order, shapes, sheets, trends, type Check, type Sheet } from './inspect.ts'
 /* 웨이퍼 지도 · 관리도 · 기록을 읽는 화면. 주황은 한계를 벗어난 것에만 써요 */
 const INK = 'var(--et-edge,#4d545e)',
   SOFT = 'var(--et-text,#5b636e)',
   LINE = '#c9ced5',
   HOT = '#f2862b'
+const bad = (d: Die) => d.v > spec.high - 1
+/* 웨이퍼 사진 위에 벗어난 칩만 칠해요 */
+const Wafer = ({ map }: { map: Die[] }) => (
+  <>
+    <image href={waferPic()} width="320" height="320" />
+    {map.filter(bad).map((d) => (
+      <rect key={d.x + '-' + d.y} x={17.5 + d.x * 22} y={17.5 + d.y * 22} width="21" height="21" rx="1.5" fill={HOT} fillOpacity=".8" stroke="#a34d08" strokeWidth=".75" />
+    ))}
+  </>
+)
 export function WaferMap({ map, label, plain = false }: { map: Die[]; label: string; plain?: boolean }) {
+  if (plain) return <svg className="etSvg etMap" viewBox="0 0 320 320" role="img" aria-label={label}><Wafer map={map} /></svg>
+  const hot = map.filter(bad)
+  /* 크게 보여 줄 칩: 오른쪽 위에 가까운 것 */
+  const one = [...map].sort((p, q) => Math.hypot(p.x - 9, p.y - 3) - Math.hypot(q.x - 9, q.y - 3))[0],
+    ox = 24 + 18 + one.x * 22,
+    oy = 16 + 18 + one.y * 22
   return (
-    <svg className="etSvg etMap" viewBox={plain ? '0 0 240 240' : '0 0 600 352'} role="img" aria-label={label}>
-      <g transform={plain ? 'translate(8 8) scale(.7)' : 'translate(140 16)'}>
-        <circle cx="160" cy="160" r="159" fill="#f4f5f7" stroke={LINE} strokeWidth="1.5" />
-        {map.map((d) => (
-          <rect key={d.x + '-' + d.y} x={18 + d.x * 22} y={18 + d.y * 22} width="20" height="20" rx="2" fill={d.v > spec.high - 1 ? HOT : '#c3c9d0'} />
-        ))}
+    <svg className="etSvg etMap" viewBox="0 0 600 352" role="img" aria-label={label}>
+      <g transform="translate(24 16)"><Wafer map={map} /></g>
+      {/* 칩 하나를 크게 */}
+      <path d={`M${ox + 20} ${oy}L420 40M${ox + 20} ${oy + 20}L420 156`} stroke={SOFT} strokeWidth="1.25" strokeDasharray="4 4" fill="none" />
+      <rect x={ox} y={oy} width="20" height="20" fill="none" stroke="var(--et-edge,#14181d)" strokeWidth="2" />
+      <svg x="420" y="40" width="116" height="116" viewBox={`${18 + one.x * 22} ${18 + one.y * 22} 20 20`}>
+        <image href={waferPic()} width="320" height="320" />
+        {bad(one) && <rect x={18 + one.x * 22} y={18 + one.y * 22} width="20" height="20" fill={HOT} fillOpacity=".62" />}
+      </svg>
+      <rect x="420" y="40" width="116" height="116" rx="4" fill="none" stroke="var(--et-edge,#14181d)" strokeWidth="2" />
+      <g fontSize="15" fill="var(--et-edge,#22272e)">
+        <text x="420" y="182" fontWeight="600">네모 하나가 칩 하나</text>
+        <text x="420" y="204" fill={SOFT} fontSize="14">칩마다 구멍 폭을 재요</text>
+        <rect x="420" y="240" width="16" height="16" rx="3" fill="#7d8794" /><text x="446" y="253">정상 {map.length - hot.length}개</text>
+        <rect x="420" y="268" width="16" height="16" rx="3" fill={HOT} /><text x="446" y="281">한계 벗어남 {hot.length}개</text>
       </g>
     </svg>
   )
@@ -36,7 +62,9 @@ export function Chart({ lots, only, label }: { lots: Lot[]; only?: Chamber; labe
           p = lots.filter((l) => l.c === c)
         return (
           <g key={c}>
-            <path d={`M${X(-0.5)} ${Y(spec.high)}H${X(13.5)}M${X(-0.5)} ${Y(spec.low)}H${X(13.5)}`} stroke={SOFT} strokeWidth="1.25" strokeDasharray="6 4" />
+            <rect x={X(-0.5)} y={Y(spec.high)} width={X(13.5) - X(-0.5)} height={Y(spec.low) - Y(spec.high)} fill="#2f9e6a" fillOpacity=".1" />
+            {only && <text x={X(-0.5) + 10} y={Y(spec.low) - 10} fontSize="14" fill="#2b8a5c" fontWeight="600">정상 범위</text>}
+            <path d={`M${X(-0.5)} ${Y(spec.high)}H${X(13.5)}M${X(-0.5)} ${Y(spec.low)}H${X(13.5)}`} stroke={SOFT} strokeWidth="1.25" strokeDasharray="6 4" opacity=".7" />
             <path d={'M' + p.map((l) => `${X(l.d)} ${Y(l.v).toFixed(1)}`).join('L')} fill="none" stroke={INK} strokeWidth="2" strokeLinejoin="round" />
             {p.map((l) => (
               <circle key={l.d} cx={X(l.d)} cy={Y(l.v)} r={out(l.v) ? 6 : 3.5} fill={out(l.v) ? HOT : INK} stroke="#fff" strokeWidth="1.5">
@@ -49,8 +77,8 @@ export function Chart({ lots, only, label }: { lots: Lot[]; only?: Chamber; labe
                   챔버 {c}
                 </text>
               )}
-              <text x="108" y={Y(spec.high) + 5} textAnchor="end">{spec.high}</text>
-              <text x="108" y={Y(spec.low) + 5} textAnchor="end">{spec.low}</text>
+              <text x="108" y={Y(spec.high) + 5} textAnchor="end">{only ? '위 한계 ' : ''}{spec.high}</text>
+              <text x="108" y={Y(spec.low) + 5} textAnchor="end">{only ? '아래 한계 ' : ''}{spec.low}</text>
             </g>
           </g>
         )
@@ -59,7 +87,7 @@ export function Chart({ lots, only, label }: { lots: Lot[]; only?: Chamber; labe
         {[0, 4, 8, 13].map((d) => (
           <text key={d} x={X(d)} y="340" textAnchor="middle">{day(d)}</text>
         ))}
-        {only && <text x="16" y="28">윗폭 (nm)</text>}
+        {only && <text x="16" y="28">구멍 윗폭 (nm)</text>}
       </g>
     </svg>
   )
@@ -90,7 +118,7 @@ const Table = ({ head, rows, name }: { head: string[]; rows: { cells: React.Reac
 )
 const ToolLog = ({ set }: { set: Set3 }) => (
   <div className="etPaper">
-    <Table name="챔버별 정비 기록" head={['챔버', '마지막 정비', '포커스 링을 쓴 시간']} rows={chambers.map((c) => ({ cells: [c, set.service[c][0], `${set.service[c][1]}시간`] }))} />
+    <Table name="챔버별 정비 기록" head={['챔버', '마지막 정비', '포커스 링을 쓴 시간']} rows={chambers.map((c) => ({ cells: [c, set.service[c][0], <span className="etBar" key="b"><i style={{ width: `${set.service[c][1] / 6}%` }} /><b>{set.service[c][1]}시간</b></span>] }))} />
     <dl>
       <dt>식각 레시피</dt>
       <dd>{set.recipe ? `${day(set.recipe.d)}에 바뀜. ${set.recipe.text}` : '바뀐 것 없음'}</dd>
@@ -111,7 +139,7 @@ export function ReadMap() {
   return (
     <div className="etGrid" ref={useTop<HTMLDivElement>()}>
       <div className="etLeft">
-        <Figure tag="웨이퍼 지도" sub="주황은 폭이 한계를 벗어난 칩">
+        <Figure tag="웨이퍼 지도" sub="웨이퍼를 위에서 내려다본 모습">
           <WaferMap map={dies(s.id, 12)} label={`웨이퍼 지도. ${s.mean}`} />
         </Figure>
         <div className="etPick" role="group" aria-label="무늬 고르기">
@@ -148,7 +176,7 @@ export function ReadChart() {
   return (
     <div className="etGrid" ref={useTop<HTMLDivElement>()}>
       <div className="etLeft">
-        <Figure tag="관리도(SPC)" sub="점 하나가 로트 하나" note={chartTip}>
+        <Figure tag="관리도(SPC)" sub="하루에 한 묶음씩 잰 구멍 폭" note={chartTip}>
           <Chart lots={lots} only={at === 0 ? 'A' : 'B'} label={`관리도. ${t.mean}`} />
         </Figure>
       </div>
@@ -175,6 +203,34 @@ export function ReadChart() {
     </div>
   )
 }
+/* 이상이 나타난 모습: 한 챔버, 모든 챔버, 특정 로트, 가장자리 */
+const Sign = ({ n }: { n: number }) => (
+  <svg viewBox="0 0 96 64" width="96" height="64" aria-hidden="true">
+    {n === 3 ? (
+      <svg x="18" y="2" width="60" height="60" viewBox="0 0 320 320"><Wafer map={dies('edge', 12)} /></svg>
+    ) : n === 2 ? (
+      [0, 1, 2, 3].map((i) => {
+        const hot = i === 2
+        return (
+          <g key={i} transform={`translate(${4 + i * 23} 18)`}>
+            <path d="M5 0h9v4h-9z" fill="#8c929b" /><rect y="3" width="19" height="25" rx="3" fill={hot ? HOT : '#c9d0d8'} />
+            {[0, 1, 2, 3].map((k) => <path key={k} d={`M3 ${9 + k * 5}h13`} stroke={hot ? '#a34d08' : '#7d8794'} strokeWidth="1.5" />)}
+          </g>
+        )
+      })
+    ) : (
+      ['A', 'B', 'C'].map((c, i) => {
+        const hot = n === 1 || i === 1
+        return (
+          <g key={c} transform={`translate(${3 + i * 31} 10)`}>
+            <rect width="28" height="44" rx="4" fill={hot ? HOT : '#c9d0d8'} /><rect x="4" y="5" width="20" height="14" rx="2" fill={hot ? '#a34d08' : '#7d8794'} /><path d="M6 33h16" stroke="#fff" strokeWidth="3" strokeLinecap="round" />
+            <text x="14" y="29" textAnchor="middle" fontSize="9" fontWeight="700" fill={hot ? '#3a1c04' : '#3f4854'}>{c}</text>
+          </g>
+        )
+      })
+    )}
+  </svg>
+)
 /** 판단 순서 */
 export const Order = () => (
   <div className="etVersus" ref={useTop<HTMLDivElement>()}>
@@ -182,9 +238,9 @@ export const Order = () => (
     <h3>{order.ask}</h3>
     <p>{order.body}</p>
     <dl className="etOrder">
-      {order.rows.map(([see, go, why]) => (
+      {order.rows.map(([see, go, why], i) => (
         <div key={see}>
-          <dt>{see}</dt>
+          <dt><Sign n={i} />{see}</dt>
           <dd>
             <b>{go}</b>
             <span>{why}</span>
@@ -302,6 +358,41 @@ export function DataAgain({ n, step, pick, set, order }: { n: 0 | 1 | 2; step: 1
     />
   )
 }
+/* 대시보드 칸의 작은 그림. 열어 보기 전에는 내용 없이 모양만 보여 줘요 */
+function Peek({ id, set }: { id: Sheet; set: Set3 | null }) {
+  if (id === 'map') return <svg viewBox="0 0 320 128" aria-hidden="true"><svg x="96" width="128" height="128" viewBox="0 0 320 320"><Wafer map={set?.map ?? []} /></svg></svg>
+  if (id === 'spc')
+    return (
+      <svg viewBox="0 0 320 128" aria-hidden="true">
+        <rect x="8" y="42" width="304" height="52" fill="#2f9e6a" fillOpacity=".1" />
+        <path d="M8 42H312M8 94H312" stroke={SOFT} strokeDasharray="5 4" opacity=".7" />
+        {set ? (
+          chambers.map((c) => {
+            const p = set.lots.filter((l) => l.c === c),
+              Y = (v: number) => 94 - ((v - 144) / 12) * 52
+            return <g key={c}><path d={'M' + p.map((l) => `${18 + l.d * 22} ${Y(l.v)}`).join('L')} fill="none" stroke={INK} strokeWidth="1.75" />{p.filter((l) => out(l.v)).map((l) => <circle key={l.d} cx={18 + l.d * 22} cy={Y(l.v)} r="4" fill={HOT} />)}</g>
+          })
+        ) : (
+          <path d="M18 68H304" stroke={LINE} strokeWidth="3" strokeLinecap="round" />
+        )}
+      </svg>
+    )
+  return (
+    <svg viewBox="0 0 320 128" aria-hidden="true">
+      {[0, 1, 2, 3].map((i) => {
+        const l = id === 'lot' && set ? shownLots(set)[i] : null,
+          hot = !!l && (out(l.v) || outPre(l.pre)),
+          used = id === 'tool' && set && i < 3 ? set.service[chambers[i]][1] / 600 : 0
+        return (
+          <g key={i} transform={`translate(8 ${14 + i * 28})`}>
+            <path d="M0 22H304" stroke={LINE} />
+            {id === 'tool' && i === 3 ? null : <><rect width="44" height="10" rx="5" fill={LINE} /><rect x="76" width="68" height="10" rx="5" fill={LINE} /><rect x="176" width="128" height="10" rx="5" fill={hot ? HOT : LINE} opacity={id === 'tool' ? 0.5 : 1} />{used > 0 && <rect x="176" width={128 * used} height="10" rx="5" fill={INK} />}</>}
+          </g>
+        )
+      })}
+    </svg>
+  )
+}
 /** 데이터로 원인 찾기. picks는 [어디부터 볼지, 먼저 할 일], open은 열어 본 데이터를 연 차례대로 */
 export type DataMark = Mark & { open: Sheet[]; at?: Sheet }
 export const dataStart: DataMark = { step: 0, picks: [-1, -1], open: [] }
@@ -317,20 +408,34 @@ export function DataSolve({ n, mark, save, order }: { n: 0 | 1 | 2; mark: DataMa
   return (
     <div className="etGrid" ref={useTop<HTMLDivElement>()}>
       <div className="etLeft">
-        <div className="etSheets" role="group" aria-label="볼 데이터 고르기">
-          {sheets.map((s) => (
-            <button key={s.id} aria-pressed={now === s.id} data-seen={mark.open.includes(s.id) || undefined} onClick={() => show(s.id)}>
-              <b>{s.name}</b>
-              <span>{s.tell}</span>
-            </button>
-          ))}
-        </div>
         {sheet ? (
-          <Figure tag={sheet.name} sub={now === 'map' || now === 'spc' ? c.what : now === 'tool' ? '챔버 A·B·C' : '이상한 로트와 정상 로트'} note={sheet.hint}>
-            {now === 'map' ? <WaferMap map={set.map} label="이상한 로트의 웨이퍼 지도" /> : now === 'spc' ? <Chart lots={set.lots} label="챔버별 관리도" /> : now === 'tool' ? <ToolLog set={set} /> : <LotLog set={set} />}
-          </Figure>
+          <>
+            <div className="etTabs" role="group" aria-label="볼 데이터 고르기">
+              <button type="button" aria-label="대시보드로" onClick={() => save({ ...mark, at: undefined })}>
+                <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M3 3h6v6H3zM11 3h6v6h-6zM3 11h6v6H3zM11 11h6v6h-6z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /></svg>
+              </button>
+              {sheets.map((s) => (
+                <button key={s.id} type="button" aria-pressed={now === s.id} onClick={() => show(s.id)}>{s.name}</button>
+              ))}
+            </div>
+            <Figure tag={sheet.name} sub={now === 'map' || now === 'spc' ? c.what : now === 'tool' ? '챔버 A·B·C' : '이상한 로트와 정상 로트'} note={sheet.hint}>
+              {now === 'map' ? <WaferMap map={set.map} label="이상한 로트의 웨이퍼 지도" /> : now === 'spc' ? <Chart lots={set.lots} label="챔버별 관리도" /> : now === 'tool' ? <ToolLog set={set} /> : <LotLog set={set} />}
+            </Figure>
+          </>
         ) : (
-          <p className="etEmpty">무엇부터 볼까요? 위에서 하나를 골라 열어 보세요.</p>
+          <div className="etDash" role="group" aria-label="볼 데이터 고르기">
+            <p><b>식각 모니터링</b><span>3월 15일 · 챔버 A B C</span></p>
+            {sheets.map((s) => {
+              const seen = mark.open.includes(s.id)
+              return (
+                <button key={s.id} type="button" data-seen={seen || undefined} onClick={() => show(s.id)}>
+                  <b>{s.name}</b>
+                  <span>{s.tell}</span>
+                  <Peek id={s.id} set={seen ? set : null} />
+                </button>
+              )
+            })}
+          </div>
         )}
       </div>
       <div className="etRight">

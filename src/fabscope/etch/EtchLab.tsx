@@ -3,6 +3,7 @@ import { amount, base, dial, etch, film as wafer, filmOf, num, gas0, glow, moves
 import type { Cut as Cut3 } from './cut3d.ts'
 import type { EtchFig } from './quiz.ts'
 import { cases, checks, example, flaws, knobs, units, oxygen, undercut, sample, sources, steps, tools, whyMeasure, wrap, type Card, type Cause, type Chain, type Fact, type Fixed, type Tool } from './course.ts'
+import { opens, stops } from './open.ts'
 /* 식각 주제별 학습에서 쓰는 화면 조각들. 어떤 순서로 나오는지는 topics.tsx가 정하고, 다음·이전 단추는 바깥 틀(study)이 그려요 */
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 const full = (k: Partial<Knobs>): Knobs => ({ ...base, ...k })
@@ -85,8 +86,67 @@ export function useCut(spec: Cut3 | null) {
   })
   return [el, ok && want] as const
 }
-/** 그림 위의 이름. 어떤 재료 위에서도 읽히게 어두운 테두리를 둘러요 */
-export const Name = (p: React.SVGProps<SVGTextElement>) => <text {...p} fill="#fff" stroke="#14181d" strokeWidth="3.5" strokeOpacity=".82" strokeLinejoin="round" paintOrder="stroke" fontWeight="600" />
+/** 그림 위의 이름. 밝은 산화막 위에는 어두운 글씨(ink), 그 밖에는 흰 글씨 */
+export const Name = ({ ink, ...p }: React.SVGProps<SVGTextElement> & { ink?: boolean }) => <text {...p} fill={ink ? '#14262c' : '#fff'} stroke={ink ? 'none' : '#14181d'} strokeWidth="2" strokeOpacity=".35" strokeLinejoin="round" paintOrder="stroke" fontWeight="600" />
+/** 그림 밖으로 뺀 이름표. 구멍이나 모서리 위에서도 또렷해요 */
+export const Chip = ({ x, y, text }: { x: number; y: number; text: string }) => {
+  const w = [...text].reduce((n, t) => n + (/[가-힣]/.test(t) ? 14 : t === ' ' ? 4.5 : 9.6), 18)
+  return (
+    <g>
+      <rect x={x - w / 2} y={y - 18} width={w} height="26" rx="8" fill="#14181d" />
+      <text x={x} y={y} textAnchor="middle" fill="#fff" fontWeight="600">{text}</text>
+    </g>
+  )
+}
+/** 한 번의 식각을 세 걸음으로. 지금 어디쯤인지 위에 늘 보여요 */
+export const Walk3 = ({ at }: { at: 0 | 1 | 2 }) => (
+  <ol className="etWalk" aria-label="한 번의 식각">
+    {['조건 정하기', '멈출 때 찾기', '다 깎은 뒤 재기'].map((t, i) => (
+      <li key={t} aria-current={i === at ? 'step' : undefined} data-past={i < at || undefined}><i>{i + 1}</i>{t}</li>
+    ))}
+  </ol>
+)
+/** 주제의 첫 장면 */
+export function Opening({ id }: { id: keyof typeof opens }) {
+  const o = opens[id]
+  return (
+    <div className="etOpen" ref={useTop<HTMLDivElement>()}>
+      <img src={`study/etch-${id}.jpg`} alt="" />
+      <div>
+        {o.back && <small>지난번에는 {o.back}</small>}
+        <h3>{o.title}</h3>
+        <p>{o.scene}</p>
+        <h4>이번에 할 일</h4>
+        <ol>
+          {o.learn.map(([a, b]) => (
+            <li key={a}><span><b>{a}</b>{b}</span></li>
+          ))}
+        </ol>
+      </div>
+    </div>
+  )
+}
+/** 다 뚫린 때: 일찍, 제때, 늦게 멈춘 구멍 비교 */
+export const WhenStop = () => (
+  <div className="etGrid" ref={useTop<HTMLDivElement>()}>
+    <div className="etLeft">
+      <ul className="etStops">
+        {stops.rows.map((r) => (
+          <li key={r.name} data-ok={r.t === 0 || undefined}>
+            <Section k={full({ t: r.t })} crop mark={['under', 'silicon']} label={r.name} />
+            <b>{r.name}</b>
+            <span>{r.see}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+    <div className="etRight">
+      <h3>{stops.ask}</h3>
+      <p className="etMean">{stops.mean}</p>
+      <p className="etWord">{stops.word}</p>
+    </div>
+  </div>
+)
 /* 재료 질감: 앞면은 위에서 빛을 받고, 구멍 안쪽은 둥근 뒷벽이 보여요 */
 export const Skin = ({ id }: { id: string }) => {
   const g = (n: string, c: string[], flat = false) => (
@@ -106,6 +166,14 @@ export const Skin = ({ id }: { id: string }) => {
     </defs>
   )
 }
+/* 작은 웨이퍼 그림에 구멍 자리를 찍어요 */
+const Spot = ({ x, text, at, sem }: { x: number; text: string; at: 0 | 1; sem: boolean }) => (
+  <g>
+    <circle cx={x - 62} cy="368" r="11" fill={sem ? '#383d44' : '#c9d0d8'} stroke={sem ? '#eef1f4' : '#5b636e'} strokeWidth="1.25" />
+    <circle cx={x - 62 + at * 7.5} cy="368" r="3" fill="var(--c-accent)" />
+    <text x={x - 44} y="373" fontSize="14" fontWeight="600" fill={sem ? '#ffffffd9' : 'var(--et-text,#5b636e)'}>{text}</text>
+  </g>
+)
 /** path는 이온이 지나는 길: mask는 닳은 감광막 모서리에서 튄 이온, ion은 비스듬히 들어온 이온 */
 export function Section({ k, fine = 1, worn = 0, ghost = false, mark, sem = false, film = false, path, crop = false, label }: { k: Knobs; fine?: number; worn?: number; path?: Cause['path']; ghost?: boolean; film?: boolean; crop?: boolean; mark?: Flaw | Flaw[]; sem?: boolean; label?: string }) {
   const v = useEased({ ...k, fine, worn }),
@@ -134,16 +202,16 @@ export function Section({ k, fine = 1, worn = 0, ghost = false, mark, sem = fals
   /* 이온이 닿는 자리를 화살표로 가리킬 때는 동그라미를 그리지 않아요 */
   const marks = path ? [] : [mark ?? []].flat().filter((m) => c.flaws.includes(m))
   const tilt = 3 + Math.max(0, v.p) * 7
-  const view: Cut3['view'] = crop ? [0, 22, 384, 262] : [0, 0, 600, 352],
+  const view: Cut3['view'] = crop ? [0, 22, 384, 262] : [0, 0, 600, 388],
     [el, real] = useCut(
-      sem ? null : { view, mask: TOP - h, top: TOP, base: TOP + DEEP, low: TOP + DEEP + 52, back: 62, facet: [cx, cy], coat: film ? { t: coat, kind: 'film' } : undefined, holes: holes.map(([x, half, d]) => ({ x, r: (y) => wall(c, half, (y - TOP) / DEEP), end: TOP + d * DEEP })) },
+      sem ? null : { view, mask: TOP - h, top: TOP, base: TOP + DEEP, low: TOP + DEEP + 52, back: 62, split: [338, 378], facet: [cx, cy], coat: film ? { t: coat, kind: 'film' } : undefined, holes: holes.map(([x, half, d]) => ({ x, r: (y) => wall(c, half, (y - TOP) / DEEP), end: TOP + d * DEEP })) },
     )
   const drawing = (
-    <svg className="etSvg" viewBox={crop ? '0 22 384 262' : '0 0 600 352'} role="img" aria-label={label ?? `식각 단면. ${c.flaws.length ? c.flaws.map(nameOf).join(', ') : '불량 없음'}`}>
+    <svg className="etSvg" viewBox={crop ? '0 22 384 262' : '0 0 600 388'} role="img" aria-label={label ?? `식각 단면. ${c.flaws.length ? c.flaws.map(nameOf).join(', ') : '불량 없음'}`}>
       {!real && (
         <>
       {!sem && <Skin id={id} />}
-      <rect width="600" height="352" fill={p.bg} />
+      <rect width="600" height="388" fill={p.bg} />
       {!sem && <rect width="600" height="64" fill={`url(#${id}pl)`} />}
       <rect x="0" y={TOP + DEEP} width="600" height="52" fill={sem ? p.si : `url(#${id}si)`} />
       <rect x="0" y={TOP} width="600" height={DEEP} fill={sem ? p.ox : `url(#${id}ox)`} />
@@ -162,6 +230,7 @@ export function Section({ k, fine = 1, worn = 0, ghost = false, mark, sem = fals
       ))}
         </>
       )}
+      {!real && <rect x="346" y="40" width="30" height="280" fill={p.bg} />}
       {real &&
         holes.map(([x, half, d, g], i) => (
           <g key={i} fill="none" strokeLinejoin="round">
@@ -226,15 +295,15 @@ export function Section({ k, fine = 1, worn = 0, ghost = false, mark, sem = fals
       )}
       {real ? (
         <g fontSize="15">
-          {h > 15 && <Name x="592" y={TOP - h / 2 + 5} textAnchor="end">감광막</Name>}
-          <Name x="592" y={TOP + DEEP / 2 + 4} textAnchor="end">산화막</Name>
-          <Name x="592" y={TOP + DEEP + 32} textAnchor="end">실리콘</Name>
+          {h > 15 && <Name x="562" y={TOP - h / 2 + 5} textAnchor="end">감광막</Name>}
+          <Name ink x="562" y={TOP + DEEP / 2 + 4} textAnchor="end">산화막</Name>
+          <Name x="562" y={TOP + DEEP + 32} textAnchor="end">실리콘</Name>
           <text x={path === 'mask' ? 178 : 168} y="26" fill={p.text} fontWeight="600">이온</text>
           {film && (
             <>
-              <Name x="360" y={TOP + 38} textAnchor="middle">보호막</Name>
-              <Name x="360" y={TOP + 60} textAnchor="middle">{v.o > 0.5 ? '얇음' : v.o < -0.5 ? '두꺼움' : '적당'}</Name>
-              <path d={`M392 ${TOP + 34}H${468 - wall(c, 44, 0.2) + Math.min(3, coat / 2)}`} stroke="#fff" strokeWidth="2" fill="none" />
+              <Name ink x="206" y={TOP + 38} textAnchor="middle">보호막</Name>
+              <Name ink x="206" y={TOP + 60} textAnchor="middle">{v.o > 0.5 ? '얇음' : v.o < -0.5 ? '두꺼움' : '적당'}</Name>
+              <path d={`M180 ${TOP + 34}H${112 + wall(c, 44, 0.2) - Math.min(3, coat / 2)}`} stroke="#14262c" strokeWidth="2" fill="none" />
             </>
           )}
         </g>
@@ -246,11 +315,11 @@ export function Section({ k, fine = 1, worn = 0, ghost = false, mark, sem = fals
         {!sem && <text x={path === 'mask' ? 178 : 160} y="28">이온</text>}
         {film && (
           <>
-            <text x="360" y={TOP + 38} textAnchor="middle" fill="#3a4656" fontWeight="600">
+            <text x="206" y={TOP + 38} textAnchor="middle" fill="#3a4656" fontWeight="600">
               보호막
-              <tspan x="360" dy="1.4em">{v.o > 0.5 ? '얇음' : v.o < -0.5 ? '두꺼움' : '적당'}</tspan>
+              <tspan x="206" dy="1.4em">{v.o > 0.5 ? '얇음' : v.o < -0.5 ? '두꺼움' : '적당'}</tspan>
             </text>
-            <path d={`M392 ${TOP + 34}H${468 - wall(c, 44, 0.2) + Math.min(3, coat / 2)}`} stroke="#3a4656" strokeWidth="1.25" fill="none" />
+            <path d={`M180 ${TOP + 34}H${112 + wall(c, 44, 0.2) - Math.min(3, coat / 2)}`} stroke="#3a4656" strokeWidth="1.25" fill="none" />
           </>
         )}
       </g>
@@ -258,8 +327,11 @@ export function Section({ k, fine = 1, worn = 0, ghost = false, mark, sem = fals
       <g fill={p.text} fontSize="13" textAnchor="middle">
         <text x="112" y="340">큰 구멍</text>
         <text x="268" y="340">작은 구멍</text>
-        <text x="468" y="340">웨이퍼 가장자리</text>
+        <text x="468" y="340">큰 구멍</text>
       </g>
+      {/* 세 구멍이 웨이퍼의 어디에 있는지 */}
+      <Spot x={174} text="웨이퍼 가운데" at={0} sem={sem} />
+      <Spot x={474} text="웨이퍼 가장자리" at={1} sem={sem} />
       {marks.map((m) => (
         <ellipse key={m} cx={spots[m][0]} cy={spots[m][1]} rx={spots[m][2]} ry={spots[m][3]} fill="none" stroke="var(--c-accent)" strokeWidth="2.5" />
       ))}
@@ -335,8 +407,8 @@ export function Trench({ gas, ghost = false, film = false, mark = false, crop = 
       )}
       {real ? (
         <g fontSize="15">
-          <Name x="592" y={top - 12} textAnchor="end">감광막</Name>
-          <Name x="592" y={top + 204} textAnchor="end">실리콘</Name>
+          <Name x="564" y={top - 12} textAnchor="end">감광막</Name>
+          <Name x="564" y={top + 204} textAnchor="end">실리콘</Name>
           <text x="176" y="26" fill={p.text} fontWeight="600">이온</text>
           {film && (
             <>
@@ -906,7 +978,6 @@ export function WhyMeasure() {
   return (
     <div className="etGrid" ref={useTop<HTMLDivElement>()}>
       <div className="etRight">
-        <small>왜 재나요</small>
         <h3>{whyMeasure.ask}</h3>
         <p className="etMean">{whyMeasure.mean}</p>
         <p className="etWord">{whyMeasure.word}</p>
@@ -917,7 +988,7 @@ export function WhyMeasure() {
           <li key={when}>
             <b>{when}</b>
             <div>
-              <View tool={tools[i].id} k={full(sample)} />
+              <View tool={tools[i + 1].id} k={full(sample)} />
               <span>
                 <strong>{doubt}</strong>
                 {how}
@@ -968,9 +1039,8 @@ export function ReadOes() {
         </Monitor>
       </div>
       <div className="etRight">
-        <small>끝난 때 알아내기</small>
-        <h3>{t.name}</h3>
-        <p className="etMean">{t.mean}</p>
+        <h3>빛이 약해지면 다 깎인 거예요</h3>
+        <p className="etMean">이 빛을 읽는 장치를 {t.name}라고 해요.</p>
         <p className="etWord">{t.word}</p>
         <Facts list={t.facts.slice(0, 3)} />
       </div>

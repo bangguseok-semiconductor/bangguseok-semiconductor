@@ -5,7 +5,7 @@ export type TopicMeta = { id: string; name: string; line: string; /** 걸리는 
 export const studyTopics: Partial<Record<FabLessonId, TopicMeta[]>> = {
   etch: [
     { id: 'way', name: '방법과 조건', line: '건식과 습식, 장비 두 가지, 조건 다섯 개', min: 7 },
-    { id: 'tune', name: '맞추고 재기', line: '합격 조건을 찾고, 제대로 됐는지 재기', min: 8 },
+    { id: 'tune', name: '구멍 완성하기', line: '조건을 정하고, 제때 멈추고, 다 깎은 뒤 재기', min: 9 },
     { id: 'flaw', name: '불량', line: '모양과 원인, 첫 번째 원인 찾기', min: 7 },
     { id: 'solve', name: '원인 찾기', line: '풀이 예시 하나와, 단서를 모으는 문제 네 개', min: 14 },
     { id: 'link', name: '앞뒤 공정', line: '포토에서 금속 채우기까지', min: 4 },
@@ -32,6 +32,11 @@ const moveEtch = (s: Study): Study => {
 }
 /* 원인 찾기 앞에 풀이 예시가 들어와서 보던 자리를 한 칸 뒤로 옮겨요 */
 const addExample = (s: Study): Study => (s.at.solve ? { ...s, at: { ...s.at, solve: s.at.solve + 1 } } : s)
+/* 주제마다 첫 장면이 생겼고, 구멍 완성하기는 차례가 바뀌어서 보던 자리를 옮겨요 */
+const addOpening = (s: Study): Study => ({
+  ...s,
+  at: Object.fromEntries(Object.entries(s.at).map(([t, n]) => [t, !n || t === 'sheet' ? n : t === 'tune' ? ([0, 2, 3, 4, 8, 6, 7, 9][n] ?? 9) : n + 1])),
+})
 /** first는 문제마다 처음 고른 답(나중에 맞혀도 바꾸지 않아요), again은 다시 볼 문제.
     문제 이름은 '주제/문제'예요. 모두 이 브라우저에만 남고 서버로 보내지 않아요 */
 export type Study = { topic?: string; at: Record<string, number>; done: string[]; pages: Record<string, unknown>; first: Record<string, number>; again: string[] }
@@ -70,7 +75,7 @@ export function readStudy(id: string): Study {
   const v = parse(key(id))
   if (isObject(v)) {
     const got: Study = { topic: typeof v.topic === 'string' ? v.topic : undefined, at: isObject(v.at) ? (v.at as Study['at']) : {}, done: texts(v.done), pages: isObject(v.pages) ? v.pages : {}, first: isObject(v.first) ? (Object.fromEntries(Object.entries(v.first).filter(([, x]) => typeof x === 'number')) as Study['first']) : {}, again: [...new Set(texts(v.again))] }
-    return id !== 'etch' || v.v === 3 ? got : v.v === 2 ? addExample(got) : moveEtch(got)
+    return id !== 'etch' || v.v === 4 ? got : addOpening(v.v === 3 ? got : v.v === 2 ? addExample(got) : moveEtch(got))
   }
   const s: Study = { at: {}, done: [], pages: {}, first: {}, again: [] }
   /* 예전 실전 학습에서 풀던 식각 문제와 적은 답을 이어받아요 */
@@ -83,7 +88,7 @@ export function readStudy(id: string): Study {
 }
 export function writeStudy(id: string, v: Study) {
   try {
-    localStorage.setItem(key(id), JSON.stringify({ v: 3, ...v }))
+    localStorage.setItem(key(id), JSON.stringify({ v: 4, ...v }))
   } catch {}
 }
 export type Progress = { done: number; total: number; unit: '주제' | '단계'; state: 'before' | 'on' | 'done'; now: string }

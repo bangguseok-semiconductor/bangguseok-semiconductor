@@ -75,9 +75,12 @@ export function StudyProcess({ id, menu, profile, onBack, onWorkspace, onQuiz, o
           <div className="srMore">
             {topics && (
               <button type="button" className="srQuiet" onClick={() => setOpen({ step: 0 })}>
-                장비 속 3D
+                {def.name} 장비 배우기
               </button>
             )}
+            <button type="button" className="srQuiet" onClick={onLine}>
+              라인 보기
+            </button>
             <button type="button" className="srQuiet" onClick={onQuiz}>
               퀴즈 풀기
             </button>

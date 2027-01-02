@@ -19,14 +19,16 @@ import {LineHint} from './LineHint';
 /* 방진복 → 에어샤워 → 8대 공정을 한 화면으로 이어요. 두 3D 화면을 같이 띄워 두고, 문을 지나는 순간 바꿔서 끊기지 않아요. */
 const FabLine=lazy(()=>import('../fabscope/FabLine'));
 const EquipStudy=lazy(()=>import('../fabscope/EquipStudy'));
-type P={solo?:boolean;/** 퀴즈 화면이 위에 떠 있는 동안 쉬어요. 보던 자리는 그대로 남아요 */away?:boolean;start?:'gown'|'line';lineStart?:LineStart;menu?:ReactNode;onExit?:()=>void;/** 처음 고르는 화면으로 돌아가기 */onHome?:()=>void;/** 장비 화면의 학습 패널에서 퀴즈 풀기 */onQuiz?:(bay:number)=>void;/** 라인에서 배운 공정을 학습하기에서 자세히 */onStudy?:(bay:number)=>void;profile?:ReactNode;onDiagnosis?:(code:string,name:string)=>void};
-export function FabTour({solo,away=false,start='gown',lineStart='line',menu,onExit,onHome,onQuiz,onStudy,profile,onDiagnosis}:P){
+type P={solo?:boolean;/** 퀴즈 화면이 위에 떠 있는 동안 쉬어요. 보던 자리는 그대로 남아요 */away?:boolean;start?:'gown'|'line';lineStart?:LineStart;/** 이 공정 앞에서 시작해요. 한 번 쓰면 비워요 */bay?:{current:number|null};menu?:ReactNode;onExit?:()=>void;/** 처음 고르는 화면으로 돌아가기 */onHome?:()=>void;/** 장비 화면의 학습 패널에서 퀴즈 풀기 */onQuiz?:(bay:number)=>void;/** 라인에서 배운 공정을 학습하기에서 자세히 */onStudy?:(bay:number)=>void;profile?:ReactNode;onDiagnosis?:(code:string,name:string)=>void};
+export function FabTour({solo,away=false,start='gown',lineStart='line',bay,menu,onExit,onHome,onQuiz,onStudy,profile,onDiagnosis}:P){
  const[view,setView]=useState(start),[gownOn,setGownOn]=useState(start==='gown'),[lineOn,setLineOn]=useState(start==='line'),[stage,setStage]=useState<Stage>('gown'),[going,setGoing]=useState<number|null>(null),[guide,setGuide]=useState(0),[list,setList]=useState(false),[walkView,setWalkView]=useState(true),[panel,setPanel]=useState(false),[follow,setFollow]=useState(false),[equip,setEquip]=useState<Equip|null>(null),passed=usePassedCount(),[wait,setWait]=useState(false),[study,setStudy]=useState<''|'info'|'memo'>(''),[note,setNote]=useState(()=>readLessonNote('cleanroom'));
  const scene=useRef<GownScene|null>(null),gownReady=useRef(false),back=useRef<'gown'|'air'|null>(null),lineRef=useRef(lineOn);lineRef.current=lineOn;
  fabHost.solo=!!solo;fabHost.asleep=view!=='line'||away;fabHost.onWalkView=setWalkView;fabHost.onPanel=setPanel;fabHost.onFollow=setFollow;fabHost.onEquip=setEquip;
  /* 단독 페이지에는 학습 화면이 없어서 전체 사이트를 새 창으로 열어요 */
  fabHost.study=onStudy??(solo?()=>{window.open('../bangguseok-fabscope-v2/','_blank','noopener')}:undefined);
  useEffect(()=>()=>{fabHost.asleep=false;fabHost.ready=false;fabHost.onWalkView=fabHost.onPanel=fabHost.onFollow=fabHost.onEquip=fabHost.study=undefined;fabHost.solo=false},[]);
+ /* 학습하기에서 '라인 보기'로 오면 그 공정 앞까지 걸어가요 */
+ useEffect(()=>{const k=bay?.current;if(k==null)return;if(bay)bay.current=null;let n=0;const t=setInterval(()=>{if(fabHost.ready&&fabHost.goBay||++n>150){clearInterval(t);fabHost.goBay?.(k)}},200);return()=>clearInterval(t)},[]);
  const needLine=()=>{if(!lineRef.current){lineRef.current=true;setLineOn(true)}};
  /* 갱의실이 뜨고 나면 라인을 뒤에서 미리 준비해요. 휴대폰은 다 입은 뒤에 */
  const preload=()=>{const phone=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches;if(!phone)setTimeout(needLine,1200)};

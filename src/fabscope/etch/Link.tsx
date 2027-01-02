@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Facts, Figure, looks, Name, Skin, useCut, useEased, useTop } from './EtchLab.tsx'
+import { Chip, Facts, Figure, looks, Name, Skin, useCut, useEased, useTop } from './EtchLab.tsx'
 import { scenes, shapeOf, width, type Scene, type Stage } from './link.ts'
 /* 앞뒤 공정의 단면 그림. 포토부터 금속 배선까지 같은 구멍 두 개가 이어서 바뀌어요 */
 const TOP = 132,
@@ -84,22 +84,22 @@ export function FlowCut({ stage, label }: { stage: Stage; label: string }) {
         </g>
       )}
       <g fill={p.text} fontSize="15" fontWeight="500">
-        {stage === 'photo' && <Size x={XS[0]} half={shapeOf.photo.half} y={TOP - 14} name="ADI" nm={width.adi} up={TOP - 86} />}
+        {stage === 'photo' && <Size x={XS[0]} half={shapeOf.photo.half} y={TOP - 14} name="ADI" nm={width.adi} up={TOP - 110} />}
         {stage === 'etched' && (
           <>
             <path d={[-1, 1].map((e) => `M${XS[0] + e * shapeOf.photo.half} ${TOP - 30}V${TOP + 70}`).join('')} stroke="#fff" strokeWidth="2" strokeDasharray="5 5" />
-            <Size x={XS[0]} half={shapeOf.etched.half} y={TOP + 12} name="AEI" nm={width.aei} up={TOP - 48} />
+            <Size x={XS[0]} half={shapeOf.etched.half} y={TOP + 12} name="AEI" nm={width.aei} up={TOP - 84} />
           </>
         )}
         {v.mask > 20 && <Name x="300" y={TOP - v.mask / 2 + 5} textAnchor="middle">감광막</Name>}
         {stage !== 'joined' && v.over > 0.5 && <Name x="300" y={TOP - 8} textAnchor="middle">금속</Name>}
         {stage === 'joined' && <Name x={XS[1] + 82} y={TOP - 12} textAnchor="end">위쪽 배선</Name>}
-        <Name x="300" y={TOP + DEEP / 2 + 5} textAnchor="middle">산화막</Name>
+        <Name ink x="300" y={TOP + DEEP / 2 + 5} textAnchor="middle">산화막</Name>
         <Name x="300" y={TOP + DEEP + 32} textAnchor="middle">실리콘</Name>
         {stage === 'bare' && (
           <>
-            <Name x={XS[0]} y={TOP - 20} textAnchor="middle">찌꺼기</Name>
-            <path d={`M${XS[0]} ${TOP - 12}V${low - 20}M${XS[0] - 5} ${low - 27}L${XS[0]} ${low - 20}L${XS[0] + 5} ${low - 27}`} fill="none" stroke="#fff" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" />
+            <Chip x={XS[0]} y={TOP - 50} text="찌꺼기" />
+            <path d={`M${XS[0]} ${TOP - 42}V${low - 20}M${XS[0] - 5} ${low - 27}L${XS[0]} ${low - 20}L${XS[0] + 5} ${low - 27}`} fill="none" stroke="#fff" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" />
           </>
         )}
         {XS.map((x) => (
@@ -125,9 +125,7 @@ const Size = ({ x, half, y, name, nm, up }: { x: number; half: number; y: number
   <>
     <path d={`M${x - half} ${y}H${x + half}M${x - half} ${y - 7}v14M${x + half} ${y - 7}v14`} stroke="#14181d" strokeOpacity=".7" strokeWidth="6" strokeLinecap="round" fill="none" />
     <path d={`M${x - half} ${y}H${x + half}M${x - half} ${y - 7}v14M${x + half} ${y - 7}v14`} stroke="#fff" strokeWidth="2.5" fill="none" />
-    <Name x={x} y={up} textAnchor="middle">
-      {name} {nm} nm
-    </Name>
+    <Chip x={x} y={up} text={`${name} ${nm} nm`} />
   </>
 )
 export function Link({ id }: { id: keyof typeof scenes }) {

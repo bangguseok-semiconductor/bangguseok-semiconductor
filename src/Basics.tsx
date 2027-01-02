@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from './Icon'
 import { basics } from './fabscope/processIntro'
+import { waferPic } from './fabscope/etch/waferPic'
 /* 반도체가 처음인 사람을 위한 다섯 장. 공정 고르기 화면에서 열어요 */
 const Bulb = ({ x, on, name, sub }: { x: number; on: 'on' | 'off' | 'half'; name: string; sub: string }) => (
   <g transform={`translate(${x} 0)`}>
@@ -11,7 +12,6 @@ const Bulb = ({ x, on, name, sub }: { x: number; on: 'on' | 'off' | 'half'; name
     <text y="202" textAnchor="middle" fontSize="15" fill="#e3e6e9">{sub}</text>
   </g>
 )
-const dies = Array.from({ length: 81 }, (_, i) => [(i % 9) - 4, Math.floor(i / 9) - 4]).filter(([x, y]) => Math.hypot(Math.abs(x) + 0.5, Math.abs(y) + 0.5) < 4.75)
 const Pic = ({ n }: { n: number }) => {
   if (n === 4) return <img src="thumbs/tour.jpg" alt="방진복을 입는 갱의실" />
   return (
@@ -30,10 +30,10 @@ const Pic = ({ n }: { n: number }) => {
       )}
       {n === 2 && (
         <>
-          <circle cx="170" cy="115" r="100" fill="url(#bs-w)" />
-          {dies.map(([x, y]) => <rect key={x + ' ' + y} x={170 + x * 20 - 9} y={115 + y * 20 - 9} width="18" height="18" rx="2" fill={x === 2 && y === 0 ? '#ffd27a' : '#56616e'} />)}
-          <path d="M222 115H344" stroke="#fff" strokeWidth="2" markerEnd="" strokeDasharray="5 5" />
-          <rect x="356" y="72" width="86" height="86" rx="8" fill="#ffd27a" /><rect x="372" y="88" width="54" height="54" rx="4" fill="#56616e" />
+          <image href={waferPic()} x="60" y="8" width="214" height="214" />
+          <svg x="352" y="62" width="96" height="96" viewBox="194 150 20 20"><image href={waferPic()} width="320" height="320" /></svg>
+          <path d="M203 108.5L352 62M203 121.5L352 158" stroke="#ffffff99" strokeWidth="1.5" strokeDasharray="5 5" />
+          <rect x="189.5" y="108" width="13.6" height="13.6" fill="none" stroke="#ffd27a" strokeWidth="2.5" /><rect x="352" y="62" width="96" height="96" rx="4" fill="none" stroke="#ffd27a" strokeWidth="2.5" />
           <text x="399" y="190" textAnchor="middle" fontSize="18" fontWeight="600" fill="#fff">칩 하나</text>
         </>
       )}
