@@ -4156,7 +4156,7 @@ header.tHead { padding-left: clamp(18px, 2.35vw, 48px); }
 .gdPage > small { display: block; font: 500 13px/20px var(--font-sans); color: var(--c-muted); }
 .gdPage > h3 { margin: 4px 0 0; font: 600 18px/28px var(--font-sans); letter-spacing: -.01em; color: var(--c-ink); word-break: keep-all; text-wrap: pretty; }
 .gdPage > p { margin: 8px 0 0; font: 400 15px/24px var(--font-sans); color: var(--c-ink-2); word-break: keep-all; text-wrap: pretty; }
-.gdPage > .gdPlan { font-size: 14px; color: var(--c-muted); }
+.gdPage > .gdPlan { font-size: 14px; color: var(--c-ink-2); }
 .gdTurn { display: flex; align-items: center; gap: 8px; margin: 24px 0 16px; color: var(--c-muted); }
 .gdTurn > svg { flex: none; margin-bottom: 28px; }
 .gdTurn figure { flex: 1; min-width: 0; margin: 0; }
@@ -4165,8 +4165,8 @@ header.tHead { padding-left: clamp(18px, 2.35vw, 48px); }
 .gdNow { width: 240px; margin: 16px 0 0; }
 .gdNow figcaption { text-align: left; color: var(--c-muted); }
 .gdTag { position: absolute; top: 0; left: 0; height: 24px; padding: 0 8px; border-radius: 8px; background: var(--c-accent); color: #fff; font: 600 13px/24px var(--font-sans); white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none; }
-.gdCut { position: absolute; bottom: 12px; left: 24px; font: 500 13px/20px var(--font-sans); color: #ffffffa8; pointer-events: none; }
-.walkApp .gdPanel .gdAgain { position: absolute; right: 12px; bottom: 8px; display: flex; align-items: center; gap: 4px; height: 32px; padding: 0 8px; border-radius: 8px; color: #ffffffc8; font: 500 13px/20px var(--font-sans); }
+.gdCut { position: absolute; bottom: 12px; left: 16px; padding: 0 8px; border-radius: 8px; background: #11141bcc; font: 500 13px/24px var(--font-sans); color: #fff; pointer-events: none; }
+.walkApp .gdPanel .gdAgain { position: absolute; right: 12px; bottom: 8px; display: flex; align-items: center; gap: 4px; height: 32px; padding: 0 8px; border-radius: 8px; background: #11141bcc; color: #fff; font: 500 13px/20px var(--font-sans); }
 .walkApp .gdPanel .gdAgain:hover { background: #ffffff1a; color: #fff; }
 .walkApp .gdPanel .gdAgain:active { background: #ffffff2e; }
 .gdOptions { display: grid; gap: 8px; margin-top: 16px; }
