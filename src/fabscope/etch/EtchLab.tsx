@@ -238,29 +238,20 @@ export function Trench({ gas, ghost = false, film = false, mark = false, crop = 
   )
 }
 /** OES: 시간에 따른 빛의 세기. 식각을 멈춘 곳까지만 그려요 */
-export function Oes({ k, fine = 1, worn = 0, teach = false }: { k: Knobs; fine?: number; worn?: number; teach?: boolean }) {
+export function Oes({ k, fine = 1, worn = 0 }: { k: Knobs; fine?: number; worn?: number }) {
   const c = etch(k, fine, worn),
     z = etch(base)
   const X = (t: number) => 56 + t * 332,
     Y = (v: number) => 284 - v * 232
   const line = (q: Cut, end: number) => 'M' + Array.from({ length: 91 }, (_, i) => `${X((end * i) / 90).toFixed(1)},${Y(glow(q, (end * i) / 90)).toFixed(1)}`).join('L')
   const stop = c.time,
-    high = glow(c, stop) > 0.5,
-    /* 빛이 절반으로 떨어진 때 */
-    drop = Array.from({ length: 200 }, (_, i) => (stop * i) / 200).find((t) => glow(c, t) < 0.56) ?? stop
+    high = glow(c, stop) > 0.5
   return (
     <svg className="etSvg" viewBox="0 0 600 352" role="img" aria-label={`OES 기록. ${high ? '빛이 떨어지기 전에 식각이 끝났어요' : '빛이 떨어진 뒤 식각이 끝났어요'}`}>
       <rect width="600" height="352" fill="#fff" />
       <path d="M56 40V284H576" fill="none" stroke="#c9ced5" strokeWidth="1.5" />
       <path d={line(z, 1)} fill="none" stroke="#9aa2ac" strokeWidth="1.75" strokeDasharray="4 5" />
-      <path className={teach ? 'etDraw' : undefined} pathLength={teach ? 1 : undefined} d={line(c, stop)} fill="none" stroke="#22272e" strokeWidth="3" strokeLinejoin="round" />
-      {teach && (
-        <g fontSize="14" fontWeight="600" fill="var(--c-accent-strong)">
-          <ellipse cx={X(drop)} cy={Y(0.56)} rx="26" ry="62" fill="none" stroke="var(--c-accent)" strokeWidth="2.5" />
-          <text x={X(drop) - 40} y={Y(0.5)} textAnchor="end">뚝 떨어졌어요</text>
-          <text x={X(drop) - 40} y={Y(0.5) + 24} textAnchor="end">= 다 뚫렸어요</text>
-        </g>
-      )}
+      <path d={line(c, stop)} fill="none" stroke="#22272e" strokeWidth="3" strokeLinejoin="round" />
       <path d={`M${X(stop)} 40V284`} stroke="#22272e" strokeWidth="1.5" />
       <g fontSize="13" fill="#5b636e">
         <text x="56" y="28">빛의 세기</text>
@@ -317,7 +308,7 @@ export function CdSem({ k, fine = 1, worn = 0, teach = false, bare = false }: { 
   )
 }
 export function View({ tool, k, fine, worn, mark, teach }: { tool: Tool; k: Knobs; fine?: number; worn?: number; mark?: Flaw; teach?: boolean }) {
-  return tool === 'oes' ? <Oes k={k} fine={fine} worn={worn} teach={teach} /> : tool === 'cd' ? <CdSem k={k} fine={fine} worn={worn} teach={teach} /> : <Section k={k} fine={fine} worn={worn} sem mark={mark} />
+  return tool === 'oes' ? <Oes k={k} fine={fine} worn={worn} /> : tool === 'cd' ? <CdSem k={k} fine={fine} worn={worn} teach={teach} /> : <Section k={k} fine={fine} worn={worn} sem mark={mark} />
 }
 const toolName = (t: Tool) => tools.find((x) => x.id === t)!
 export function Figure({ tag, sub, note, children }: { tag: string; sub?: string; note?: React.ReactNode; children: React.ReactNode }) {
@@ -608,7 +599,7 @@ export function Tune({ at, done, pass, again }: { at: number; done: boolean; pas
           <>
             <p>먼저 예상해 보고, 직접 바꿔서 확인해요.</p>
             <div className="etOptions">
-              {s.guess.map((t, i) => (
+              {s.guess.map(([t], i) => (
                 <button key={t} onClick={() => choose(i)}>
                   {t}
                 </button>
@@ -620,11 +611,11 @@ export function Tune({ at, done, pass, again }: { at: number; done: boolean; pas
           ready &&
           (done ? (
             <p role="status">
-              <b>{pick === s.right ? '예상이 맞았어요.' : '예상과 달랐어요.'}</b> 일부러 끝까지 바꿨으니 불합격이 나오는 게 맞아요.
+              <b>{pick === s.right ? '예상이 맞았어요.' : '예상과 달랐어요.'}</b> {pick !== s.right && s.guess[pick]?.[1]} 일부러 끝까지 바꿨으니 불합격이 나오는 게 맞아요.
             </p>
           ) : (
             <p>
-              내 예상은 “{s.guess[pick]}”. {s.go}
+              내 예상은 “{s.guess[pick]?.[0]}”. {s.go}
             </p>
           ))}
         {s.kind === 'find' && !ready && (
@@ -795,6 +786,34 @@ export function WhyMeasure() {
     </div>
   )
 }
+/* 같은 산화막이라도 깎는 넓이에 따라 빛이 달라요: 넓게 깎을 때와 작은 접촉 구멍 */
+function TwoGlows() {
+  const at = 404
+  const line = (top: number, drop: number, shake: number) =>
+    'M' + Array.from({ length: 161 }, (_, i) => {
+      const u = i / 160,
+        x = 32 + i * 3.4,
+        y = top + drop / (1 + Math.exp((at - x) / 9)) + shake * (Math.sin(u * 61) + 0.8 * Math.sin(u * 97 + 1) + 0.5 * Math.sin(u * 151))
+      return `${x.toFixed(1)} ${y.toFixed(1)}`
+    }).join('L')
+  return (
+    <svg className="etSvg etGlows" viewBox="0 0 600 424" role="img" aria-label="OES 기록 두 가지. 넓게 깎으면 다 깎인 때 빛이 뚝 떨어지고, 작은 접촉 구멍은 조금만 떨어져요">
+      <rect width="600" height="424" fill="#fff" />
+      <path d="M32 48V188H576M32 248V388H576" fill="none" stroke="#c9ced5" strokeWidth="1.5" />
+      <path d={`M${at} 56V188M${at} 256V388`} stroke="#5b636e" strokeWidth="1.25" strokeDasharray="6 4" />
+      <path d={line(72, 92, 0.7)} fill="none" stroke="#22272e" strokeWidth="3" strokeLinejoin="round" />
+      <path d={line(312, 9, 2.4)} fill="none" stroke="#22272e" strokeWidth="3" strokeLinejoin="round" />
+      <g fontSize="16" fill="#5b636e">
+        <text x="32" y="32" fill="#22272e" fontWeight="600">넓게 깎을 때</text>
+        <text x="576" y="32" textAnchor="end">빛이 뚝 떨어져요</text>
+        <text x="32" y="232" fill="#22272e" fontWeight="600">작은 접촉 구멍</text>
+        <text x="576" y="232" textAnchor="end">조금만 떨어져서 알기 어려워요</text>
+        <text x={at} y="412" textAnchor="middle" fill="#22272e" fontWeight="600">다 깎인 때</text>
+        <text x="576" y="412" textAnchor="end">시간</text>
+      </g>
+    </svg>
+  )
+}
 /* OES 화면 읽는 법 */
 export function ReadOes() {
   const t = tools[0]
@@ -802,7 +821,7 @@ export function ReadOes() {
     <div className="etGrid" ref={useTop<HTMLDivElement>()}>
       <div className="etLeft">
         <Monitor place={t.place} live>
-          <Oes k={full(sample)} teach />
+          <TwoGlows />
         </Monitor>
       </div>
       <div className="etRight">
@@ -815,18 +834,38 @@ export function ReadOes() {
     </div>
   )
 }
-/* 장비 기록: 기준과 다른 조건만 굵게. 단면 모양과 함께 봐야 원인이 좁혀져요 */
-const Log = ({ k }: { k: Knobs }) => (
-  <span className="etLog">
-    장비 기록
-    {(['p', 'b', 'o'] as Knob[]).map((id) => (
-      <span key={id} data-off={k[id] !== 0 || undefined}>
-        {knobName(id)} {told(id, k[id])}
-        {k[id] !== 0 && <em> 기준 {num(amount(id, 0))}</em>}
-      </span>
-    ))}
-  </span>
+/* 장비 기록. 무엇이 다른지는 학생이 기준과 견주어 찾아요. 달라진 값을 미리 굵게 하지 않아요 */
+const Record = ({ k, aside }: { k: Knobs; aside?: string }) => (
+  <table className="etRecord" aria-label="장비 기록">
+    <thead>
+      <tr>
+        {['조건', '이 웨이퍼', '기준'].map((t) => (
+          <th key={t} scope="col">{t}</th>
+        ))}
+      </tr>
+    </thead>
+    <tbody>
+      {(['p', 's', 'b', 'o', 't'] as Knob[]).map((id) => (
+        <tr key={id}>
+          <th scope="row">{id === 't' ? '식각 시간' : knobName(id)}</th>
+          <td>{told(id, k[id])}</td>
+          <td>{told(id, 0)}</td>
+        </tr>
+      ))}
+      {aside && (
+        <tr>
+          <th scope="row">정비</th>
+          <td colSpan={2}>{aside}</td>
+        </tr>
+      )}
+    </tbody>
+  </table>
 )
+/* 단면에서 함께 읽는 숫자 */
+const reading = (of: 'depth' | 'small' | 'mask', k: Knobs, fine?: number) => {
+  const now = etch(k, fine).nm
+  return of === 'mask' ? `남은 감광막 ${num(now.mask)} nm · 기준 ${num(etch(base).nm.mask)} nm` : `${of === 'small' ? '작은' : '큰'} 구멍의 깊이 ${num(of === 'small' ? now.small : now.big)} nm · 목표 ${num(wafer.oxide)} nm`
+}
 /* 단면과 장비 기록으로 원인 찾기 */
 export type Mark = { step: number; picks: number[] }
 export function Solve({ n, mark, pick }: { n: number; mark: Mark; pick: (o: number) => void }) {
@@ -837,10 +876,9 @@ export function Solve({ n, mark, pick }: { n: number; mark: Mark; pick: (o: numb
     right = picked === ask.answer
   const [before, flip] = useState(false)
   const k = full(c.knobs)
-  /* 처음엔 가진 자료, 첫 문제를 맞히면 고른 측정, 그다음은 단면 */
-  const tool: Tool = mark.step === 0 ? (right ? c.tool : c.first) : 'sem'
-  const keep = mark.step === 1 && c.tool === 'oes'
-  const log = c.log && mark.step > 0 && !over && <Log k={k} />
+  /* 처음엔 위에서 본 폭만, 첫 문제를 맞히면 고른 자료, 그다음부터는 단면과 장비 기록을 함께 */
+  const first = mark.step === 0,
+    see: Tool | 'log' = !first || (c.cut && !right) ? 'sem' : right ? c.tool : 'cd'
   return (
     <div className="etGrid">
       <div className="etLeft">
@@ -848,10 +886,20 @@ export function Solve({ n, mark, pick }: { n: number; mark: Mark; pick: (o: numb
           <Figure tag={before ? '고치기 전' : '고친 뒤'} note={<button className="etBtn" onClick={() => flip(!before)}>{before ? '고친 뒤 보기' : '고치기 전과 비교'}</button>}>
             <Section k={before ? k : full({ ...c.knobs, ...c.fixed })} fine={c.fine} worn={c.worn} mark={before ? c.flaw : undefined} />
           </Figure>
-        ) : (
-          <Figure tag={toolName(keep ? 'oes' : tool).name} sub={toolName(keep ? 'oes' : tool).full} note={log || undefined}>
-            <View tool={keep ? 'oes' : tool} k={k} fine={c.fine} worn={c.worn} mark={mark.step === 2 ? c.flaw : undefined} />
+        ) : see === 'log' ? (
+          <Figure tag="장비 기록" sub="식각하는 동안 남은 기록">
+            <Record k={k} aside={c.aside?.[0]} />
           </Figure>
+        ) : (
+          <Figure tag={toolName(see).name} sub={toolName(see).full} note={see === 'sem' && c.read && (!first || right) ? reading(c.read, k, c.fine) : undefined}>
+            <View tool={see} k={k} fine={c.fine} worn={c.worn} mark={mark.step === 2 ? c.flaw : undefined} />
+          </Figure>
+        )}
+        {!first && !over && (
+          <div className="etLogs">
+            <h4>장비 기록</h4>
+            <Record k={k} aside={c.aside?.[0]} />
+          </div>
         )}
       </div>
       <div className="etRight">
@@ -865,12 +913,20 @@ export function Solve({ n, mark, pick }: { n: number; mark: Mark; pick: (o: numb
             <dl className="etSum">
               <dt>불량</dt>
               <dd>{nameOf(c.flaw)}</dd>
-              <dt>확인한 측정</dt>
+              <dt>먼저 본 것</dt>
               <dd>{c.asks[0].options[c.asks[0].answer][0]}</dd>
               <dt>원인</dt>
               <dd>{c.asks[1].options[c.asks[1].answer][0]}</dd>
               <dt>먼저 바꾼 것</dt>
               <dd>{c.asks[2].options[c.asks[2].answer][0]}</dd>
+              {c.aside && (
+                <>
+                  <dt>상관없던 기록</dt>
+                  <dd>
+                    {c.aside[0]}. {c.aside[1]}
+                  </dd>
+                </>
+              )}
             </dl>
           </>
         ) : (

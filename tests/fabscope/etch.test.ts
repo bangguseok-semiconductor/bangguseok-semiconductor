@@ -9,6 +9,7 @@ import { scenes, shapeOf, wide, width } from '../../src/fabscope/etch/link.ts'
 import { fabLessons } from '../../src/fabscope/fabLessons.ts'
 import { checksOf, dataCases, keep, order, shapes, trends } from '../../src/fabscope/etch/inspect.ts'
 import { progressOf, readStudy, studyTopics, writeStudy } from '../../src/fabscope/study/progress.ts'
+import { asks, echo, longest, shortest } from './etch-asks.ts'
 import { ETCH_SETS, etchQuiz, etchSet } from '../../src/fabscope/etch/quiz.ts'
 const at = (k: Partial<Knobs>, fine = 1, worn = 0) => etch({ ...base, ...k }, fine, worn)
 const zero = at({})
@@ -45,10 +46,10 @@ test('식각 중급: 불량 4종과 문제 5개가 그림에서 실제로 그 �
   assert.equal(new Set(flaws.map((f) => f.id)).size, 4)
   assert.deepEqual([...new Set(cases.map((c) => c.flaw))].sort(), flaws.map((f) => f.id).sort())
   for (const c of cases) {
-    /* 바이어스가 센 문제는 감광막도 모자라요. 글에 '감광막도 얇아졌어요'라고 적었는지 함께 봐요 */
+    /* 바이어스가 센 문제는 감광막도 모자라요. 남은 감광막을 숫자로 보여 주는지 함께 봐요 */
     const got = at(c.knobs, c.fine, c.worn).flaws
     assert.deepEqual(got.filter((f) => f !== 'mask'), [c.flaw], c.title)
-    if (got.includes('mask')) assert.match(c.asks[1].q, /감광막도 평소보다 얇/)
+    if (got.includes('mask')) assert.equal(c.read, 'mask')
     assert.deepEqual(at({ ...c.knobs, ...c.fixed }, c.fine, c.worn).flaws, [], c.title + ' 고친 뒤')
     /* 고친 뒤 '벽이 곧아졌어요'라고 쓰면 그림의 벽도 거의 곧아야 해요 */
     if (/벽이 곧아졌/.test(c.end)) assert.ok(at({ ...c.knobs, ...c.fixed }, c.fine, c.worn).bow < 0.03, c.title)
@@ -70,7 +71,6 @@ test('식각 중급: 측정 그림이 설명과 맞아요', () => {
   const stop = (k: Partial<Knobs>, fine?: number) => glow(at(k, fine), at(k, fine).time)
   assert.ok(stop({}) < 0.35 && stop(sample) < 0.35, '기준에서는 빛이 떨어져요')
   assert.ok(stop({ t: -1 }) > 0.7, '덜 뚫리면 빛이 아직 높아요')
-  assert.ok(glow(at({ b: 2 }), 0.8) < glow(zero, 0.8) - 0.3, '바이어스가 높으면 종점이 빨라요')
   assert.ok(results(at({ b: 1 }, 1, 0.4))[3].changed && !results(at({ b: 2 }))[3].changed)
 })
 test('식각 중급: 튜토리얼 → 조건 알아보기 → 합격 조건 찾기가 설명대로 움직여요', () => {
@@ -235,7 +235,7 @@ const clues: [RegExp, (c: ReturnType<typeof at>, k: Knobs) => boolean][] = [
   [/벽도 불룩/, (c) => c.bow > 0.07],
   [/식각 시간이 기준보다 짧/, (_, k) => k.t < 0],
   [/시간이 기준보다 길/, (c, k) => k.t > 0 && c.wide > zero.wide],
-  [/시간은 같은데 종점이 안/, (c, k) => k.t === 0 && glow(c, c.time) > 0.6],
+  [/시간은 기준과 같은데 깊이가 모자/, (c, k) => k.t === 0 && c.nm.big < film.oxide],
   [/시간을 늘려도 깊이가 거의 그대로/, (c, k) => etch({ ...k, t: 2 }).wide - c.wide < 0.05],
   [/작을수록 더 얕/, (c) => c.narrow < c.wide],
 ]
@@ -274,7 +274,6 @@ test('보잉: 세 원인은 서로 섞이지 않고, 튄 이온은 벽 위쪽을
   const two = cases.filter((c) => c.flaw === 'bow')
   assert.equal(two.length, 2)
   assert.notEqual(two[0].asks[1].options[two[0].asks[1].answer][0], two[1].asks[1].options[two[1].asks[1].answer][0])
-  for (const c of two) assert.ok(c.log)
 })
 test('원인 찾기: 보기에 적은 "기준 그대로"가 실제 장비 기록과 같아요', () => {
   const name = { 산소: 'o', 압력: 'p', 바이어스: 'b' } as Record<string, keyof Knobs>
@@ -329,7 +328,10 @@ test('식각 숫자: 가운데 조건은 특허 레시피 그대로이고, 글�
   for (const c of checks) assert.equal(n(c.limit), { depth: film.oxide, bow: limit.bow, silicon: limit.silicon, mask: limit.mask }[c.id], c.name)
   for (const s of steps) if (s.kind === 'try') assert.equal(n(s.go.replace(/^. 를 눌러/, '')), amount(s.knob, s.to), s.go)
   const bow = cases.find((c) => c.worn)!
-  assert.match(bow.symptom, new RegExp(`${amount('b', 0).toLocaleString('en-US')} W에서 ${amount('b', 1).toLocaleString('en-US')} W로`))
+  const why = (c: (typeof cases)[number], i: number) => c.asks[i].options[c.asks[i].answer].join(' ')
+  for (const c of [bow, cases.find((c) => c.flaw === 'silicon')!]) assert.match(why(c, 2), new RegExp(`${amount('b', 0).toLocaleString('en-US')} W로`))
+  const short = cases.find((c) => c.flaw === 'under')!
+  assert.ok(why(short, 1).includes(`${at(short.knobs).nm.sec}초만`) && why(short, 1).includes(`기준은 ${amount('t', 0)}초`) && why(short, 2).includes(`${amount('t', 0)}초로`))
   for (const u of ['nm', '선택비', ...Object.values(dial).map((d) => d[2]).filter((u) => u !== '초')]) assert.ok(units[u], u)
   /* 학생이 외울 글에는 자신 없는 말을 쓰지 않아요 */
   assert.ok(!/교육용 값|산소[^.]*(빨라|느려)져요\./.test(JSON.stringify([steps, knobs, flaws, fields, etchQuiz, wrap])))
@@ -341,7 +343,7 @@ test('식각 퀴즈: 계산 문제의 정답이 문제에 적힌 숫자로 실�
   is(/20% 더 깎으려면/, `${Math.floor(min)}분 ${Math.round((min % 1) * 60)}초`)
   is(/선택비가 6이에요/, `${2400 / 6} nm`)
   is(/10\.6으로 올랐어요/, `약 ${Math.round((2400 / 6 - 2400 / 10.6) / 10) * 10} nm`)
-  is(/종점 뒤 48초/, `${((48 / 60) * 500) / 20} nm`)
+  is(/다 뚫린 뒤 48초/, `${((48 / 60) * 500) / 20} nm`)
   const t = find(/얼마나 불룩해졌는지/).fig!.table
   for (const [i, p] of [[1, 0], [2, 2]]) for (const [j, b] of [[1, -1], [2, 1]]) assert.equal(t[i][j], `${at({ p, b }).nm.bow} nm`)
   assert.ok(t[1][0].includes(String(amount('p', 0))) && t[2][0].includes(String(amount('p', 2))) && t[0][1].includes('1,400') && t[0][2].includes('2,200') && amount('b', -1) === 1400 && amount('b', 1) === 2200)
@@ -469,4 +471,48 @@ test('주제 순서: 어떤 도구나 말도 배우기 전에 먼저 나오지 �
   /* 건식 → 건식 장비 두 가지 → 조건 → 합격 찾기 → 재기 → 불량(OES, CD-SEM, 단면 SEM을 골라요) → 폭 비교(ADI, AEI) → 데이터 */
   order("show('way'", "show('gear1'", "tune(['intro'", "tune(['find'", "show('why'", "show('oes'", '...flaws', 'solves[0]', 'solves.slice(1)', "show('bias'", "show('map'", "'wrap'")
   assert.deepEqual([...text.matchAll(/\{ id: '(\w+)', (?:keep|pages)/g)].map((m) => m[1]), studyTopics.etch!.map((t) => t.id))
+})
+
+/* ── 찍어서 맞거나 답이 미리 보이지 않는지 ── */
+test('찍기 막기: 정답이 가장 길거나 가장 짧은 문제는 3분의 1 이하이고, 정답 위치도 고르게 섞여 있어요', () => {
+  assert.ok(asks.length >= 45)
+  for (const f of [longest, shortest]) assert.ok(asks.filter(f).length <= asks.length / 3, f.name + ' ' + asks.filter(f).length)
+  const main = asks.filter((a) => /원인 찾기|데이터/.test(a.at))
+  assert.equal(main.length, 21)
+  assert.ok(main.filter(longest).length <= 7)
+  for (const a of asks) {
+    assert.ok(a.options.length >= 3 && new Set(a.options).size === a.options.length, a.before)
+    const len = a.options.map((o) => o.length)
+    assert.ok(Math.max(...len) - Math.min(...len) <= 7, a.options.join(' / '))
+  }
+  for (const i of [0, 1, 2]) assert.ok(asks.filter((a) => a.answer === i).length <= asks.length * 0.45, '정답 위치 ' + i)
+})
+test('답이 미리 보이지 않기: 문제에 나온 말이 정답에만 있지 않고, 제목과 증상에는 원인이 없어요', () => {
+  for (const a of asks) assert.deepEqual(echo(a), [], a.before + ' → ' + a.options[a.answer])
+  const cause = /바이어스|산소|압력|식각 시간|소스 파워|감광막|보호막|레시피|조건|노광|포커스|챔버|장비 기록|서서히|조금씩|갑자기|가장자리|한쪽|로트/
+  for (const c of [...cases, ...dataCases]) assert.ok(!cause.test(c.title + ' ' + c.symptom), c.title + ' ' + c.symptom)
+})
+test('원인 찾기: 상관없는 기록은 이유를 설명하고, 원인 찾기 2번에서는 바이어스를 기록에서 찾아요', () => {
+  const two = cases[1]
+  assert.ok(two.aside && two.aside[1].length > 20 && two.asks[1].options.some(([t, w]) => t.includes('펌프') && /로드 록/.test(w)))
+  assert.equal(two.knobs.b, 1)
+  assert.ok(!/바이어스/.test(two.title + two.symptom + two.asks[0].q + two.asks[1].q))
+})
+/* ── 접촉 구멍의 OES ── */
+test('OES: 접촉 구멍을 뚫는 글은 빛 신호만으로 단정하지 않아요', () => {
+  /* 원인 찾기의 정답과 정리, 불량 카드는 OES와 종점에 기대지 않아요 */
+  for (const c of cases) {
+    for (const a of c.asks) assert.ok(!/OES|종점|빛/.test(a.options[a.answer].join(' ')), c.title)
+    assert.ok(!/OES|종점/.test(c.end + c.symptom))
+  }
+  assert.ok(!/OES|종점/.test(JSON.stringify(flaws)))
+  /* 보기로 나온 OES는 왜 아닌지를 설명해요 */
+  for (const c of cases) for (const a of c.asks) for (const [t, w] of a.options) if (/OES/.test(t)) assert.match(w, /빛 신호가 약|빛에 잘 드러나지 않|모양은 알 수 없/)
+  /* 퀴즈에서 뚜렷한 OES 그래프를 보여 주면 넓게 깎은 경우라고 적어요 */
+  for (const q of [1, 2, 3].flatMap((l) => etchQuiz[l as 1])) {
+    if (q.kind === 'choice' && q.fig && 'tool' in q.fig && q.fig.tool === 'oes') assert.match(q.q, /넓은/)
+    assert.ok(!/종점/.test(q.q), q.q)
+  }
+  assert.match(fields.stop.text, /신호가 약하면 정한 시간/)
+  assert.match(checksOf.tune[0].options[checksOf.tune[0].answer][0], /정한 시간/)
 })

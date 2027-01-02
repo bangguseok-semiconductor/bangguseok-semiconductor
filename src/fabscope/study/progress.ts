@@ -7,7 +7,7 @@ export const studyTopics: Partial<Record<FabLessonId, TopicMeta[]>> = {
     { id: 'way', name: '방법과 조건', line: '건식과 습식, 장비 두 가지, 조건 다섯 개', min: 7 },
     { id: 'tune', name: '맞추고 재기', line: '합격 조건을 찾고, 제대로 됐는지 재기', min: 8 },
     { id: 'flaw', name: '불량', line: '모양과 원인, 첫 번째 원인 찾기', min: 7 },
-    { id: 'solve', name: '원인 찾기', line: '단서를 모아 좁혀 가는 문제 네 개', min: 12 },
+    { id: 'solve', name: '원인 찾기', line: '단서를 모아 좁혀 가는 문제 네 개', min: 13 },
     { id: 'link', name: '앞뒤 공정', line: '포토에서 금속 채우기까지', min: 4 },
     { id: 'data', name: '데이터', line: '지도와 관리도로 이상 찾기', min: 11 },
     { id: 'sheet', name: '한 장 정리', line: '언제 무엇을 쓰는지, 면접 전에 다시 보기', min: 3 },

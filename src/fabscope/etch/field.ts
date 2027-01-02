@@ -30,8 +30,8 @@ export const fields: Record<FieldId, { text: string; why: string; src: string[] 
   },
   stop: {
     text: '빛 신호가 뚜렷하면 OES로 멈춰요. 작은 접촉 구멍처럼 신호가 약하면 정한 시간을 함께 써요.',
-    why: '접촉 구멍은 웨이퍼의 아주 작은 넓이만 뚫어요. 그래서 산화막이 다 깎여도 빛이 조금만 달라져요.',
-    src: ['https://mtlsites.mit.edu/researchgroups/Metrology/PAPERS/ECS02-Endpoint-Goodlin.pdf', us('6677246')],
+    why: '접촉 구멍은 깎는 넓이가 웨이퍼의 2%도 안 될 때가 많아요. 그래서 산화막이 다 뚫려도 빛이 조금만 달라져요.',
+    src: [us('6306755'), us('6930049'), 'https://mtlsites.mit.edu/researchgroups/Metrology/PAPERS/ECS02-Endpoint-Goodlin.pdf', us('6677246')],
   },
   si: {
     text: '게이트처럼 모양이 중요한 실리콘은 HBr과 Cl₂로 깎아요. SF₆은 빠르지만 옆으로도 깎여서, 옆벽을 지키는 가스를 함께 섞어요.',
