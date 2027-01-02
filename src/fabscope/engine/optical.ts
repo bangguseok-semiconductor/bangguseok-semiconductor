@@ -4,9 +4,7 @@ import type { Camera } from './render.ts'
 import { installSurfaces } from './render.ts'
 import { pose } from './tracer.ts'
 import { seed, stream, packLights } from './surfaces.ts'
-async function readLighting() {
-  const decoded = new Blob([await load('irradiance.bin')]).stream().pipeThrough(new DecompressionStream('gzip'))
-  const ambient = new Uint8Array(await new Response(decoded).arrayBuffer())
+async function readMarkings() {
   const bitmap = await createImageBitmap(new Blob([await load('markings.png')], { type: 'image/png' }))
   const bmp = document.createElement('canvas')
   bmp.width = bmp.height = 2048
@@ -14,6 +12,15 @@ async function readLighting() {
   ctx.drawImage(bitmap, 0, 0)
   bitmap.close()
   const prints = new Uint8Array(ctx.getImageData(0, 0, 2048, 2048).data.buffer)
+  return { prints, bmp }
+}
+let sheet: ReturnType<typeof readMarkings> | undefined
+/** 표지 · 조작 화면 그림 */
+export const markings = () => (sheet ??= readMarkings())
+async function readLighting() {
+  const decoded = new Blob([await load('irradiance.bin')]).stream().pipeThrough(new DecompressionStream('gzip'))
+  const ambient = new Uint8Array(await new Response(decoded).arrayBuffer())
+  const { prints, bmp } = await markings()
   const layout = packLights(seed())
   if (layout.height > 3200) throw Error('Outdated light map')
   installSurfaces({ ambient, prints, layout })

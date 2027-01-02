@@ -127,5 +127,29 @@ export function dressLine(m: Model): Model {
       }
     }
   }
+  /* 방에 붙은 설비: 스프링클러 · 감지기 · 벽 아래 둥근 마감 · 소화기 */
+  const room = (geo: T.BufferGeometry, x: number, y: number, z: number, a: number, b: number, c: number, color: number, r?: [number, number, number]) =>
+    void extra.push({ geo, key: 'ROOM', color, shine: false, mat: new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(...(r ?? [0, 0, 0]))), new T.Vector3(a, b, c)) })
+  for (let x = -9; x <= 9; x += 6)
+    for (const z of [-5.83, -1.83, 2.17, 6.17]) {
+      room(tube, x, 5.19, z, 0.045, 0.012, 0.045, shell)
+      room(tube, x, 5.15, z, 0.014, 0.08, 0.014, inox)
+      room(tube, x, 5.105, z, 0.034, 0.006, 0.034, polished)
+    }
+  for (let x = -7; x <= 7; x += 7) {
+    room(tube, x, 5.17, 0.17, 0.075, 0.05, 0.075, shell)
+    room(tube, x, 5.135, 0.17, 0.05, 0.026, 0.05, iron)
+  }
+  for (const s of [-1, 1]) {
+    room(cube, 0, 0.045, s * 7.66, 23.4, 0.07, 0.03, inox)
+    for (const z of [-1.75, 1.75]) {
+      const x = s * 11.62
+      room(tube, x, 0.36, z, 0.078, 0.44, 0.078, red)
+      room(tube, x, 0.62, z, 0.034, 0.09, 0.034, iron)
+      room(cube, x - s * 0.03, 0.68, z, 0.13, 0.03, 0.03, iron)
+      room(cube, x - s * 0.08, 0.37, z, 0.006, 0.16, 0.09, shell)
+      room(cube, x, 0.11, z, 0.2, 0.05, 0.2, iron)
+    }
+  }
   return extra.length ? { ...m, pieces: [...m.pieces, ...extra] } : m
 }
