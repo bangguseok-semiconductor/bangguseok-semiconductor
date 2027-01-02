@@ -13,6 +13,3 @@
 .fab-lab button:focus-visible{outline:2px solid var(--gray-925)!important;outline-offset:2px}
 @media(max-width:600px){:root body:has(.fab-lesson[data-lab]) .global-menu .menu-button{background:none!important;box-shadow:none!important;backdrop-filter:none;transform:translateY(-5px)}.shell-page .stBar{padding:0 60px 0 4px!important}.stEnd{padding:32px 16px}}
 @media(prefers-reduced-motion:reduce){.stBar u{transition:none}}
-/* 공부하는 동안에도 왼쪽에 그 장비가 보이게 해요. 좁아지면 종이부터 넓게 써요 */
-.shell-page.fab-lesson[data-lab]{background:#d3d8de!important}
-@media(min-width:901px){.shell-page[data-lab=etch]{--w:calc(100vw / var(--z,1) - var(--shell-l,0px) - var(--shell-r,0px));--room:max(12px,min(calc(var(--w) - 852px),calc(var(--w) * .3)),calc(var(--w) - 1148px))}.shell-page[data-lab=etch] .shell-center>.fab-lab{left:calc(var(--shell-l,0px) + var(--room))}.shell-page[data-lab=etch] .shell-center::before{content:'';position:absolute;z-index:1;inset:0 auto 0 0;width:calc(var(--shell-l,0px) + var(--room) + 12px);background:url(/study/room-etch.jpg) 66% 50%/cover no-repeat}}

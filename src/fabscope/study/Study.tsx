@@ -41,9 +41,9 @@ export function useStudy(id: FabLessonId, course: Course, start: string, leave: 
     page = pages[at],
     last = at === pages.length - 1,
     over = last && !!topic.keep,
-    /* 진행 표시는 공정 전체에서 몇 번째 장면인지 하나만 보여 줘요 */
-    size = topics.reduce((a, t) => a + t.pages.length, 0),
-    here = topics.slice(0, n).reduce((a, t) => a + t.pages.length, 0) + Math.min(at + 1, topic.pages.length)
+    /* 진행 표시는 지금 주제 안에서만 세요. 공정 전체 장면 수를 보여 주면 많아 보여 부담스러워요 */
+    size = topic.pages.length,
+    here = Math.min(at + 1, size)
   const go = (to: number) => {
     mark(false)
     const end = to === pages.length - 1
@@ -104,10 +104,12 @@ export const TopicBar = ({ study, name }: { study: StudyState; name: string }) =
       {name}
     </button>
     <h1>{study.head.name}</h1>
-    <span>
-      전체 {study.head.at} / {study.head.size}
-    </span>
-    <i role="progressbar" aria-label="전체에서 지금 위치" aria-valuemin={0} aria-valuemax={study.head.size} aria-valuenow={study.head.at}>
+    {study.head.size > 1 && (
+      <span>
+        {study.head.at} / {study.head.size}
+      </span>
+    )}
+    <i role="progressbar" aria-label="이 주제에서 지금 위치" aria-valuemin={0} aria-valuemax={study.head.size} aria-valuenow={study.head.at}>
       <u style={{ width: (study.head.at / study.head.size) * 100 + '%' }} />
     </i>
   </div>

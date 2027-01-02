@@ -904,7 +904,7 @@ export function Solve({ n, mark, pick }: { n: number; mark: Mark; pick: (o: numb
       </div>
       <div className="etRight">
         <small>
-          원인 찾기 {n + 1} / {cases.length} · {over ? '정리' : ['측정', '원인', '조건'][mark.step]}
+          원인 찾기 · {over ? '정리' : ['측정', '원인', '조건'][mark.step]}
         </small>
         <h3>{c.title}</h3>
         {over ? (
