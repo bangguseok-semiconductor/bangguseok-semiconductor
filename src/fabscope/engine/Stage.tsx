@@ -1,7 +1,10 @@
 import React, { useRef, useState, useLayoutEffect, useEffect, useMemo } from 'react'
-import { motion, phases, vacuumKinds } from './motion.ts'
+import { motion, motionPieces, phases, vacuumKinds } from './motion.ts'
+import { darkroom, type Darkroom } from './photo/darkroom.ts'
+import { lowest } from './photo/parts.ts'
+import { stickers } from './photo/stickers.ts'
 import { Canvas } from '@react-three/fiber'
-import { make, type V, type View, type Model } from './mesh.ts'
+import { make, type Shape, type V, type View, type Model } from './mesh.ts'
 import { get, utilities } from './data.ts'
 import { journey, gaze } from './journey.ts'
 import { fabHost } from './host.ts'
@@ -103,6 +106,8 @@ function partPins(r: ReturnType<typeof draw>, d: number) {
   }
   return pins
 }
+/* 사진처럼 볼 때 눈과 장비 사이의 거리 */
+const FAR = 15
 type Props = {
   v: View
   model: Model
@@ -113,12 +118,72 @@ type Props = {
   setCamera: (c: Camera) => void
 }
 export function Stage({ v, model: m, labels, time, onPick, camera: cam, setCamera: set }: Props) {
+  const seen = cam
   const box = useRef<HTMLDivElement>(null),
     base = useRef<HTMLCanvasElement>(null),
     active = useRef<HTMLCanvasElement>(null)
   const drag = useRef<{ x: number; y: number; cam: Camera; pan: boolean; moved: boolean } | null>(null)
   const [size, resize] = useState([0, 0])
   const [W, H] = size
+  /* 장비 하나를 볼 때는 사진 같은 3D로 그려요. 예전 그림은 누른 부품과 이름표 자리를 찾는 데만 써요 */
+  const glass = useRef<HTMLCanvasElement>(null),
+    room = useRef<Darkroom | null>(null),
+    last = useRef<() => void>(() => {})
+  const [flat, setFlat] = useState(false)
+  const photo = v.detail && !cam.walk && !flat
+  const tags = useMemo(() => stickers(m.pieces), [m]),
+    ground = useMemo(() => lowest(m.pieces) - 0.005, [m])
+  useEffect(() => {
+    if (!photo) return
+    const d = darkroom(glass.current!, () => last.current())
+    if (!d) {
+      setFlat(true)
+      return
+    }
+    room.current = d
+    last.current()
+    return () => {
+      room.current = null
+      d.dispose()
+    }
+  }, [photo])
+  /* 조각을 거르는 일은 목록이 바뀔 때만 */
+  const sorted = useRef<{ from: Shape[] | null; out: Shape[] }>({ from: null, out: [] })
+  function shine(pieces: Shape[], c: Camera, emission?: Model['emission']) {
+    if (!photo || !W || !H) return
+    last.current = () => shine(pieces, c, emission)
+    if (!room.current) return
+    if (sorted.current.from !== pieces) sorted.current = { from: pieces, out: pieces.filter((p) => !tags.hide.has(p.mat) && !p.finish) }
+    const f = frameProjection(m, v, c, W, H),
+      el = glass.current!,
+      /* 무대는 화면 전체에 펼치고, 장비는 패널 사이 칸의 한가운데에 둬요 */
+      g = el.getBoundingClientRect(),
+      b = box.current!.getBoundingClientRect(),
+      u = el.clientWidth / (g.width || 1),
+      w = el.clientWidth,
+      h = el.clientHeight,
+      cx = (b.left + b.width / 2 - g.left) * u + c.dx * W - w / 2,
+      cy = (b.top + b.height / 2 - g.top) * u + c.dy * H - h / 2
+    if (w < 2 || h < 2) return
+    room.current.draw(
+      {
+        pieces: sorted.current.out,
+        labels: tags.labels,
+        emission,
+        mark: v.part,
+        yaw: c.yaw,
+        pitch: c.pitch,
+        at: [0, f.focus, 0],
+        span: [1, 1],
+        floor: ground,
+        safe: [0, 0, w, h],
+        exact: { k: f.k, far: FAR, shift: [cx / w, cy / h] },
+        lens: 0.03,
+      },
+      w,
+      h,
+    )
+  }
   const [pills, place] = useState<{ x: number; y: number; id: string; text: string }[]>([])
   /* 웨이퍼 여정 재생: 통과 로봇 팔, 웨이퍼까지 지금 순간의 모습으로 그려요 */
   const posed = () => {
@@ -132,7 +197,8 @@ export function Stage({ v, model: m, labels, time, onPick, camera: cam, setCamer
   const eye = useRef({ g: 0, x: 0, y: 1.5, z: 0.4, zoom: 1 })
   if (!v.play) eye.current.g = 0
   const view = (): Camera => {
-    const e = eye.current
+    const e = eye.current,
+      cam: Camera = photo ? { ...seen, far: FAR } : seen
     if (!v.play || !W || !H || e.g <= 0) return cam
     const c = { ...cam, dx: 0, dy: 0, zoom: cam.zoom * (1 + (e.zoom - 1) * e.g) },
       [X, Y] = frameProjection(m, v, c, W, H).project(e.x, e.y, e.z)
@@ -158,6 +224,7 @@ export function Stage({ v, model: m, labels, time, onPick, camera: cam, setCamer
       c.height = Math.floor(H * d)
       const now = posed()
       const r = (raster.current = draw(c.getContext('2d')!, now?.live ?? m, v, view(), now?.raw ?? raw))
+      shine((now?.live ?? m).pieces, view(), (now?.live ?? m).emission)
       if (v.detail) {
         /* 이름표를 꺼 두어도 고른 부품의 이름은 보여 줘요 */
         place(labels ? partPins(r, d) : v.part ? chosenPin(r, d, v.part) : [])
@@ -171,10 +238,11 @@ export function Stage({ v, model: m, labels, time, onPick, camera: cam, setCamer
         .filter((a) => a.z > -1e4 && a.x > 0 && a.x < W && a.y > 0 && a.y < H)
       place(ps)
     }
-    paint(drag.current || cam.walk ? 0.85 : Math.min(2, 1810 / W))
-    if (drag.current && !cam.walk) timer = window.setTimeout(() => paint(Math.min(2, 1810 / W)), 190)
+    const fine = photo ? Math.min(0.75, 720 / W) : Math.min(2, 1810 / W)
+    paint(photo ? (drag.current ? fine * 0.55 : fine) : drag.current || cam.walk ? 0.85 : fine)
+    if (drag.current && !cam.walk && !photo) timer = window.setTimeout(() => paint(fine), 190)
     return () => clearTimeout(timer)
-  }, [W, H, m, cam, labels])
+  }, [W, H, m, cam, labels, photo])
   useEffect(() => {
     const el = box.current!
     function wheel(e: WheelEvent) {
@@ -203,12 +271,13 @@ export function Stage({ v, model: m, labels, time, onPick, camera: cam, setCamer
       const phase = v.cycle === undefined ? 12 : Math.max(0, t - v.cycle) % 20
       if (W && H && v.cycle !== undefined && prev !== t && now - animStamp > 76 && !drag.current) {
         const c = base.current!,
-          d = Math.min(1.28, 1000 / W)
+          d = photo ? Math.min(0.5, 480 / W) : Math.min(1.28, 1000 / W)
         if (c.width !== Math.floor(W * d)) {
           c.width = Math.floor(W * d)
           c.height = Math.floor(H * d)
         }
-        raster.current = draw(c.getContext('2d')!, m, v, cam, motion(v, raw, phase))
+        raster.current = draw(c.getContext('2d')!, m, v, view(), motion(v, raw, phase))
+        shine(motionPieces(v, m.pieces, phase), view(), m.emission)
         animStamp = now
       }
       if (W && H && v.play && fabHost.flow && !drag.current) {
@@ -227,12 +296,13 @@ export function Stage({ v, model: m, labels, time, onPick, camera: cam, setCamer
         if (still ? !sharp && now - animStamp > 90 : now - animStamp > 33) {
           const c = base.current!,
             pose = posed()!,
-            top = Math.min(2, 1810 / W),
+            top = photo ? Math.min(0.5, 480 / W) : Math.min(2, 1810 / W),
             d = still ? top : Math.min(top, quality),
             began = performance.now()
           c.width = Math.floor(W * d)
           c.height = Math.floor(H * d)
           raster.current = draw(c.getContext('2d')!, pose.live, v, view(), pose.raw)
+          shine(pose.live.pieces, view(), pose.live.emission)
           const took = performance.now() - began
           if (still) place(labels ? partPins(raster.current, d) : [])
           else if (sharp) place([])
@@ -347,7 +417,7 @@ export function Stage({ v, model: m, labels, time, onPick, camera: cam, setCamer
     }
     animate(0)
     return () => cancelAnimationFrame(id)
-  }, [m, cam, W, H, labels])
+  }, [m, cam, W, H, labels, photo])
   function pick(e: React.PointerEvent) {
     const r = raster.current
     if (!r) return ''
@@ -395,12 +465,13 @@ export function Stage({ v, model: m, labels, time, onPick, camera: cam, setCamer
     drag.current = null
   }
   return (
-    <div className={'stage' + (cam.walk ? ' walk' : '')} ref={box}>
+    <div className={'stage' + (cam.walk ? ' walk' : '')} data-photo={photo || undefined} ref={box}>
+      {photo && <canvas className="glass" ref={glass} />}
       <canvas
         className="baked"
         ref={base}
         onContextMenu={(e) => e.preventDefault()}
-        style={{ cursor: hover ? 'pointer' : 'grab' }}
+        style={{ cursor: hover ? 'pointer' : 'grab', opacity: photo ? 0 : 1 }}
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}

@@ -1,5 +1,6 @@
 import { type Bake } from './render.ts'
-import { type View } from './mesh.ts'
+import * as T from 'three'
+import { type Shape, type View } from './mesh.ts'
 import { get } from './data.ts'
 export const vacuumKinds = ['pump', 'roots', 'claw', 'turbo']
 export const runs = (v: View) =>
@@ -37,4 +38,24 @@ export function motion(v: View, a: Bake, phase: number) {
     }
   }
   return b
+}
+/** motion과 같은 움직임을 조각 목록에 적용해요(사진 같은 3D용) */
+export function motionPieces(v: View, list: Shape[], phase: number): Shape[] {
+  const pump = vacuumKinds.includes(get(v.id).kind),
+    at = Math.min(1, Math.max(0, 1 - phase / 4, (phase - 16) / 4)),
+    angle = phase * 2.08
+  return list.map((p) => {
+    if (!pump && p.key === '웨이퍼' && at > 0) {
+      const mat = p.mat.clone()
+      mat.elements[14] += at * 2.21
+      mat.elements[13] += Math.min(0.18, at * 1.08)
+      return { ...p, mat }
+    }
+    if (pump && (p.key.includes('로터') || p.key.includes('터빈'))) {
+      const s = p.key.endsWith('-1') ? -1 : 1
+      const mat = new T.Matrix4().makeTranslation(0, 1.06, s * 0.48).multiply(new T.Matrix4().makeRotationX(angle * s)).multiply(new T.Matrix4().makeTranslation(0, -1.06, -s * 0.48)).multiply(p.mat)
+      return { ...p, mat }
+    }
+    return p
+  })
 }

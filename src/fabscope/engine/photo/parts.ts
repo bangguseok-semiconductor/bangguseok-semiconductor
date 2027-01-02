@@ -120,9 +120,12 @@ export function look(p: Shape): Look {
   if (p.color === 0x30475b && p.geo.type === 'BoxGeometry' && size(p) > 0.8) return solid(0xd3d6d6, 0, 0.42)
   if (p.color === 0x6a8094 && size(p) > 0.8) return solid(0xd2d3d1, 1, 0.34, 0.8)
   if (p.key === '웨이퍼') return solid(0x7d8aa0, 1, 0.13)
-  if (p.shine) return solid(p.color, 0, 0.3, 0, p.color === 0xebf0ee ? 0.3 : 2.4)
+  if (p.shine) return solid(p.color, 0, 0.3, 0, p.color === 0xebf0ee ? 0.3 : p.color === 0xfcffff || p.color === 0xd1e3ea ? 0.7 : 2.4)
   return table[p.color] ?? solid(p.color, 0, 0.42)
 }
+/** 고른 부품: 재질은 남기고 주황빛을 입혀요 */
+const accent = new T.Color(0xf2862b)
+export const marked = (k: Look): Look => ({ ...k, layer: 'solid', color: new T.Color(k.color).lerp(accent, 0.72).getHex(), metal: k.metal * 0.35, glow: Math.max(k.glow, 0.22) })
 const half = (p: Shape) => (p.geo.type === 'BoxGeometry' ? [0.5, 0.5, 0.5] : p.geo.type === 'CylinderGeometry' ? [1, 0.5, 1] : [1, 1, 1])
 export function lowest(list: Shape[]) {
   let y = Infinity

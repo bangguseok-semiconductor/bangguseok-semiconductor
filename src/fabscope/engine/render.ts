@@ -15,6 +15,8 @@ export type Camera = {
   dy: number
   walk: boolean
   at: V
+  /** 있으면 이 거리에서 보는 원근으로 그려요(사진 같은 3D와 자리를 맞출 때) */
+  far?: number
 }
 export const home = (): Camera => ({
   yaw: 0.637,
@@ -186,6 +188,7 @@ export function frameProjection(m: Model, v: View, cam: Camera, w: number, h: nu
         : 1.18
   const ox = w * (0.5 + cam.dx),
     oy = h * (0.5 + cam.dy) + y * q * k
+  const v0 = (n: number) => n - y
   function project(x: number, y: number, z: number): V {
     if (cam.walk) {
       x -= cam.at[0]
@@ -199,9 +202,15 @@ export function frameProjection(m: Model, v: View, cam: Camera, w: number, h: nu
         d < 0.035 ? -1e7 : 1 / d,
       ]
     }
+    if (cam.far) {
+      const Y = v0(y),
+        d = (x * a + z * c) * q + Y * p,
+        s = cam.far / Math.max(0.2, cam.far - d)
+      return [ox + (x * c - z * a) * k * s, h * (0.5 + cam.dy) + ((x * a + z * c) * p - Y * q) * k * s, cam.far * (s - 1)]
+    }
     return [ox + (x * c - z * a) * k, oy + ((x * a + z * c) * p - y * q) * k, (x * a + z * c) * q + y * p]
   }
-  return { project, k, ox, oy }
+  return { project, k, ox, oy, focus: y }
 }
 // Reuse depth, selection and pixel buffers only on the moving foreground.
 const rolling = new WeakMap<

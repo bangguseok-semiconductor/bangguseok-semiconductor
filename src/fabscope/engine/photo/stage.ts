@@ -9,7 +9,7 @@ import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js'
 import type { Model, Shape, V } from '../mesh.ts'
 import { atlas, sheetQuads, type Print } from './prints.ts'
 import { asset } from '../host.ts'
-import { asIs, look, roundBox, roundCylinder } from './parts.ts'
+import { asIs, look, marked, roundBox, roundCylinder } from './parts.ts'
 export type Shot = {
   pieces: Shape[]
   /** 움직이지 않는 꾸밈 조각. 같은 배열이면 다시 만들지 않아요 */
@@ -26,12 +26,21 @@ export type Shot = {
   floor: number
   /** 캔버스 안에서 장비를 둘 자리(왼쪽, 위, 너비, 높이) */
   safe: [number, number, number, number]
+  /** 다른 화면의 카메라를 그대로 쓸 때: 눈의 자리 · 화각 · 화면에서 밀어 둔 양 */
+  eye?: { from: V; fov: number; shift: [number, number] }
+  /** 평면 그리기(render.ts)와 똑같이 맞출 때: 1만큼의 화소 수 · 거리 · 화면 한가운데에서 밀어 둔 비율 */
+  exact?: { k: number; far: number; shift: [number, number] }
+  /** 주황으로 돋보이게 할 부품 */
+  mark?: string
   /** 멈췄을 때 앞뒤가 흐려지는 정도(렌즈 크기) */
   lens?: number
 }
 const WALL = 0xd3d9db
 /* ---------- 재질 ---------- */
 const HEAD_V = `
+#ifdef PLAIN
+uniform vec4 uMat; varying vec4 vMat; varying vec3 vBody, vFace; varying float vTurn;
+#endif
 #ifdef USE_INSTANCING
 attribute vec3 aIn; attribute float aBev; attribute vec4 aMat; attribute float aTurn; varying vec4 vMat; varying vec3 vBody, vFace; varying float vTurn;
 vec3 lens() { return vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)); }
@@ -42,6 +51,9 @@ const NORMAL_V = `#include <beginnormal_vertex>
   objectNormal *= mix(vec3(1.0), lens(), aBev);
 #endif`
 const PLACE_V = `#include <begin_vertex>
+#ifdef PLAIN
+  vBody = position * vec3(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz), length(modelMatrix[2].xyz)); vMat = uMat; vFace = normal; vTurn = 0.0;
+#endif
 #ifdef USE_INSTANCING
   { vec3 sc = lens(); float b = min(0.011, 0.3 * min(sc.x, min(sc.y, sc.z))) * aBev;
     transformed += (normal - aIn) * b / max(sc, vec3(1e-5)); vBody = transformed * sc; vMat = aMat; vFace = mix(vec3(0.0), normal, aBev); vTurn = aTurn; }
@@ -72,7 +84,7 @@ const dim = (s: { uniforms: Record<string, T.IUniform>; fragmentShader: string }
     .replace('#include <lights_fragment_begin>', LIGHTS)
     .replace('#include <lights_fragment_end>', 'iblIrradiance *= uSky;\n#include <lights_fragment_end>')
 }
-function bend(m: T.Material, clear = false) {
+export function bend(m: T.Material, clear = false, plain?: T.Vector4) {
   m.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>' + HEAD_V)
@@ -80,6 +92,7 @@ function bend(m: T.Material, clear = false) {
       .replace('#include <begin_vertex>', PLACE_V)
     if (!(m instanceof T.MeshStandardMaterial)) return
     dim(s)
+    if (plain) s.uniforms.uMat = { value: plain }
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec4 vMat; varying vec3 vBody, vFace; varying float vTurn; uniform float uSky;' + NOISE + WEAR)
       /* 결: 금속은 한 방향으로 가는 줄, 도장은 아주 약한 얼룩. 멀어지면 사라져 자글거리지 않아요 */
@@ -98,9 +111,9 @@ function bend(m: T.Material, clear = false) {
          float touch = smoothstep(0.5, 0.95, n3(vBody * 4.3 + 4.0)) * smoothstep(0.3, 0.8, n3(vBody * 31.0)) * 0.7;
          float edge = length(vFace) > 0.5 ? smoothstep(0.02, 0.25, 1.0 - max(af.x, max(af.y, af.z))) * (1.0 - vTurn) : 0.0;
          float dust = smoothstep(0.5, 0.85, n3(vBody * 9.0 + 17.0)) * max(vFace.y, 0.0) * (1.0 - vMat.x);
-         float roughnessFactor = clamp(vMat.y + smudge * mix(0.07, 0.04, vMat.x) + line * vMat.z * far * 0.22 + touch * mix(0.04, 0.09, vMat.x) - nick * 0.16 - edge * 0.1 + dust * 0.15, 0.05, 1.0);
+         float roughnessFactor = clamp(vMat.y + smudge * mix(0.07, 0.04, vMat.x) + line * vMat.z * far * 0.22 + touch * mix(0.04, 0.09, vMat.x) - nick * 0.16 - edge * 0.1 + dust * 0.05, 0.05, 1.0);
          diffuseColor.rgb *= 1.0 + smudge * 0.025 + line * vMat.z * far * 0.06 + nick * mix(0.05, 0.16, vMat.x) + edge * 0.06;
-         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.61, 0.58), dust * 0.07);`,
+         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.61, 0.58), dust * 0.025);`,
       )
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vMat.x;')
       .replace(
@@ -121,7 +134,7 @@ function bend(m: T.Material, clear = false) {
          #include <opaque_fragment>`,
       )
   }
-  m.customProgramCacheKey = () => 'photo' + clear
+  m.customProgramCacheKey = () => 'photo' + clear + !!plain
   return m
 }
 /* ---------- 조명 상자: 천장 등이 줄지어 있는 흰 방 ---------- */
@@ -316,10 +329,10 @@ export function photoStage(canvas: HTMLCanvasElement, changed: () => void = () =
   function crowd() {
     const pools = new Map<string, Pool>()
     return {
-      fill(list: Shape[]) {
+      fill(list: Shape[], mark = '') {
         const need = new Map<string, number>(),
           rows = list.map((p) => {
-            const k = look(p),
+            const k = mark && p.key === mark ? marked(look(p)) : look(p),
               id = shapeOf(p.geo) + ':' + k.layer
             need.set(id, (need.get(id) ?? 0) + 1)
             return { p, k, id }
@@ -373,7 +386,9 @@ export function photoStage(canvas: HTMLCanvasElement, changed: () => void = () =
   }
   const moving = crowd(),
     still = crowd()
-  let lastStill: Shape[] | undefined
+  let lastStill: Shape[] | undefined,
+    lastMoving: Shape[] | undefined,
+    lastMark = ''
   const sheet = atlas(),
     decalLook = new T.MeshStandardMaterial({ map: sheet, roughness: 0.38, transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, emissiveMap: sheet, emissive: 0xffffff, emissiveIntensity: 1 })
   decalLook.onBeforeCompile = (m) => {
@@ -500,12 +515,27 @@ export function photoStage(canvas: HTMLCanvasElement, changed: () => void = () =
   /** 카메라와 해를 놓고 바닥에 비친 모습을 그려요. 뒤의 값은 화소·렌즈·해를 조금씩 흔드는 양 */
   function shoot(jx: number, jy: number, lx: number, ly: number, hx = 0, hz = 0) {
     const { o, w, h } = held!
-      const [sx, sy, sw, sh] = o.safe,
-        half = Math.tan((camera.fov * Math.PI) / 360),
-        far = Math.max(o.span[1] / (2 * half * (sh / h)), o.span[0] / (2 * half * (sw / h)))
+      const [sx, sy, sw, sh] = o.safe
+      let far = 1,
+        px = w / 2 - (sx + sw / 2),
+        py = h / 2 - (sy + sh / 2)
       at.set(...o.at)
-      eye.set(Math.sin(o.yaw) * Math.cos(o.pitch), Math.sin(o.pitch), Math.cos(o.yaw) * Math.cos(o.pitch)).multiplyScalar(far).add(at)
-      if (eye.y < o.floor + 0.25) eye.y = o.floor + 0.25
+      camera.fov = 24
+      if (o.eye) {
+        camera.fov = o.eye.fov
+        far = eye.set(...o.eye.from).distanceTo(at)
+        ;[px, py] = o.eye.shift
+      } else if (o.exact) {
+        far = o.exact.far
+        camera.fov = (Math.atan(h / (2 * o.exact.k * far)) * 360) / Math.PI
+        px = -o.exact.shift[0] * w
+        py = -o.exact.shift[1] * h
+      } else {
+        const half = Math.tan((camera.fov * Math.PI) / 360)
+        far = Math.max(o.span[1] / (2 * half * (sh / h)), o.span[0] / (2 * half * (sw / h)))
+      }
+      if (!o.eye) eye.set(Math.sin(o.yaw) * Math.cos(o.pitch), Math.sin(o.pitch), Math.cos(o.yaw) * Math.cos(o.pitch)).multiplyScalar(far).add(at)
+      if (!o.eye && !o.exact && eye.y < o.floor + 0.25) eye.y = o.floor + 0.25
       if (lx || ly) {
         side.subVectors(at, eye).cross(camera.up).normalize()
         rise.crossVectors(side, eyeTo.subVectors(at, eye)).normalize()
@@ -516,7 +546,7 @@ export function photoStage(canvas: HTMLCanvasElement, changed: () => void = () =
       camera.far = far + 60
       camera.position.copy(eye)
       camera.lookAt(at)
-      camera.setViewOffset(w, h, w / 2 - (sx + sw / 2) + jx, h / 2 - (sy + sh / 2) + jy, w, h)
+      camera.setViewOffset(w, h, px + jx, py + jy, w, h)
       camera.updateProjectionMatrix()
       camera.updateMatrixWorld()
       const fog = scene.fog as T.Fog
@@ -559,6 +589,8 @@ export function photoStage(canvas: HTMLCanvasElement, changed: () => void = () =
     quad.render(gl)
   }
   return {
+    scene,
+    gl,
     draw(o: Shot, w: number, h: number) {
       /* 기기가 힘들어하면 그늘 → 해상도 → 번짐 순서로 줄여요 */
       const now = performance.now(),
@@ -584,7 +616,7 @@ export function photoStage(canvas: HTMLCanvasElement, changed: () => void = () =
         bloom.enabled = tier < 3
       }
       if (o.still !== lastStill) still.fill((lastStill = o.still) ?? [])
-      moving.fill(o.pieces)
+      if (o.pieces !== lastMoving || (o.mark ?? '') !== lastMark) moving.fill((lastMoving = o.pieces), (lastMark = o.mark ?? ''))
       if (o.labels !== lastLabels) {
         lastLabels = o.labels
         if (decals) {

@@ -4211,3 +4211,5 @@ header.tHead { padding-left: clamp(18px, 2.35vw, 48px); }
   .walkApp .ov-foot { background: radial-gradient(760px 236px at 0 100%, #1d2229c7, #1d22298c 44%, #1d22293d 74%, #1d222900), linear-gradient(#1d222900 calc(100% - 176px), #1d222980 calc(100% - 72px), #1d2229c2); }
   .walkApp:not([data-panel]) .ov-foot { background: radial-gradient(760px 236px at 0 100%, #1d2229c7, #1d22298c 44%, #1d22293d 74%, #1d222900), radial-gradient(640px 236px at 100% 100%, #1d2229b8, #1d222980 44%, #1d222938 74%, #1d222900), linear-gradient(#1d222900 calc(100% - 176px), #1d222980 calc(100% - 72px), #1d2229c2); }
 }
+/* 장비 하나를 볼 때: 사진 같은 3D */
+.stage .glass { position: fixed; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
