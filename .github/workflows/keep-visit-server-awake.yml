@@ -1,0 +1,35 @@
+# 방문 기록 서버(Supabase 무료 요금제)는 일주일쯤 안 쓰면 꺼져요. 매일 한 번 신호를 보내 깨워 둬요.
+# 닉네임을 비워서 보내기 때문에 방문 기록에는 아무것도 남지 않아요.
+# 실패하면: supabase.com 에 로그인 → 프로젝트 → Resume project
+name: 방문 기록 서버 깨워 두기
+
+on:
+  schedule:
+    - cron: '17 1 * * *' # 매일 오전 10시 17분쯤(한국 시간)
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/keep-visit-server-awake.yml']
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      URL: https://zbqspwikxwxtiptjreet.supabase.co/rest/v1/rpc/claim_visit
+      # 사이트 코드에 이미 공개된 브라우저용 키예요. 기록을 읽을 수는 없어요.
+      KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpicXNwd2lreHd4dGlwdGpyZWV0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ4MDg3NTcsImV4cCI6MjExMDM4NDc1N30.NeE5kXmJYna7bs0eaziNKP7O-Z11PPsL4f4IYPRi-Qw
+    steps:
+      - name: 신호 보내기
+        run: |
+          for i in 1 2 3; do
+            reply=$(curl -sS -m 30 -X POST "$URL" -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' \
+              -d '{"p_org":"","p_nick":"","p_ua":"","p_client":null}') || reply=''
+            echo "응답: $reply"
+            if [ "$reply" = '"invalid"' ]; then echo '서버가 켜져 있어요.'; exit 0; fi
+            sleep 20
+          done
+          echo '::error::방문 기록 서버가 응답하지 않아요. Supabase 대시보드에서 Resume project 를 눌러 주세요.'
+          exit 1
