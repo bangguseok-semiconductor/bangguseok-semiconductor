@@ -4218,3 +4218,6 @@ header.tHead { padding-left: clamp(18px, 2.35vw, 48px); }
 }
 /* 장비 하나를 볼 때: 사진 같은 3D */
 .stage .glass { position: fixed; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+/* 가운데가 좁을 때: 작은 아이콘은 도구 막대 아래 한 줄로, 축 그림은 숨겨요 */
+:host([data-eq-narrow]) .app.equip .axis { display: none; }
+:host([data-eq-narrow]) .app.equip .dock { top: calc(var(--eq-t, 12px) + 56px); }

@@ -253,7 +253,7 @@ export function App({ start, onExit, onDiagnosis }: AppProps) {
     }
   }
   function zoom(k: number) {
-    setCam({ ...cam, zoom: Math.min(4.5, Math.max(0.4, cam.zoom * k)) })
+    setCam({ ...cam, zoom: Math.min(8, Math.max(0.4, cam.zoom * k)) })
   }
   function pick(id: string) {
     if (id === 'OHT') {

@@ -8,6 +8,7 @@ import {readLessonNote,writeLessonNote} from '../lessonNoteStore';
 import {LessonTitle} from '../LessonTitle';
 import {useLessonShell,setShellPanels,PanelToggle,ShellChips} from '../LessonShell';
 import {Icon} from '../Icon';
+import {uiZoom} from '../uiZoom';
 import {LessonNav,type NavLesson} from '../lessonNav';
 import {ModelCanvas} from './engine/ProcessHMI.tsx';
 import {Supplement} from './engine/Progress.tsx';
@@ -81,14 +82,18 @@ export default function EquipStudy({equip:e,profile,menu,hidden,onQuiz}:{equip:E
  if(!looked.has(e.id))looked.set(e.id,new Set());const seen=looked.get(e.id)!;if(e.part)seen.add(e.part);
  const count=core.filter(n=>seen.has(n)).length,here=core.indexOf(e.part),next=here>=0&&here<core.length-1?core[here+1]:core.find(n=>!seen.has(n)),all=core.length>0&&count===core.length&&!(here>=0&&here<core.length-1);
  const toParts=()=>{setTab('parts');setPlaying(false);if(tab!=='parts'){opened.add(e.id);setPeek(p=>Math.max(1,p));act.explode()}},toSteps=()=>{if(tab==='steps')return;setTab('steps');start(lesson!.steps.findIndex(s=>s.kind==='in'))};
- const row=(n:string,i:number)=>{const on=e.part===n,text=(lesson&&e.acts?partRole(lesson.k,n):'')||e.note;return <li key={n} data-on={on||undefined}><button type="button" aria-pressed={on} onClick={()=>act.part(on?'':n)}>{i>0&&<i aria-label={seen.has(n)?`${i}번, 봤어요`:`${i}번`}>{seen.has(n)&&!on?<Icon name="check-lg" size={12}/>:i}</i>}<span>{n}</span></button>
-  {on&&text&&<div className="equip-part">{text&&<p aria-live="polite">{text}</p>}</div>}</li>};
+ const say=e.part?(lesson&&e.acts?partRole(lesson.k,e.part):'')||e.note:'';
+ const row=(n:string,i:number)=>{const on=e.part===n,text=on?say:'';return <li key={n} data-on={on||undefined}><button type="button" aria-pressed={on} onClick={()=>act.part(on?'':n)}>{i>0&&<i aria-label={seen.has(n)?`${i}번, 봤어요`:`${i}번`}>{seen.has(n)&&!on?<Icon name="check-lg" size={12}/>:i}</i>}<span>{n}</span></button>
+  {on&&text&&<div className="equip-part"><p>{text}</p></div>}</li>};
 
  /* 가운데 장비와 도구 막대가 패널에 가리지 않게, 남는 자리를 라인 엔진에 알려요 */
  const {left,right}=shell.collapsed;
  useLayoutEffect(()=>{const host=fabHost.root?.host as HTMLElement|undefined,el=page.current;if(!host||!el)return;
-  const place=()=>{const box=(id:string)=>{const r=el.querySelector('#'+id)?.getBoundingClientRect();return r&&r.width?r:null},l=box('shell-panel-left'),r=box('shell-panel-right'),s=l??r,phone=!!s&&s.width>innerWidth*.9;
-   host.style.setProperty('--eq-l',phone||!l?'0px':l.right+'px');host.style.setProperty('--eq-r',phone||!r?'0px':innerWidth-r.left+'px');host.style.setProperty('--eq-t',left?'68px':'12px');host.style.setProperty('--eq-b',phone&&s?Math.max(0,innerHeight-s.top)+'px':'0px')};
+  const place=()=>{const box=(id:string)=>{const r=el.querySelector('#'+id)?.getBoundingClientRect();return r&&r.width?r:null},l=box('shell-panel-left'),r=box('shell-panel-right'),s=l??r,phone=!!s&&s.width>innerWidth*.9,
+   L=phone||!l?0:l.right,R=phone||!r?0:innerWidth-r.left;
+   host.style.setProperty('--eq-l',L+'px');host.style.setProperty('--eq-r',R+'px');host.style.setProperty('--eq-t',left?'68px':'12px');host.style.setProperty('--eq-b',phone&&s?Math.max(0,innerHeight-s.top)+'px':'0px');
+   /* 패널을 넓혀 가운데가 좁아지면 작은 아이콘을 도구 막대 아래로 내리고 축 그림을 숨겨요 */
+   host.toggleAttribute('data-eq-narrow',innerWidth-L-R<600);const z=uiZoom();el.style.setProperty('--say-l',L/z+'px');el.style.setProperty('--say-r',R/z+'px')};
   place();const ob=new ResizeObserver(place);el.querySelectorAll('.shell-left,.shell-right').forEach(x=>ob.observe(x));window.addEventListener('resize',place);
   const later=setTimeout(place,340);return()=>{clearTimeout(later);ob.disconnect();window.removeEventListener('resize',place)}},[left,right,shell.collapsed.sheet,shell.collapsed.wl,shell.collapsed.wr,e.id]);
  useEffect(()=>{fabHost.toggleWide=()=>setShellPanels(!(left&&right));fabHost.setWide?.(left&&right);return()=>{fabHost.toggleWide=undefined}},[left,right]);
@@ -98,6 +103,7 @@ export default function EquipStudy({equip:e,profile,menu,hidden,onQuiz}:{equip:E
   <ShellChips leftId={lesson?id:undefined} left={title} right="메모 · AI"/>
   <button type="button" className="phone-back" aria-label={BACK} onClick={()=>act.back()}><Icon name="chevron-left" size={20}/></button>
   {menu}
+  {say&&shown==='parts'&&<section className="equip-say" key={e.part} aria-live="polite" aria-label="고른 부품"><div><h2>{e.part}</h2><p>{say}</p></div><button type="button" onClick={()=>act.part('')}>전체 보기</button></section>}
   <div className="glb-grid shell-grid">
    <section id="shell-panel-left" className="glb-guide shell-left">
     <div className="workbench-panel-title"><PanelToggle side="left"/><button className="shell-back" data-tip={BACK} data-tip-pos="bottom" onClick={()=>act.back()}><Icon name="chevron-left"/><span className="sr-only">{BACK}</span></button>

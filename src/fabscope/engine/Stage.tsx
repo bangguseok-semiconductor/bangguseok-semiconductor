@@ -8,6 +8,7 @@ import { make, type Shape, type V, type View, type Model } from './mesh.ts'
 import { get, utilities } from './data.ts'
 import { journey, gaze } from './journey.ts'
 import { fabHost } from './host.ts'
+import { closeup } from './closeup.ts'
 import { bake, draw, gpuGeometry, home, along, frameProjection, type Camera } from './render.ts'
 const gpu = !!document.createElement('canvas').getContext('webgl2')
 export function Preview({ id }: { id: string }) {
@@ -58,7 +59,7 @@ function chosenPin(r: ReturnType<typeof draw>, d: number, name: string) {
     h = Math.floor(r.h / s),
     on = new Uint8Array(w * h)
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (r.keys[r.hit[y * s * r.w + x * s]] === name) on[y * w + x] = 1
-  let best = { n: 0, x: 0, top: 0 }
+  let best = { n: 0, x: 0, top: 0, score: 0 }
   for (let i = 0; i < on.length; i++) {
     if (on[i] !== 1) continue
     let n = 0,
@@ -81,9 +82,11 @@ function chosenPin(r: ReturnType<typeof draw>, d: number, name: string) {
             heap.push(b * w + a)
           }
     }
-    if (n > best.n) best = { n, x: sx / n, top }
+    /* 여러 개면 화면 가운데에 가까운 것에 붙여요 */
+    const score = n / (1 + 12 * Math.hypot(sx / n / w - 0.5, (top / h - 0.4) * 0.6))
+    if (score > best.score) best = { n, x: sx / n, top, score }
   }
-  return best.n ? [{ id: name, text: name, x: (best.x * s) / d, y: Math.max(20, (best.top * s) / d - 22) }] : []
+  return best.n ? [{ id: name, text: name, x: (best.x * s) / d, /* 위쪽 도구 막대 뒤로 들어가지 않게 */ y: Math.max(80, (best.top * s) / d - 22) }] : []
 }
 function partPins(r: ReturnType<typeof draw>, d: number) {
   const sum = new Map<number, [number, number, number]>()
@@ -178,7 +181,8 @@ export function Stage({ v, model: m, labels, time, onPick, camera: cam, setCamer
         floor: ground,
         safe: [0, 0, w, h],
         exact: { k: f.k, far: FAR, shift: [cx / w, cy / h] },
-        lens: 0.03,
+        /* 가까이 다가가면 둘레까지 또렷하게 */
+        lens: 0.03 / Math.max(1, c.zoom) ** 2,
       },
       w,
       h,
@@ -208,6 +212,44 @@ export function Stage({ v, model: m, labels, time, onPick, camera: cam, setCamer
     raw = useMemo(() => bake(m, v), [m])
   const moving = useRef<HTMLCanvasElement>(null)
   const [hover, show] = useState('')
+  /* 고른 부품으로 다가가고, 다 보면 보던 자리로 돌아와요. 사람이 돌리거나 키우면 바로 멈춰요 */
+  const glide = useRef(0),
+    before = useRef<Camera | null>(null),
+    here = useRef(cam)
+  here.current = cam
+  const halt = () => {
+    cancelAnimationFrame(glide.current)
+    glide.current = 0
+  }
+  function fly(to: Camera) {
+    halt()
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return set(to)
+    const from = here.current,
+      t0 = performance.now(),
+      mid = (a: number, b: number, k: number) => a + (b - a) * k
+    function run(now: number) {
+      const u = Math.min(1, Math.max(0, now - t0) / 620),
+        k = u * u * (3 - 2 * u)
+      glide.current = u < 1 ? requestAnimationFrame(run) : 0
+      set(u < 1 ? { ...to, yaw: mid(from.yaw, to.yaw, k), pitch: mid(from.pitch, to.pitch, k), zoom: from.zoom * (to.zoom / from.zoom) ** k, dx: mid(from.dx, to.dx, k), dy: mid(from.dy, to.dy, k) } : to)
+    }
+    glide.current = requestAnimationFrame(run)
+  }
+  useEffect(() => halt, [])
+  useEffect(() => {
+    if (!v.detail || !W || !H || cam.walk) return
+    if (v.part && !v.play) {
+      const from = before.current ?? here.current,
+        to = closeup(m, v, { ...from, far: photo ? FAR : undefined }, W, H)
+      if (!to) return
+      before.current = from
+      fly({ ...to, far: undefined })
+    } else if (before.current) {
+      const back = before.current
+      before.current = null
+      if (!v.play && v.cycle === undefined) fly(back)
+    }
+  }, [v.part, v.id, v.exploded, v.play, !!(W && H)])
   useLayoutEffect(() => {
     const ob = new ResizeObserver(([e]) =>
       resize([Math.floor(e.contentRect.width), Math.floor(e.contentRect.height)]),
@@ -239,7 +281,7 @@ export function Stage({ v, model: m, labels, time, onPick, camera: cam, setCamer
       place(ps)
     }
     const fine = photo ? Math.min(0.75, 720 / W) : Math.min(2, 1810 / W)
-    paint(photo ? (drag.current ? fine * 0.55 : fine) : drag.current || cam.walk ? 0.85 : fine)
+    paint(photo ? (drag.current || glide.current ? fine * 0.45 : fine) : drag.current || cam.walk ? 0.85 : fine)
     if (drag.current && !cam.walk && !photo) timer = window.setTimeout(() => paint(fine), 190)
     return () => clearTimeout(timer)
   }, [W, H, m, cam, labels, photo])
@@ -247,7 +289,8 @@ export function Stage({ v, model: m, labels, time, onPick, camera: cam, setCamer
     const el = box.current!
     function wheel(e: WheelEvent) {
       e.preventDefault()
-      set({ ...cam, zoom: Math.min(4.5, Math.max(0.39, cam.zoom * Math.exp(-e.deltaY * 0.00145))) })
+      halt()
+      set({ ...cam, zoom: Math.min(8, Math.max(0.39, cam.zoom * Math.exp(-e.deltaY * 0.00145))) })
     }
     el.addEventListener('wheel', wheel, { passive: false })
     return () => el.removeEventListener('wheel', wheel)
@@ -432,6 +475,7 @@ export function Stage({ v, model: m, labels, time, onPick, camera: cam, setCamer
     )
   }
   function down(e: React.PointerEvent) {
+    halt()
     drag.current = { x: e.clientX, y: e.clientY, cam, pan: e.button !== 0 || e.shiftKey, moved: false }
     e.currentTarget.setPointerCapture(e.pointerId)
   }
