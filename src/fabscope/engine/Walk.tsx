@@ -17,6 +17,7 @@ import { enterSay, workSay, microSay, leaveSay, goSay, type Say } from './tale.t
 import { DIVE, dive } from './dive.ts'
 import { Micro, type Zoom } from './Micro.tsx'
 import { gpuWalk } from './gpu.ts'
+import { dressLine } from './lineDress.ts'
 import { home, draw, bake, frameProjection, type Camera } from './render.ts'
 const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 /* 공정마다 한 줄 설명 */
@@ -297,7 +298,7 @@ export function Walk({
     [v, access, useGPU, useGPU ? '' : part],
   )
   useEffect(() => engine.current?.mark(part), [part])
-  const world = useMemo(() => make(opts), [opts])
+  const world = useMemo(() => dressLine(make(opts)), [opts])
   /* 카메라 이동: 순간 이동 없이 통로를 따라 미끄러지듯 가요 */
   type Flight = { from: Camera; to: Camera; mid: [number, number]; t: number; len: number; out: boolean; must: boolean; done?: () => void }
   const flight = useRef<Flight | null>(null)

@@ -225,6 +225,10 @@ float baked(sampler2D t, int id, int face, vec3 l, vec3 h){
   q = clamp(sat(q) * r.zw - .5, vec2(0), r.zw - 1.0) + r.xy + .5;
   return textureLod(uLight, q / vec2(2048., 3200.), 0.0).r * 255.0 * .005051;
 }
+/* 표면의 아주 작은 흔적: 금속 결 · 도장 얼룩 · 긁힘 */
+float h21(vec2 p){ p = fract(p * vec2(.1031, .1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13); }
+float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
+float nick(vec2 p){ float v = 0.0; for (int i = 0; i < 2; i++) { float a = .7 + float(i) * 1.9; vec2 q = mat2(cos(a), -sin(a), sin(a), cos(a)) * p * vec2(1.4, 1.4), c = floor(q * vec2(1.0, 8.0)), f = fract(q * vec2(1.0, 8.0)); float k = h21(c + float(i) * 17.0); v += step(.74, k) * smoothstep(.03, 0.0, abs(f.y - .2 - k * .6)) * smoothstep(0.0, .3, f.x) * smoothstep(1.0, .6, f.x); } return v; }
 float dots(vec2 p, float k){ p = fract(p * k) - .5; return dot(p, p); }
 Hit shade(sampler2D t, int id, vec3 P, vec3 d, float e, bool second, vec3 gx, vec3 gy){
   vec4 A = grab(t, id, 0), X = grab(t, id, 1), Y = grab(t, id, 2), Z = grab(t, id, 3), M = grab(t, id, 4);
@@ -321,6 +325,32 @@ Hit shade(sampler2D t, int id, vec3 P, vec3 d, float e, bool second, vec3 gx, ve
   }
   if (type == 0 && !tile && ta == 0) col *= max(0.0, N.z * .195 - N.x * .28 + N.y * .65) * .083 + .984;
   if (!lm) col *= max(N.y, 0.0) * .13 + .965 + min(N.y, 0.0) * .114;
+  if (!second && !uMirror && !tile && !(ta > 0 && ta < 40)) {
+    vec2 f2 = ia == 0 ? l.zy : ia == 1 ? l.xz : l.xy; vec2 at2 = f2 + A.xz * 3.7 + A.y;
+    float fine = sat(1.0 - e * 620.0), mid = sat(1.0 - e * 90.0);
+    float cloud = n2(at2 * 4.3) * .6 + n2(at2 * 17.0) * .4 - .5;
+    if (metal) {
+      float lane = type == 1 ? (ia == 1 ? length(l.xz) : l.y) : (h[ia == 0 ? 2 : 0] > h[ia == 1 ? 2 : 1] ? f2.y : f2.x), along = type == 1 ? 3.0 : f2.x + f2.y - lane;
+      /* 화면 한 칸보다 가는 결은 물결무늬로 보이므로 멀어지면 지워요 */
+      float grain = (n2(vec2(lane * 430.0, along * 4.0)) - .5) * .65 * sat(1.6 - e * 1900.0) + (n2(vec2(lane * 97.0, along * 2.0)) - .5) * .35 * sat(1.6 - e * 430.0);
+      col *= 1.0 + grain * .2 + cloud * .06; H.rough = clamp(H.rough + grain * .22 + cloud * .12, .05, 1.0);
+      vec3 up = type == 1 ? (ia == 1 ? normalize(X.xyz * l.x + Z.xyz * l.z + 1e-6) : Y.xyz) : (ia == 1 ? Z.xyz : Y.xyz);
+      H.n = normalize(H.n + up * grain * .05);
+      if (type == 1 && ia != 1) H.rough = max(H.rough, .5); /* 둥근 관에 비친 천장 등은 번져 보여요 */
+      float s1 = nick(at2 * 3.0) * mid; col *= 1.0 + s1 * .14; H.rough -= s1 * .1;
+    } else if (!glass) {
+      col *= 1.0 + cloud * .035; H.rough = clamp(H.rough + cloud * .12, .05, 1.0);
+      H.n = normalize(H.n + (X.xyz * (n2(at2 * 85.0) - .5) + Y.xyz * (n2(at2 * 85.0 + 9.0) - .5)) * .012 * fine);
+      /* 큰 판의 가장자리: 손때와 틈의 그늘 */
+      if (type == 0 && small > .004 && max(h.x, max(h.y, h.z)) > .09) { float rim = ia == 0 ? min(g.y, g.z) : ia == 1 ? min(g.x, g.z) : min(g.x, g.y); col *= 1.0 - .13 * smoothstep(.016, .002, rim) * mid; }
+      col *= 1.0 - nick(at2 * 2.3) * .05 * mid;
+    }
+    if (pod) { float rim2 = 1.0 - abs(dot(d, N)); col = col * (1.0 + .16 * n2(l.xy * 6.0 + 3.0)) + vec3(96, 44, 4) * rim2 * rim2; H.rough = .1; H.f0 = .06; }
+  }
+  if (tile && ia == 1 && !second) {
+    float one = h21(floor(P.xz * 1.6667) + 5.0), scuff = n2(P.xz * 2.1) * .6 + n2(P.xz * 9.0) * .4;
+    col *= .975 + .04 * one; H.rough = clamp(H.rough + (scuff - .5) * .34, .12, .8);
+  }
   H.rgb = col * H.ao;
   return H;
 }
@@ -368,8 +398,9 @@ vec3 grade(vec3 c){
   vec2 f = gl_FragCoord.xy / uSize - .5;
   c *= dot(f, f) * -.2772 + 1.018;
   uint r = uint(gl_FragCoord.x) + uint(gl_FragCoord.y) * 8192u; r = (r >> 16 ^ r) * 2146121005u; r = (r >> 15 ^ r) * 2620285027u;
-  c = (c + (float((r >> 24 ^ r >> 8) & 65535u) / 65535.0 - .5) * 1.6) * vec3(.993, 1.0, 1.009);
-  c = (c - 139.0) * 1.07 + 139.0;
+  c = (c + (float((r >> 24 ^ r >> 8) & 65535u) / 65535.0 - .5) * 1.6) * mix(vec3(.985, 1.0, 1.016), vec3(.998, 1.0, 1.002), clamp((c.g - 60.0) / 150.0, 0.0, 1.0));
+  c = (c - 139.0) * 1.12 + 137.0;
+  float lum = dot(c, vec3(.3, .59, .11)); c = mix(vec3(lum), c, 1.03 + .1 * smoothstep(20.0, 90.0, max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b))));
   vec3 hi = (1.0 - 1.0 / (max(c - 223.0, 0.0) / 35.0 + 1.0)) * 32.0 + 223.0;
   return mix(c, hi, step(223.0, c)) / 255.0;
 }
@@ -393,7 +424,10 @@ void main(){
         if (abs(dot(H.n, Y.xyz)) > .8) { vec3 u = normalize(flatq + 1e-6), w = normalize(d - Y.xyz * dot(d, Y.xyz) + 1e-6); float k = abs(dot(u, normalize(cross(w, Y.xyz) + w * .55))); m += (pow(k, 14.0) * 74.0 - 16.0) * vec3(1, 1, 1.02); }
       }
     } else if (floorHit || (uTrace > 0 && H.f0 > .05 && S.w < .5) || (uTrace > 1 && a > .48 && S.w < .5)) {
-      if (floorHit) { m = texture(uFloor, gl_FragCoord.xy / uSize).rgb; m = m * m * 640.0; m *= mix(vec3(1), vec3(.69), step(291.0, m.r)); }
+      if (floorHit) {
+        vec2 fc = gl_FragCoord.xy / uSize; float wide = (.0016 + H.rough * .011) * (1.0 + 1.5 / max(t, 1.0)); m = vec3(0);
+        for (int i = 0; i < 9; i++) { float an = float(i) * 2.4, rr = sqrt(float(i) / 9.0); vec3 k = texture(uFloor, fc + vec2(cos(an) * uSize.y / uSize.x, sin(an) * 1.7) * rr * wide).rgb; m += k * k; }
+        m *= 640.0 / 9.0; m *= mix(vec3(1), vec3(.69), step(291.0, m.r)); }
       else {
         int id; vec3 o = vP + H.n * 4e-4; float s = march(o, r, uTraceSkip(), id);
         if (id < 0) m = vec3(194, 200, 205);
@@ -401,8 +435,12 @@ void main(){
       }
       m = mix(m, H.ao * vec3(157, 168, 177), sat(H.rough * 1.97 - .025));
     } else m = H.f0 > .1 ? studio(r, H.rough) * mix(1.0, H.ao, .75) : (sat(r.y * .5 + .5) * vec3(115, 110, 102) + vec3(98, 110, 123)) * H.ao;
-    if (r.y > .04 && !(uFree && H.f0 > .1)) m += H.ao * min(1.0, r.y * 3.0) * sat(1.0 - abs(fract((vP.z + (5.21 - vP.y) * r.z / r.y - .866) * .5 + .5) - .5) / (H.rough * .44 + .06)) * vec3(84, 86, 87);
-    float F = fres + H.f0; if (H.f0 < .05) F *= .64; if (floorHit) F *= .574;
+    if (r.y > .04 && !(uFree && H.f0 > .1)) {
+      float reach = (5.21 - vP.y) * r.z / r.y, pw = H.rough * .44 + .06, strip = sat(1.0 - abs(fract((vP.z + reach - .866) * .5 + .5) - .5) / pw);
+      strip = mix(strip, min(pw, .5), H.f0 > .1 ? max(smoothstep(.34, .5, H.rough) * .88, sat(abs(reach) * .07 - .2)) : 0.0);
+      m += H.ao * min(1.0, r.y * 3.0) * strip * vec3(84, 86, 87);
+    }
+    float F = fres + H.f0; if (H.f0 < .05) F *= .82; if (floorHit) F *= .78;
     if (H.f0 > .21) m *= vec3(.97, .991, 1.01);
     v = sqrt(max(mix(v * v, m * m, sat(F)), 0.0));
     /* 플라즈마나 달아오른 히터가 둘레를 물들여요 */
@@ -448,7 +486,7 @@ void main(){
 const QUAD = /* glsl */ `precision highp float; in vec3 position; void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }`
 const SHADE = /* glsl */ `
 precision highp float; precision highp sampler2D; out vec4 outColor;
-uniform sampler2D uDepth, uTop; uniform mat4 uInv, uView, uTopView; uniform vec2 uFull; uniform vec4 uBay; uniform float uFocal; uniform vec3 uEye;
+uniform sampler2D uDepth, uTop; uniform mat4 uInv, uView, uTopView; uniform vec2 uFull; uniform vec4 uBay; uniform float uFocal, uWide; uniform vec3 uEye;
 #define sat(x) clamp(x, 0.0, 1.0)
 vec3 world(vec2 uv){ float z = textureLod(uDepth, uv, 0.0).r; vec4 p = uInv * vec4(vec3(uv, z) * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
 void main(){
@@ -480,10 +518,10 @@ void main(){
     }
     dark = n / 24.0 * (.25 + .75 * max(N.y, 0.0));
   }
-  outColor = vec4(mix(mix(1.0, ao, .22), ao, inBay), 1.0 - dark * inBay, 0, 1);
+  outColor = vec4(mix(mix(1.0, ao, uWide), ao, inBay), 1.0 - dark * inBay, 0, 1);
 }`
 const MIX = /* glsl */ `
-precision highp float; precision highp sampler2D; out vec4 outColor; uniform sampler2D uColor, uShade, uDepth; uniform float uAmount; uniform vec2 uNearFar;
+precision highp float; precision highp sampler2D; out vec4 outColor; uniform sampler2D uColor, uShade, uDepth; uniform float uAmount, uWide; uniform vec2 uNearFar;
 float far(float z){ return uNearFar.x * uNearFar.y / (uNearFar.y - z * (uNearFar.y - uNearFar.x)); }
 void main(){
   ivec2 q = ivec2(gl_FragCoord.xy); vec3 c = texelFetch(uColor, q, 0).rgb; ivec2 h = q / 2, last = textureSize(uShade, 0) - 1;
@@ -493,9 +531,17 @@ void main(){
     ivec2 p = clamp(base + ivec2(x, y), ivec2(0), last); float k = far(texelFetch(uDepth, min(p * 2, big), 0).r), g = max(0.0, 1.0 - abs(k - z) / (z * .05 + .01));
     s += texelFetch(uShade, p, 0).rg * g; w += g;
   }
-  s /= w; float a = mix(1.0, s.x, uAmount), d = mix(1.0, s.y, uAmount * .86), v = a * d;
+  s /= w; float a = mix(1.0, s.x, max(uAmount, uWide)), d = mix(1.0, s.y, uAmount * .86), v = a * d;
   /* 그늘은 검정이 아니라 차가운 회색으로 */
-  outColor = vec4(c * mix(vec3(.2, .225, .26), vec3(1), v), 1);
+  /* 스스로 빛나는 등에는 그늘을 얹지 않아요 */
+  v = mix(v, 1.0, smoothstep(.95, 1.0, min(c.r, min(c.g, c.b))));
+  c *= mix(vec3(.2, .225, .26), vec3(1), v);
+  /* 먼 곳은 공기에 살짝 묻히고, 밝은 등은 둘레로 번져요 */
+  c = mix(c, vec3(.845, .872, .89), (1.0 - exp(-max(z - 2.5, 0.0) * .017)) * .8);
+  vec2 uv = gl_FragCoord.xy / vec2(textureSize(uColor, 0)); vec3 halo = vec3(0);
+  for (int i = 0; i < 4; i++) { float L = 3.0 + float(i); vec2 o = exp2(L) * .5 / vec2(textureSize(uColor, 0)); vec3 k = textureLod(uColor, uv + o, L).rgb + textureLod(uColor, uv - o, L).rgb + textureLod(uColor, uv + vec2(o.x, -o.y), L).rgb + textureLod(uColor, uv + vec2(-o.x, o.y), L).rgb; halo += max(k * .25 - .9, 0.0); }
+  c += halo * vec3(.62, .64, .66) * uWide;
+  outColor = vec4(c, 1);
 }`
 
 export function gpuWalk(canvas: HTMLCanvasElement, model: Model, v: View) {
@@ -651,7 +697,7 @@ void main(){ if (peeled(uSelf)) discard; c = vec4(0); }`,
   const topDepth = new T.DepthTexture(4, 4, T.UnsignedIntType)
   const roof = new T.WebGLRenderTarget(phone ? 512 : 1024, phone ? 512 : 1024, { depthTexture: topDepth, generateMipmaps: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter })
   const viewDepth = new T.DepthTexture(4, 4, T.UnsignedIntType)
-  const canvasPass = new T.WebGLRenderTarget(4, 4, { samples: phone ? 2 : 4, depthTexture: viewDepth, generateMipmaps: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter })
+  const canvasPass = new T.WebGLRenderTarget(4, 4, { samples: phone ? 2 : 4, depthTexture: viewDepth, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter })
   const shadePass = new T.WebGLRenderTarget(4, 4, { depthBuffer: false, generateMipmaps: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter })
   const flat = new T.Camera(),
     paper = new T.PlaneGeometry(2, 2)
@@ -664,8 +710,8 @@ void main(){ if (peeled(uSelf)) discard; c = vec4(0); }`,
     trash.push(m)
     return { scene, u: uniforms }
   }
-  const shadeStep = pass(SHADE, { uDepth: { value: viewDepth }, uTop: { value: topDepth }, uInv: { value: new T.Matrix4() }, uView: { value: new T.Matrix4() }, uTopView: { value: new T.Matrix4() }, uFull: { value: new T.Vector2() }, uBay: { value: new T.Vector4(0, 0, 2.3, 2.4) }, uFocal: { value: 1 }, uEye: shared.uEye })
-  const mixStep = pass(MIX, { uColor: { value: canvasPass.texture }, uShade: { value: shadePass.texture }, uDepth: { value: viewDepth }, uAmount: { value: 1 }, uNearFar: { value: new T.Vector2(0.066, 42) } })
+  const shadeStep = pass(SHADE, { uDepth: { value: viewDepth }, uTop: { value: topDepth }, uInv: { value: new T.Matrix4() }, uView: { value: new T.Matrix4() }, uTopView: { value: new T.Matrix4() }, uFull: { value: new T.Vector2() }, uBay: { value: new T.Vector4(0, 0, 2.3, 2.4) }, uFocal: { value: 1 }, uWide: { value: 0 }, uEye: shared.uEye })
+  const mixStep = pass(MIX, { uColor: { value: canvasPass.texture }, uShade: { value: shadePass.texture }, uDepth: { value: viewDepth }, uAmount: { value: 1 }, uWide: { value: 0 }, uNearFar: { value: new T.Vector2(0.066, 42) } })
   const airGeo = new T.BoxGeometry(),
     air = Array.from({ length: 6 }, () => {
       const m = new T.RawShaderMaterial({
@@ -730,7 +776,7 @@ void main(){ if (peeled(uSelf)) discard; c = vec4(0); }`,
     if (slow > 60) {
       if (trace > 1) trace = 1
       else if (ratio > 1.25) ratio = 1.25
-      else if (soft && shared.uOpen.value) soft = false
+      else if (soft) soft = false
       else if (trace) trace = 0
       else ratio = Math.max(1, ratio - 0.25)
     }
@@ -801,12 +847,15 @@ void main(){ if (peeled(uSelf)) discard; c = vec4(0); }`,
       else shared.uClear.value.z = 0
       gl.setRenderTarget(mirror)
       gl.render(below, camera)
-      if (amount <= 0 || !soft) {
+      /* 그늘과 번짐은 라인 전체에. 힘든 기기와 휴대폰은 장비 속을 볼 때만 */
+      const wide = soft && !phone ? 0.7 : 0
+      if ((amount <= 0 && !wide) || !soft) {
         gl.setRenderTarget(null)
         gl.render(main, camera)
         return
       }
-      const s = station(bay - 1)
+      const s = bay ? station(bay - 1) : { x: 999, z: 999 }
+      if (bay) {
       above.position.set(s.x, TOP, s.z)
       above.lookAt(s.x, 0, s.z)
       above.updateMatrixWorld()
@@ -815,6 +864,7 @@ void main(){ if (peeled(uSelf)) discard; c = vec4(0); }`,
       gl.clear()
       gl.render(main, above)
       main.overrideMaterial = null
+      }
       if (canvasPass.width !== W || canvasPass.height !== H) {
         canvasPass.setSize(W, H)
         shadePass.setSize(Math.ceil(W / 2), Math.ceil(H / 2))
@@ -827,9 +877,11 @@ void main(){ if (peeled(uSelf)) discard; c = vec4(0); }`,
       u.uFull.value.set(W, H)
       u.uFocal.value = focal * ratio
       u.uBay.value.set(s.x, s.z, 2.3, 2.7)
+      u.uWide.value = wide || 0.22
       gl.setRenderTarget(shadePass)
       gl.render(shadeStep.scene, flat)
       mixStep.u.uAmount.value = amount
+      mixStep.u.uWide.value = wide
       gl.setRenderTarget(null)
       gl.render(mixStep.scene, flat)
     },
