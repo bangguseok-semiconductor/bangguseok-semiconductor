@@ -195,7 +195,7 @@ export const Order = () => (
   </div>
 )
 /** 빛 기록 두 가지: 뚜렷한 신호와 약한 신호 */
-export function Glow({ weak, label }: { weak: boolean; label: string }) {
+export function Glow({ weak, label, end }: { weak: boolean; label: string; /** 다 깎인 때를 표시해요. 실제 화면에는 없어서 답을 맞힌 뒤에만 보여 줘요 */ end: boolean }) {
   const Y = (u: number) => {
       const fall = 1 / (1 + Math.exp((u - 0.68) * 34)),
         shake = weak ? 3.2 * Math.sin(u * 61) + 2.6 * Math.sin(u * 97 + 1) + 1.6 * Math.sin(u * 151) : 1.1 * Math.sin(u * 61)
@@ -206,12 +206,12 @@ export function Glow({ weak, label }: { weak: boolean; label: string }) {
     <svg className="etSvg" viewBox="0 0 600 352" role="img" aria-label={label}>
       <rect width="600" height="352" fill="#fff" />
       <path d="M56 40V296H584" fill="none" stroke={LINE} strokeWidth="1.5" />
-      <path d="M410 64V296" stroke={SOFT} strokeWidth="1.25" strokeDasharray="6 4" />
+      {end && <path d="M410 64V296" stroke={SOFT} strokeWidth="1.25" strokeDasharray="6 4" />}
       <path d={line} fill="none" stroke="#22272e" strokeWidth="3" strokeLinejoin="round" />
       <g fontSize="16" fill={SOFT}>
         <text x="56" y="28">빛의 세기</text>
         <text x="584" y="324" textAnchor="end">시간</text>
-        <text x="410" y="324" textAnchor="middle" fill="#22272e" fontWeight="600">다 깎인 때</text>
+        {end && <text x="410" y="324" textAnchor="middle" fill="#22272e" fontWeight="600">다 깎인 때</text>}
       </g>
     </svg>
   )
@@ -232,7 +232,7 @@ export function Quick({ of, n, count, pick, set, order }: { of: Check; n: number
       ) : of.fig && (
         <div className="etLeft">
           <Figure tag="OES" sub="플라즈마 빛을 읽는 장치">
-            <Glow weak label="빛이 아주 조금만 떨어진 기록" />
+            <Glow weak end={right} label={right ? '빛이 아주 조금만 떨어진 기록. 다 깎인 때가 표시돼 있어요' : '빛이 조금씩 흔들리는 기록'} />
           </Figure>
         </div>
       )}
