@@ -59,8 +59,27 @@ function hole(c: Cut, x: number, half: number, depth: number) {
   return `M${right.join('L')}Q${x + bw},${by} ${x + bw - round},${by}L${x - bw + round},${by}Q${x - bw},${by} L${left.join('L')}Z`.replace(/Q([^ ]+) L/, 'Q$1 ')
 }
 export const looks = {
-  plain: { bg: '#fff', si: '#b4bcc5', ox: '#e3e7ec', mask: '#7b848f', edge: '#4d545e', text: '#5b636e' },
+  plain: { bg: 'var(--et-bg,#fff)', si: '#96a3b3', ox: '#d5e0eb', mask: '#616d84', edge: 'var(--et-edge,#3f4854)', text: 'var(--et-text,#5b636e)' },
   sem: { bg: '#15181c', si: '#5a6068', ox: '#383d44', mask: '#7a8089', edge: '#eef1f4', text: '#ffffffb8' },
+}
+/* 재료 질감: 앞면은 위에서 빛을 받고, 구멍 안쪽은 둥근 뒷벽이 보여요 */
+const Skin = ({ id }: { id: string }) => {
+  const g = (n: string, c: string[], flat = false) => (
+    <linearGradient id={id + n} x2={flat ? '1' : '0'} y2={flat ? '0' : '1'}>
+      {c.map((x, i) => <stop key={i} offset={i / (c.length - 1)} stopColor={x} />)}
+    </linearGradient>
+  )
+  return (
+    <defs>
+      {g('pr', ['#77849b', '#566178'])}
+      {g('ox', ['#e4edf5', '#c8d6e4'])}
+      {g('si', ['#a3afbe', '#7e8b9c'])}
+      {g('prIn', ['#434d61', '#7f8ba2', '#525d73'], true)}
+      {g('oxIn', ['#9fb1c3', '#eaf1f7', '#b4c4d4'], true)}
+      {g('siIn', ['#616d7d', '#b9c3cf', '#717d8d'], true)}
+      <linearGradient id={id + 'pl'} x2="0" y2="1"><stop stopColor="#9b86e0" stopOpacity=".42" /><stop offset="1" stopColor="#9b86e0" stopOpacity="0" /></linearGradient>
+    </defs>
+  )
 }
 /** path는 이온이 지나는 길: mask는 닳은 감광막 모서리에서 튄 이온, ion은 비스듬히 들어온 이온 */
 export function Section({ k, fine = 1, worn = 0, ghost = false, mark, sem = false, film = false, path, crop = false, label }: { k: Knobs; fine?: number; worn?: number; path?: Cause['path']; ghost?: boolean; film?: boolean; crop?: boolean; mark?: Flaw | Flaw[]; sem?: boolean; label?: string }) {
@@ -91,17 +110,36 @@ export function Section({ k, fine = 1, worn = 0, ghost = false, mark, sem = fals
   const marks = path ? [] : [mark ?? []].flat().filter((m) => c.flaws.includes(m))
   const tilt = 3 + Math.max(0, v.p) * 7
   return (
-    <svg className="etSvg" viewBox={crop ? '24 72 288 228' : '0 0 600 352'} role="img" aria-label={label ?? `식각 단면. ${c.flaws.length ? c.flaws.map(nameOf).join(', ') : '불량 없음'}`}>
+    <svg className="etSvg" viewBox={crop ? '0 22 384 262' : '0 0 600 352'} role="img" aria-label={label ?? `식각 단면. ${c.flaws.length ? c.flaws.map(nameOf).join(', ') : '불량 없음'}`}>
+      {!sem && <Skin id={id} />}
       <rect width="600" height="352" fill={p.bg} />
-      <rect x="0" y={TOP + DEEP} width="600" height="52" fill={p.si} />
-      <rect x="0" y={TOP} width="600" height={DEEP} fill={p.ox} />
+      {!sem && <rect width="600" height="64" fill={`url(#${id}pl)`} />}
+      <rect x="0" y={TOP + DEEP} width="600" height="52" fill={sem ? p.si : `url(#${id}si)`} />
+      <rect x="0" y={TOP} width="600" height={DEEP} fill={sem ? p.ox : `url(#${id}ox)`} />
+      {/* 감광막 윗면과 뒤로 이어진 구멍 입구 */}
+      {!sem && (
+        <>
+          <rect x="0" y={TOP - h - 15} width="600" height="15.5" fill={h ? '#98a4b8' : '#edf3f8'} />
+          {holes.map(([x, half]) => (
+            <path key={x} d={`M${x - half - cx},${TOP - h}A${half + cx},${(half + cx) * 0.24} 0 0 1 ${x + half + cx},${TOP - h}V${TOP + 1}H${x - half - cx}Z`} fill={`url(#${id}${h ? 'prIn' : 'oxIn'})`} />
+          ))}
+        </>
+      )}
       {/* 감광막은 깎일수록 얇아져요 */}
       {[[0, 112 - 44], [112 + 44, 268 - thin], [268 + thin, 468 - 44], [468 + 44, 600]].map(([a, b], i) => (
-        <path key={i} d={`M${a},${TOP}${a ? `L${a},${TOP - h + cy}L${a + cx},${TOP - h}` : `L0,${TOP - h}`}${b < 600 ? `L${b - cx},${TOP - h}L${b},${TOP - h + cy}` : `L600,${TOP - h}`}L${b},${TOP}Z`} fill={p.mask} />
+        <path key={i} d={`M${a},${TOP}${a ? `L${a},${TOP - h + cy}L${a + cx},${TOP - h}` : `L0,${TOP - h}`}${b < 600 ? `L${b - cx},${TOP - h}L${b},${TOP - h + cy}` : `L600,${TOP - h}`}L${b},${TOP}Z`} fill={sem ? p.mask : `url(#${id}pr)`} />
       ))}
       {holes.map(([x, half, d, g], i) => (
         <g key={i}>
-          <path d={hole(c, x, half, d)} fill={p.bg} stroke={p.edge} strokeWidth={sem ? 2.5 : 1.75} strokeLinejoin="round" />
+          <path d={hole(c, x, half, d)} fill={sem ? p.bg : `url(#${id}oxIn)`} stroke={sem ? p.edge : '#46505d'} strokeWidth={sem ? 2.5 : 1.75} strokeLinejoin="round" />
+          {!sem && (
+            <>
+              <clipPath id={id + 'f' + i}>
+                <path d={hole(c, x, half, d)} />
+              </clipPath>
+              <ellipse cx={x} cy={TOP + d * DEEP} rx={wall(c, half, d)} ry={wall(c, half, d) * 0.24} clipPath={`url(#${id}f${i})`} fill={d >= 1 ? '#8794a5' : '#b9c9d8'} />
+            </>
+          )}
           {/* 산소를 바꿀 때만 옆벽 보호막을 따로 그려요 */}
           {film && (
             <>
@@ -111,8 +149,8 @@ export function Section({ k, fine = 1, worn = 0, ghost = false, mark, sem = fals
               <path d={hole(c, x, half, d).replace('Z', '')} clipPath={`url(#${id + i})`} fill="none" stroke="#59626d" strokeWidth={coat * 2} strokeLinejoin="round" />
             </>
           )}
-          <rect x={x - half} y={TOP - 2} width={half * 2} height="5" fill={p.bg} />
-          {ghost && <path d={hole(z, x, half, g)} fill="none" stroke={p.text} strokeWidth="1.25" strokeDasharray="3 4" opacity=".75" />}
+          {sem ? <rect x={x - half} y={TOP - 2} width={half * 2} height="5" fill={p.bg} /> : <rect x={x - half + 1} y={TOP - 1.5} width={half * 2 - 2} height="3" fill="#b9c6d4" />}
+          {ghost && <path d={hole(z, x, half, g)} fill="none" stroke={sem ? p.text : '#22272e'} strokeWidth="1.25" strokeDasharray="3 4" opacity=".75" />}
         </g>
       ))}
       {!sem &&
@@ -148,16 +186,16 @@ export function Section({ k, fine = 1, worn = 0, ghost = false, mark, sem = fals
       )}
       <g fill={p.text} fontSize="13" fontWeight="500">
         <text x="592" y={TOP - h / 2 + 5} textAnchor="end" fill={sem ? p.text : '#fff'} opacity={h > 18 ? 1 : 0}>감광막</text>
-        <text x="592" y={TOP + DEEP / 2 + 4} textAnchor="end">산화막</text>
-        <text x="592" y={TOP + DEEP + 32} textAnchor="end" fill={sem ? p.text : '#3a414a'}>실리콘</text>
+        <text x="592" y={TOP + DEEP / 2 + 4} textAnchor="end" fill={sem ? p.text : '#3a4656'}>산화막</text>
+        <text x="592" y={TOP + DEEP + 32} textAnchor="end" fill={sem ? p.text : '#1d2229'}>실리콘</text>
         {!sem && <text x={path === 'mask' ? 178 : 160} y="28">이온</text>}
         {film && (
           <>
-            <text x="360" y={TOP + 38} textAnchor="middle" fill={p.edge} fontWeight="600">
+            <text x="360" y={TOP + 38} textAnchor="middle" fill="#3a4656" fontWeight="600">
               보호막
               <tspan x="360" dy="1.4em">{v.o > 0.5 ? '얇음' : v.o < -0.5 ? '두꺼움' : '적당'}</tspan>
             </text>
-            <path d={`M392 ${TOP + 34}H${468 - wall(c, 44, 0.2) + Math.min(3, coat / 2)}`} stroke={p.edge} strokeWidth="1.25" fill="none" />
+            <path d={`M392 ${TOP + 34}H${468 - wall(c, 44, 0.2) + Math.min(3, coat / 2)}`} stroke="#3a4656" strokeWidth="1.25" fill="none" />
           </>
         )}
       </g>
@@ -193,11 +231,15 @@ export function Trench({ gas, ghost = false, film = false, mark = false, crop = 
   const spot = half + c.undercut * 80
   return (
     <svg className="etSvg" viewBox={crop ? '24 60 340 236' : '0 0 600 352'} role="img" aria-label={label ?? `실리콘 식각 단면. ${c.flaw ? '감광막 바로 아래가 옆으로 파였어요' : '벽이 곧아요'}`}>
+      <Skin id={id} />
       <rect width="600" height="352" fill={p.bg} />
-      <rect x="0" y={top} width="600" height="216" fill={p.si} />
+      <rect width="600" height="56" fill={`url(#${id}pl)`} />
+      <rect x="0" y={top} width="600" height="216" fill={`url(#${id}si)`} />
+      <rect x="0" y={top - 47} width="600" height="13.5" fill="#98a4b8" />
+      {xs.map((x) => <rect key={x} x={x - half} y={top - 47} width={half * 2} height="49" fill={`url(#${id}prIn)`} />)}
       {xs.map((x, i) => (
         <g key={x}>
-          <path d={cut(x, c.undercut)} fill={p.bg} stroke={p.edge} strokeWidth="1.75" strokeLinejoin="round" />
+          <path d={cut(x, c.undercut)} fill={`url(#${id}siIn)`} stroke="#39424d" strokeWidth="1.75" strokeLinejoin="round" />
           {film && (
             <>
               <clipPath id={id + i}>
@@ -206,12 +248,12 @@ export function Trench({ gas, ghost = false, film = false, mark = false, crop = 
               <path d={cut(x, c.undercut).replace('Z', '')} clipPath={`url(#${id + i})`} fill="none" stroke="#59626d" strokeWidth={c.film * 2} strokeLinejoin="round" />
             </>
           )}
-          <rect x={x - half} y={top - 2} width={half * 2} height="5" fill={p.bg} />
+          <rect x={x - half + 1} y={top - 1.5} width={half * 2 - 2} height="3" fill="#8793a3" />
           {ghost && <path d={cut(x, trench(gas0).undercut)} fill="none" stroke={p.text} strokeWidth="1.25" strokeDasharray="3 4" opacity=".75" />}
         </g>
       ))}
       {[[0, xs[0] - half], [xs[0] + half, xs[1] - half], [xs[1] + half, xs[2] - half], [xs[2] + half, 600]].map(([a, b]) => (
-        <rect key={a} x={a} y={top - 34} width={b - a} height="34" fill={p.mask} />
+        <rect key={a} x={a} y={top - 34} width={b - a} height="34" fill={`url(#${id}pr)`} />
       ))}
       {xs.map((x) =>
         [-20, 0, 20].map((d, i) => {
@@ -223,10 +265,10 @@ export function Trench({ gas, ghost = false, film = false, mark = false, crop = 
       )}
       <g fill={p.text} fontSize="13" fontWeight="500">
         <text x="592" y={top - 12} textAnchor="end" fill="#fff">감광막</text>
-        <text x="592" y={top + 204} textAnchor="end" fill="#3a414a">실리콘</text>
+        <text x="592" y={top + 204} textAnchor="end" fill="#1d2229">실리콘</text>
         <text x="172" y="28">이온</text>
         {film && (
-          <text x="292" y={top + 96} textAnchor="middle" fill={p.edge} fontWeight="600">
+          <text x="292" y={top + 96} textAnchor="middle" fill="#1d2229" fontWeight="600">
             보호막
             <tspan x="292" dy="1.4em">{v.o < -0.5 ? '얇음' : '적당'}</tspan>
           </text>
@@ -248,16 +290,16 @@ export function Oes({ k, fine = 1, worn = 0 }: { k: Knobs; fine?: number; worn?:
     high = glow(c, stop) > 0.5
   return (
     <svg className="etSvg" viewBox="0 0 600 352" role="img" aria-label={`OES 기록. ${high ? '빛이 떨어지기 전에 식각이 끝났어요' : '빛이 떨어진 뒤 식각이 끝났어요'}`}>
-      <rect width="600" height="352" fill="#fff" />
+      <rect width="600" height="352" fill="var(--et-bg,#fff)" />
       <path d="M56 40V284H576" fill="none" stroke="#c9ced5" strokeWidth="1.5" />
       <path d={line(z, 1)} fill="none" stroke="#9aa2ac" strokeWidth="1.75" strokeDasharray="4 5" />
-      <path d={line(c, stop)} fill="none" stroke="#22272e" strokeWidth="3" strokeLinejoin="round" />
-      <path d={`M${X(stop)} 40V284`} stroke="#22272e" strokeWidth="1.5" />
-      <g fontSize="13" fill="#5b636e">
+      <path d={line(c, stop)} fill="none" stroke="var(--et-edge,#22272e)" strokeWidth="3" strokeLinejoin="round" />
+      <path d={`M${X(stop)} 40V284`} stroke="var(--et-edge,#22272e)" strokeWidth="1.5" />
+      <g fontSize="13" fill="var(--et-text,#5b636e)">
         <text x="56" y="28">빛의 세기</text>
         <text x="576" y="308" textAnchor="end">시간</text>
-        <text x={X(stop) + 8} y="56" fill="#22272e" fontWeight="600">여기서 식각을 멈췄어요</text>
-        <path d="M56 332H84" stroke="#22272e" strokeWidth="3" />
+        <text x={X(stop) + 8} y="56" fill="var(--et-edge,#22272e)" fontWeight="600">여기서 식각을 멈췄어요</text>
+        <path d="M56 332H84" stroke="var(--et-edge,#22272e)" strokeWidth="3" />
         <text x="92" y="336">이 웨이퍼</text>
         <path d="M176 332H204" stroke="#9aa2ac" strokeWidth="1.75" strokeDasharray="4 5" />
         <text x="212" y="336">기준 웨이퍼</text>
@@ -334,7 +376,7 @@ const Unit = ({ name, label = name, on, open, ask }: { label?: string; name: str
   )
 /* 조건 조절판. 단추를 누르거나 손잡이를 끌어 한 칸씩 바꿔요. only가 있으면 그 조건만 보여요.
    bands를 켜면 합격 범위를 눈금 뒤에 띠로 그려요. 퀴즈의 직접 맞추기 문제도 같은 판을 써요 */
-export function Board({ k, set, open, show, locked = false, only, bands = false, explain = false, teach = [] }: { teach?: string[]; k: Knobs; set: (k: Knobs) => void; open: Knob | null; show: (id: Knob) => void; locked?: boolean; only?: Knob[]; bands?: boolean; explain?: boolean }) {
+export function Board({ k, set, open, show, locked = false, only, bands = false, explain = false, teach = [], tips = false, goal }: { /** 설명을 이름 옆 아이콘 말풍선으로 */ tips?: boolean; /** 예시 답 자리 */ goal?: Knobs | null; teach?: string[]; k: Knobs; set: (k: Knobs) => void; open: Knob | null; show: (id: Knob) => void; locked?: boolean; only?: Knob[]; bands?: boolean; explain?: boolean }) {
   const [unit, ask] = useState('')
   const put = (id: Knob, v: number) => {
     show(id)
@@ -350,7 +392,15 @@ export function Board({ k, set, open, show, locked = false, only, bands = false,
           return (
             <div key={x.id}>
               <div className="etName">
-                <b>{x.name}</b>
+                <b>
+                  {x.name}
+                  {tips && (
+                    <span className="etTip">
+                      <button type="button" aria-label={`${x.name} 설명`} aria-describedby={`et-tip-${x.id}`}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" /></svg></button>
+                      <span role="tooltip" id={`et-tip-${x.id}`}>{x.what}</span>
+                    </span>
+                  )}
+                </b>
                 <span className="etVal" data-changed={v !== 0 || undefined}>
                   <em>{x.words[v + 2]}</em>
                   <b>{num(amount(x.id, v))}</b>
@@ -363,6 +413,7 @@ export function Board({ k, set, open, show, locked = false, only, bands = false,
                 </button>
                 <span className="etTrack">
                   {band && <i style={{ left: `calc((100% - 24px) * ${(band[0] + 2) / 4})`, right: `calc((100% - 24px) * ${(2 - band[1]) / 4})` }} />}
+                  {goal && goal[x.id] !== v && <i className="etGoal" role="img" aria-label={`예시 답 ${told(x.id, goal[x.id])}`} style={{ left: `calc(12px + (100% - 24px) * ${(goal[x.id] + 2) / 4})` }} />}
                   <input type="range" min={-2} max={2} step={1} value={v} disabled={locked} aria-label={x.name} aria-valuetext={`${told(x.id, v)}, ${x.words[v + 2]}` + (band ? `, 합격 범위 ${told(x.id, band[0])}부터 ${told(x.id, band[1])}까지` : '')} onPointerDown={() => show(x.id)} onFocus={() => show(x.id)} onChange={(e) => put(x.id, +e.target.value)} />
                 </span>
                 <button disabled={locked || v === 2} aria-label={`${x.name} ${x.ends[1]} 쪽으로 한 칸`} onClick={() => put(x.id, v + 1)}>
@@ -370,7 +421,7 @@ export function Board({ k, set, open, show, locked = false, only, bands = false,
                 </button>
               </div>
               {unit === dial[x.id][2] && <p role="status">{units[unit]}</p>}
-              {(explain || open === x.id) && <p>{x.what}</p>}
+              {!tips && (explain || open === x.id) && <p>{x.what}</p>}
             </div>
           )
         })}
@@ -1074,7 +1125,7 @@ export function QuizFigure({ fig }: { fig: EtchFig }) {
   )
 }
 /** 직접 맞추기: 정해진 칸 수 안에서 조건을 바꿔 불량을 없애요 */
-export function TuneTask({ start, fine, limit, value, locked, onChange }: { start: Partial<Knobs>; fine?: number; limit: number; value: Knobs | null; locked: boolean; onChange: (k: Knobs) => void }) {
+export function TuneTask({ start, fine, limit, value, locked, goal, onChange }: { /** 틀렸을 때 보여 줄 예시 답 */ goal?: Partial<Knobs> | null; start: Partial<Knobs>; fine?: number; limit: number; value: Knobs | null; locked: boolean; onChange: (k: Knobs) => void }) {
   const from = full(start),
     k = value ?? from,
     [open, show] = useState<Knob | null>(null)
@@ -1097,7 +1148,8 @@ export function TuneTask({ start, fine, limit, value, locked, onChange }: { star
           </div>
         </div>
         <div className="etRight">
-          <Board k={k} set={onChange} open={open} show={show} locked={locked} />
+          <Board k={k} set={onChange} open={open} show={show} locked={locked} tips goal={goal ? { ...from, ...goal } : null} />
+          {goal && <p className="etGoalNote"><i className="etGoal" />주황 원이 예시 답이에요</p>}
           <button className="etBtn" disabled={locked || used === 0} onClick={() => onChange(from)}>
             처음 조건으로
           </button>
