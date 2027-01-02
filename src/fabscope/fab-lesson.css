@@ -58,3 +58,10 @@
 /* 휴대폰: 문제를 푸는 동안에는 아래 패널을 접고 화면 전체를 써요. 첫 쪽에서 이전을 누르면 패널이 돌아와요 */
 @media(max-width:600px){.shell-page .shell-center>.fab-lab{top:64px;left:8px;right:8px;bottom:8px}.fab-lab-foot{padding:8px 12px}:root body .shell-page[data-lab] :is(.sheet-tabs,.sheet-handle,.shell-grid>.shell-left,.shell-grid>.shell-right){display:none!important}}
 .fab-to-lab{align-self:flex-start;height:40px;padding:0 16px;border:0;border-radius:8px;color:var(--gray-925);font:500 14px/20px var(--font-sans);cursor:pointer}.fab-to-lab:hover{box-shadow:inset 0 0 0 1px var(--gray-500)}.fab-to-lab:focus-visible{outline:2px solid var(--c-accent);outline-offset:2px}
+
+/* 사진 같은 3D: 캔버스를 무대 전체에 펼치고, 장비는 패널 사이 빈자리에 맞춰요 */
+.fab-canvas .phCanvas>canvas.photo{inset:-128px calc(-12px - var(--shell-r,0px)) -88px calc(-12px - var(--shell-l,0px));width:auto;height:auto;width:calc(100% + 24px + var(--shell-l,0px) + var(--shell-r,0px));height:calc(100% + 216px)}
+canvas.photo{opacity:0;transition:opacity .25s ease}canvas.photo[data-ready]{opacity:1}
+.phCanvas[data-photo] .armLabel{background:#1b2024d9}.phCanvas[data-photo] .armLabel.on{background:var(--c-accent)}
+@media(max-width:600px){.fab-canvas .phCanvas>canvas.photo{inset:-112px -8px calc(-76px - var(--sheet,50vh)) -8px;width:calc(100% + 16px);height:calc(100% + 188px + var(--sheet,50vh))}}
+@media(prefers-reduced-motion:reduce){canvas.photo{transition:none}}

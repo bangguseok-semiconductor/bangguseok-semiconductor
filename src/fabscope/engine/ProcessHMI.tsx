@@ -2,6 +2,8 @@ import { fabHost } from './host.ts'
 import { quiet, machineSound } from './sound.tsx'
 import { route, frameAt, transferLabels } from './sequence.ts'
 import { RobotCell } from './RobotCell.tsx'
+import { PhotoCanvas } from './PhotoCell.tsx'
+import { lowest } from './photo/parts.ts'
 import { Guide } from './Guide.tsx'
 import { currentNote, currentTitle, Detail, Supplement, lessons } from './Progress.tsx'
 import React, { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react'
@@ -41,7 +43,9 @@ export function ModelCanvas({ f, three, labels }: { f: Frame; three: boolean; la
   const pick = useRef<ReturnType<typeof draw> | null>(null)
   const probe = useRef<HTMLSpanElement>(null)
   const [size, resize] = useState([800, 480]),
-    [pose, setPose] = useState(canFocus ? [0.29, 0.105, 1] : [0.41, 0.44, 1])
+    [pose, setPose] = useState(canFocus ? [0.29, 0.105, 1] : [0.41, 0.44, 1]),
+    [flat, setFlat] = useState(false)
+  const photo = three && !flat
   const v: View = useMemo(
     () => ({
       id: order[f.k],
@@ -59,6 +63,7 @@ export function ModelCanvas({ f, three, labels }: { f: Frame; three: boolean; la
   )
   const model = useMemo(() => make(v), [v])
   useLayoutEffect(() => {
+    if (photo) return
     const el = canvas.current!,
       ob = new ResizeObserver(() => {
         const ratio = Math.max(
@@ -76,8 +81,9 @@ export function ModelCanvas({ f, three, labels }: { f: Frame; three: boolean; la
       })
     ob.observe(el)
     return () => ob.disconnect()
-  }, [three])
+  }, [three, photo])
   useLayoutEffect(() => {
+    if (photo) return
     const el = canvas.current!,
       ctx = el.getContext('2d')!
     if (!three) {
@@ -93,7 +99,7 @@ export function ModelCanvas({ f, three, labels }: { f: Frame; three: boolean; la
       { ...home(), yaw: pose[0], pitch: pose[1], zoom: pose[2] * (close ? (f.k === 3 ? 3.16 : 3.57) : 1.11) },
       bake(m, v),
     )
-  }, [size, pose, f, three, labels, close])
+  }, [size, pose, f, three, labels, close, photo])
   function reset(on: boolean) {
     isolate(on)
     setPose(on ? [0.29, 0.105, 1] : [0.41, 0.44, 1])
@@ -102,7 +108,7 @@ export function ModelCanvas({ f, three, labels }: { f: Frame; three: boolean; la
   function inspect(e: React.PointerEvent<HTMLCanvasElement>) {
     const m = pick.current,
       tip = probe.current
-    if (!three || !m || !tip) return
+    if (!three || photo || !m || !tip) return
     const b = e.currentTarget.getBoundingClientRect()
     const index =
       Math.floor(((e.clientX - b.left) * m.w) / b.width) +
@@ -112,38 +118,57 @@ export function ModelCanvas({ f, three, labels }: { f: Frame; three: boolean; la
   function zoom(z: number) {
     setPose([pose[0], pose[1], Math.min(2.5, Math.max(0.6, z))])
   }
+  const name = profiles[f.k].name + (three ? ' 3D 동작' : ' 공정 단면 애니메이션'),
+    scene = photo ? actuate(model, f, close) : null,
+    lens = pose[2] * (close ? (f.k === 3 ? 3.16 : 3.57) : 1.11),
+    /* 장비 가장 아래를 바닥으로 삼아요 */
+    ground = useMemo(() => (photo ? lowest(actuate(model, f, close).pieces) : 0), [model, close, photo])
+  const hand = {
+    onWheel: (e: React.WheelEvent) => {
+      if (three) zoom(pose[2] * Math.exp(-0.0014 * e.deltaY))
+    },
+    onPointerDown: (e: React.PointerEvent<HTMLCanvasElement>) => {
+      if (!three) return
+      inspect(e)
+      e.currentTarget.setPointerCapture(e.pointerId)
+      drag.current = [e.clientX, e.clientY, ...pose]
+    },
+    onPointerMove: (e: React.PointerEvent<HTMLCanvasElement>) => {
+      const a = drag.current
+      if (!a) return inspect(e)
+      if (probe.current) probe.current.textContent = ''
+      setPose([a[2] - (e.clientX - a[0]) * 0.009, Math.min(1.42, Math.max(-0.37, a[3] + (e.clientY - a[1]) * 0.007)), pose[2]])
+    },
+    onPointerUp: () => void (drag.current = null),
+    onPointerLeave: () => {
+      if (probe.current) probe.current.textContent = ''
+    },
+    onPointerCancel: () => void (drag.current = null),
+  }
   return (
-    <div className={'phCanvas' + (three ? ' three' : '')}>
-      <canvas
-        ref={canvas}
-        width={size[0]}
-        height={size[1]}
-        aria-label={profiles[f.k].name + (three ? ' 3D 동작' : ' 공정 단면 애니메이션')}
-        onWheel={(e) => {
-          if (three) zoom(pose[2] * Math.exp(-0.0014 * e.deltaY))
-        }}
-        onPointerDown={(e) => {
-          if (!three) return
-          inspect(e)
-          e.currentTarget.setPointerCapture(e.pointerId)
-          drag.current = [e.clientX, e.clientY, ...pose]
-        }}
-        onPointerMove={(e) => {
-          const a = drag.current
-          if (!a) return inspect(e)
-          if (probe.current) probe.current.textContent = ''
-          setPose([
-            a[2] - (e.clientX - a[0]) * 0.009,
-            Math.min(1.42, Math.max(-0.37, a[3] + (e.clientY - a[1]) * 0.007)),
-            pose[2],
-          ])
-        }}
-        onPointerUp={() => (drag.current = null)}
-        onPointerLeave={() => {
-          if (probe.current) probe.current.textContent = ''
-        }}
-        onPointerCancel={() => (drag.current = null)}
-      />
+    <div className={'phCanvas' + (three ? ' three' : '')} data-photo={photo || undefined}>
+      {photo ? (
+        <PhotoCanvas
+          key={f.k}
+          label={name}
+          onFail={() => setFlat(true)}
+          shot={{
+            pieces: scene!.pieces,
+            emission: scene!.emission,
+            yaw: pose[0],
+            pitch: Math.max(-0.02, pose[1]),
+            at: [0, 1.49, 0],
+            span: [6.37 / lens, 5.75 / lens],
+            floor: ground,
+          }}
+          onPick={(key) => {
+            if (probe.current) probe.current.textContent = drag.current ? '' : key
+          }}
+          {...hand}
+        />
+      ) : (
+        <canvas ref={canvas} width={size[0]} height={size[1]} aria-label={name} {...hand} />
+      )}
       {three && <span className="phHit" ref={probe} />}
       {three && canFocus && (
         <button className="phFocus" onClick={() => reset(!close)}>
