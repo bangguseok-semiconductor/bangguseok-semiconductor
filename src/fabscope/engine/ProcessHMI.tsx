@@ -123,7 +123,11 @@ export function ModelCanvas({ f, three, labels }: { f: Frame; three: boolean; la
     setPose([pose[0], pose[1], Math.min(2.5, Math.max(0.6, z))])
   }
   const name = profiles[f.k].name + (three ? ' 3D 동작' : ' 공정 단면 애니메이션'),
-    scene = photo ? actuate(model, f, close) : null,
+    scene = useMemo(() => {
+      if (!photo) return null
+      const m = actuate(model, f, close)
+      return close && canFocus ? { ...m, seen: m.pieces.filter((p) => p.key !== '챔버 후벽' && p.key !== '체결 볼트') } : { ...m, seen: m.pieces }
+    }, [photo, model, f, close]),
     lens = pose[2] * (close ? (f.k === 3 ? 3.16 : 3.57) : 1.11),
     near = photo && close ? kit(f.k) : null,
     /* 장비 가장 아래를 바닥으로 삼아요 */
@@ -158,7 +162,7 @@ export function ModelCanvas({ f, three, labels }: { f: Frame; three: boolean; la
           label={name}
           onFail={() => setFlat(true)}
           shot={{
-            pieces: near ? scene!.pieces.filter((p) => p.key !== '챔버 후벽' && p.key !== '체결 볼트') : scene!.pieces,
+            pieces: scene!.seen,
             still: near?.still,
             labels: near?.labels,
             emission: scene!.emission,
@@ -167,6 +171,7 @@ export function ModelCanvas({ f, three, labels }: { f: Frame; three: boolean; la
             at: [0, near ? 1.44 : 1.49, 0],
             span: near ? [7.2 / lens, 6.35 / lens] : [6.37 / lens, 5.75 / lens],
             floor: near ? 0.1 : ground,
+            lens: near ? 0.03 : 0.04,
           }}
           picks={scene!.pieces}
           onPick={(key) => {

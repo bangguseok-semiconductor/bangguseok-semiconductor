@@ -101,7 +101,7 @@ export function RobotCell({ s, k }: { s: Robot; k: number }) {
         <PhotoCanvas
           label={name}
           onFail={() => setFlat(true)}
-          shot={{ ...shot, still: dress.still, labels: dress.labels, yaw: a[0], pitch: a[1], at: [0, 0.92, -0.08], span: [6.5 / a[2], 3.3 / a[2]], floor: 0 }}
+          shot={{ ...shot, still: dress.still, labels: dress.labels, yaw: a[0], pitch: a[1], at: [0, 0.92, -0.08], span: [6.5 / a[2], 3.3 / a[2]], floor: 0, lens: 0.05 }}
           labels={{ el: labels, at: spots, show: Math.cos(a[0]) > 0.35 }}
           {...on}
         />

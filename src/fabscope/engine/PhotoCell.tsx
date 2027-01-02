@@ -9,6 +9,9 @@ export function PhotoCanvas({ shot, labels, label, onFail, onPick, picks, ...on 
     stage = useRef<Photo>(null),
     now = useRef({ shot, labels }),
     queue = useRef(0)
+  const rest = useRef(0),
+    seen = useRef('')
+  const was = useRef<unknown[]>([])
   const [ready, show] = useState(false)
   now.current = { shot, labels }
   const paint = () => {
@@ -23,6 +26,13 @@ export function PhotoCanvas({ shot, labels, label, onFail, onPick, picks, ...on 
     const { shot, labels } = now.current,
       left = -el.offsetLeft,
       top = -el.offsetTop
+    /* 보이는 것이 그대로면 다시 그리지 않아서, 멈춘 그림이 계속 다듬어져요 */
+    const id = [w, h, left, top, host.clientWidth, host.clientHeight, shot.yaw, shot.pitch, ...shot.at, ...shot.span, shot.floor, labels?.show].join(),
+      same = [shot.pieces, shot.still, shot.labels]
+    if (id === seen.current && same.every((x, i) => x === was.current[i])) return
+    seen.current = id
+    was.current = same
+    clearTimeout(rest.current)
     const project = st.draw({ ...shot, safe: [left, top, host.clientWidth, host.clientHeight] }, w, h)
     labels?.at.forEach((p, i) => {
       const t = labels.el.current?.[i]
@@ -32,12 +42,22 @@ export function PhotoCanvas({ shot, labels, label, onFail, onPick, picks, ...on 
       t.style.top = y - top + 'px'
       t.style.visibility = labels.show ? 'visible' : 'hidden'
     })
+    rest.current = window.setTimeout(polish, 260)
+  }
+  /* 잠깐 멈추면 사진처럼 다듬어요. 다시 움직이면 바로 멈춰요 */
+  const polish = () => {
+    if (queue.current || !stage.current) return
+    if (!document.hidden && !stage.current.refine()) return
+    rest.current = window.setTimeout(() => requestAnimationFrame(() => stage.current && polish()), document.hidden ? 1000 : 0)
   }
   const ask = () => {
     if (!queue.current) queue.current = requestAnimationFrame(paint)
   }
   useEffect(() => {
-    const st = photoStage(canvas.current!, ask)
+    const st = photoStage(canvas.current!, () => {
+      seen.current = ''
+      ask()
+    })
     if (!st) {
       onFail()
       return
@@ -51,6 +71,8 @@ export function PhotoCanvas({ shot, labels, label, onFail, onPick, picks, ...on 
     return () => {
       ob.disconnect()
       cancelAnimationFrame(queue.current)
+      clearTimeout(rest.current)
+      seen.current = ''
       queue.current = 0
       stage.current = null
       st.dispose()

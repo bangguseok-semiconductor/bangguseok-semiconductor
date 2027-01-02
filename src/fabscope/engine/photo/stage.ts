@@ -5,7 +5,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js'
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
-import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js'
+import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js'
 import type { Model, Shape, V } from '../mesh.ts'
 import { atlas, sheetQuads, type Print } from './prints.ts'
 import { asset } from '../host.ts'
@@ -26,12 +26,14 @@ export type Shot = {
   floor: number
   /** 캔버스 안에서 장비를 둘 자리(왼쪽, 위, 너비, 높이) */
   safe: [number, number, number, number]
+  /** 멈췄을 때 앞뒤가 흐려지는 정도(렌즈 크기) */
+  lens?: number
 }
 const WALL = 0xd3d9db
 /* ---------- 재질 ---------- */
 const HEAD_V = `
 #ifdef USE_INSTANCING
-attribute vec3 aIn; attribute float aBev; attribute vec4 aMat; varying vec4 vMat; varying vec3 vBody;
+attribute vec3 aIn; attribute float aBev; attribute vec4 aMat; attribute float aTurn; varying vec4 vMat; varying vec3 vBody, vFace; varying float vTurn;
 vec3 lens() { return vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)); }
 #endif
 `
@@ -42,7 +44,7 @@ const NORMAL_V = `#include <beginnormal_vertex>
 const PLACE_V = `#include <begin_vertex>
 #ifdef USE_INSTANCING
   { vec3 sc = lens(); float b = min(0.011, 0.3 * min(sc.x, min(sc.y, sc.z))) * aBev;
-    transformed += (normal - aIn) * b / max(sc, vec3(1e-5)); vBody = transformed * sc; vMat = aMat; }
+    transformed += (normal - aIn) * b / max(sc, vec3(1e-5)); vBody = transformed * sc; vMat = aMat; vFace = mix(vec3(0.0), normal, aBev); vTurn = aTurn; }
 #endif`
 const NOISE = `
 float h31(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -50,6 +52,26 @@ float n3(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(h31(i), h31(i + vec3(1,0,0)), f.x), mix(h31(i + vec3(0,1,0)), h31(i + vec3(1,1,0)), f.x), f.y),
     mix(mix(h31(i + vec3(0,0,1)), h31(i + vec3(1,0,1)), f.x), mix(h31(i + vec3(0,1,1)), h31(i + vec3(1,1,1)), f.x), f.y), f.z); }
 `
+const WEAR = `
+float scratches(vec2 p) { float v = 0.0;
+  for (int i = 0; i < 3; i++) { float a = 0.6 + float(i) * 1.93; mat2 m = mat2(cos(a), -sin(a), sin(a), cos(a)); vec2 q = m * p * (1.0 + float(i) * 0.37);
+    vec2 c = floor(q * vec2(1.3, 9.0)), f = fract(q * vec2(1.3, 9.0)); float k = h31(vec3(c, float(i) + 2.0));
+    float y = 0.5 + (k - 0.5) * 0.7 + (f.x - 0.5) * (h31(vec3(c, 9.0)) - 0.5) * 0.5;
+    v += step(0.72, k) * smoothstep(0.022, 0.0, abs(f.y - y)) * smoothstep(0.0, 0.25, f.x) * smoothstep(1.0, 0.7, f.x); }
+  return min(v, 1.0); }
+`
+/* 하늘빛을 그림자까지 계산하는 동안(멈춤)에는 조명 상자의 퍼진 빛을 그만큼 빼요 */
+const sky = { value: 1 }
+const LIGHTS = T.ShaderChunk.lights_fragment_begin.replace(
+  /(getDirectionalLightInfo\( directionalLight, directLight \);[\s\S]*?)(RE_Direct\( directLight[^;]*;)/,
+  '$1 { vec3 keep = reflectedLight.directSpecular; $2 if ( UNROLLED_LOOP_INDEX == 1 ) reflectedLight.directSpecular = keep; }',
+)
+const dim = (s: { uniforms: Record<string, T.IUniform>; fragmentShader: string }) => {
+  s.uniforms.uSky = sky
+  s.fragmentShader = s.fragmentShader
+    .replace('#include <lights_fragment_begin>', LIGHTS)
+    .replace('#include <lights_fragment_end>', 'iblIrradiance *= uSky;\n#include <lights_fragment_end>')
+}
 function bend(m: T.Material, clear = false) {
   m.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader
@@ -57,16 +79,28 @@ function bend(m: T.Material, clear = false) {
       .replace('#include <beginnormal_vertex>', NORMAL_V)
       .replace('#include <begin_vertex>', PLACE_V)
     if (!(m instanceof T.MeshStandardMaterial)) return
+    dim(s)
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec4 vMat; varying vec3 vBody;' + NOISE)
+      .replace('#include <common>', '#include <common>\nvarying vec4 vMat; varying vec3 vBody, vFace; varying float vTurn; uniform float uSky;' + NOISE + WEAR)
       /* 결: 금속은 한 방향으로 가는 줄, 도장은 아주 약한 얼룩. 멀어지면 사라져 자글거리지 않아요 */
       .replace(
         '#include <roughnessmap_fragment>',
         `float far = clamp(1.0 - 260.0 * length(fwidth(vBody)) * 0.25, 0.0, 1.0);
-         float line = n3(vec3(vBody.x * 3.0, vBody.y * 420.0, vBody.z * 420.0)) - 0.5;
+         vec3 af = abs(vFace);
+         /* 깎아 만든 둥근 부품은 동심원 결, 나머지는 한 방향 결 */
+         float lane = vTurn > 0.5 ? (af.y > 0.7 ? length(vBody.xz) : vBody.y) * 420.0 : 0.0;
+         float line = (vTurn > 0.5 ? n3(vec3(lane, 1.7, 3.1)) * 0.7 + n3(vec3(lane * 0.23, 8.0, 2.0)) * 0.3 : n3(vec3(vBody.x * 3.0, vBody.y * 420.0, vBody.z * 420.0))) - 0.5;
          float smudge = n3(vBody * 5.0) * 0.6 + n3(vBody * 19.0) * 0.4 - 0.5;
-         float roughnessFactor = clamp(vMat.y + smudge * mix(0.07, 0.035, vMat.x) + line * vMat.z * far * 0.22, 0.05, 1.0);
-         diffuseColor.rgb *= 1.0 + smudge * 0.02 + line * vMat.z * far * 0.05;`,
+         vec2 flat2 = af.y > 0.6 ? vBody.xz : af.x > 0.6 ? vBody.zy : vBody.xy;
+         float near2 = clamp(1.0 - 380.0 * length(fwidth(flat2)) * 0.5, 0.0, 1.0);
+         /* 가는 긁힘 · 손이 닿은 자리 · 닳은 모서리 */
+         float nick = scratches(flat2 * 3.1 + h31(floor(vMat.yyy * 977.0)) * 5.0) * near2;
+         float touch = smoothstep(0.5, 0.95, n3(vBody * 4.3 + 4.0)) * smoothstep(0.3, 0.8, n3(vBody * 31.0)) * 0.7;
+         float edge = length(vFace) > 0.5 ? smoothstep(0.02, 0.25, 1.0 - max(af.x, max(af.y, af.z))) * (1.0 - vTurn) : 0.0;
+         float dust = smoothstep(0.5, 0.85, n3(vBody * 9.0 + 17.0)) * max(vFace.y, 0.0) * (1.0 - vMat.x);
+         float roughnessFactor = clamp(vMat.y + smudge * mix(0.07, 0.04, vMat.x) + line * vMat.z * far * 0.22 + touch * mix(0.04, 0.09, vMat.x) - nick * 0.16 - edge * 0.1 + dust * 0.15, 0.05, 1.0);
+         diffuseColor.rgb *= 1.0 + smudge * 0.025 + line * vMat.z * far * 0.06 + nick * mix(0.05, 0.16, vMat.x) + edge * 0.06;
+         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.61, 0.58), dust * 0.07);`,
       )
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vMat.x;')
       .replace(
@@ -180,13 +214,13 @@ function waferLook() {
 }
 /* ---------- 마지막 색 보정 ---------- */
 const Grade = {
-  uniforms: { tDiffuse: { value: null }, uSize: { value: new T.Vector2(1, 1) } },
+  uniforms: { tDiffuse: { value: null as T.Texture | null }, tFine: { value: null as T.Texture | null }, uFine: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `
-  uniform sampler2D tDiffuse; uniform vec2 uSize; varying vec2 vUv;
+  uniform sampler2D tDiffuse, tFine; uniform float uFine; varying vec2 vUv;
   vec3 curve(vec3 x) { x = max(x, 0.0); return (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14); }
   void main() {
-    vec3 c = texture2D(tDiffuse, vUv).rgb;
+    vec3 c = mix(texture2D(tDiffuse, vUv).rgb, texture2D(tFine, vUv).rgb, uFine);
     c = mix(curve(c * 0.74), 1.0 - exp(-c * 1.18), 0.45);
     float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
     c = mix(vec3(l), c, 1.1);
@@ -200,6 +234,22 @@ const Grade = {
     c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 160.0;
     gl_FragColor = vec4(c, 1.0);
   }`,
+}
+/* 멈췄을 때: 조금씩 다른 자리에서 그린 그림을 평균 내요 */
+const Blend = {
+  uniforms: { tOld: { value: null as T.Texture | null }, tNew: { value: null as T.Texture | null }, uPart: { value: 1 } },
+  vertexShader: Grade.vertexShader,
+  fragmentShader: 'uniform sampler2D tOld, tNew; uniform float uPart; varying vec2 vUv; void main() { vec3 n = min(texture2D(tNew, vUv).rgb, vec3(14.0)); gl_FragColor = vec4(uPart > 0.999 ? n : mix(texture2D(tOld, vUv).rgb, n, uPart), 1.0); }',
+}
+/* 한쪽에 몰리지 않는 순서 */
+const halton = (i: number, b: number) => {
+  let f = 1,
+    v = 0
+  for (let n = i; n > 0; n = Math.floor(n / b)) {
+    f /= b
+    v += f * (n % b)
+  }
+  return v
 }
 type Pool = { mesh: T.InstancedMesh; mat: T.InstancedBufferAttribute; cap: number; used: number }
 export type Photo = ReturnType<typeof photoStage>
@@ -241,7 +291,17 @@ export function photoStage(canvas: HTMLCanvasElement, changed: () => void = () =
   sun.shadow.bias = -0.0006
   Object.assign(sun.shadow.camera, { left: -7.5, right: 7.5, top: 6.5, bottom: -6.5, near: 1, far: 24 })
   fill.position.set(6, 4, 5)
-  scene.add(sun, sun.target, fill)
+  /* 사방에서 오는 빛. 멈춘 동안에만 방향을 바꿔 가며 그림자를 쌓아요. 그림자를 드리우는 빛 가운데 두 번째라서 셰이더에서 1번이에요 */
+  const dome = new T.DirectionalLight(0xf3f6fa, 0)
+  dome.castShadow = true
+  dome.shadow.mapSize.set(1024, 1024)
+  dome.shadow.radius = 2
+  dome.shadow.blurSamples = 6
+  dome.shadow.bias = -0.0008
+  dome.shadow.autoUpdate = false
+  dome.shadow.needsUpdate = true
+  Object.assign(dome.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 0.5, far: 26 })
+  scene.add(sun, sun.target, dome, dome.target, fill)
 
   const solid = bend(new T.MeshStandardMaterial({ color: 0xffffff })),
     clear = bend(new T.MeshStandardMaterial({ color: 0xffffff, transparent: true, side: T.DoubleSide, envMapIntensity: 1.5 }), true)
@@ -330,13 +390,14 @@ export function photoStage(canvas: HTMLCanvasElement, changed: () => void = () =
     mirrorMat = new T.Matrix4(),
     ground = new T.MeshStandardMaterial({ color: 0xc9cdcf, roughness: 0.42, metalness: 0 })
   ground.onBeforeCompile = (s) => {
+    dim(s)
     s.uniforms.tMirror = { value: mirror.texture }
     s.uniforms.uMirror = { value: mirrorMat }
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nuniform mat4 uMirror; varying vec4 vMir; varying vec3 vAt;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = (modelMatrix * vec4(position, 1.0)).xyz; vMir = uMirror * vec4(vAt, 1.0);')
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D tMirror; varying vec4 vMir; varying vec3 vAt;' + NOISE)
+      .replace('#include <common>', '#include <common>\nuniform float uSky; uniform sampler2D tMirror; varying vec4 vMir; varying vec3 vAt;' + NOISE)
       .replace(
         '#include <roughnessmap_fragment>',
         `float roughnessFactor = roughness;
@@ -388,7 +449,11 @@ export function photoStage(canvas: HTMLCanvasElement, changed: () => void = () =
     chain = new EffectComposer(gl, target),
     ao = new GTAOPass(scene, camera, 4, 4),
     bloom = new UnrealBloomPass(new T.Vector2(4, 4), 0.2, 0.45, 2.6),
-    grade = new ShaderPass(Grade)
+    grade = new T.ShaderMaterial({ ...Grade, uniforms: T.UniformsUtils.clone(Grade.uniforms) }),
+    blend = new T.ShaderMaterial({ ...Blend, uniforms: T.UniformsUtils.clone(Blend.uniforms) }),
+    quad = new FullScreenQuad(grade),
+    exact = gl.extensions.has('EXT_color_buffer_float') ? T.FloatType : T.HalfFloatType,
+    sheets = [0, 1, 2].map((i) => new T.WebGLRenderTarget(4, 4, { type: i ? exact : T.HalfFloatType, depthBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter }))
   const aoAny = ao as unknown as { normalMaterial: T.Material; _overrideVisibility: () => void; _visibilityCache: T.Object3D[] }
   aoAny.normalMaterial = bend(new T.MeshNormalMaterial({ blending: T.NoBlending }))
   aoAny._overrideVisibility = () =>
@@ -402,7 +467,22 @@ export function photoStage(canvas: HTMLCanvasElement, changed: () => void = () =
   chain.addPass(new RenderPass(scene, camera))
   chain.addPass(ao)
   chain.addPass(bloom)
-  chain.addPass(grade)
+  chain.renderToScreen = false
+  /* 그늘 계산의 무늬를 장마다 돌려서, 평균을 내면 점이 사라지게 해요 */
+  const grainTex = (ao as unknown as { gtaoMaterial: T.ShaderMaterial }).gtaoMaterial.uniforms.tNoise.value as T.DataTexture,
+    grain = Uint8Array.from(grainTex.image.data as Uint8Array)
+  const stir = (i: number) => {
+    const d = grainTex.image.data as Uint8Array,
+      c = Math.cos(i * 2.39996),
+      n = Math.sin(i * 2.39996)
+    for (let j = 0; j < d.length; j += 4) {
+      const x = grain[j] / 127.5 - 1,
+        y = grain[j + 1] / 127.5 - 1
+      d[j] = (x * c - y * n + 1) * 127.5
+      d[j + 1] = (x * n + y * c + 1) * 127.5
+    }
+    grainTex.needsUpdate = true
+  }
   let size = '',
     tier = 0,
     slow = 0,
@@ -411,6 +491,73 @@ export function photoStage(canvas: HTMLCanvasElement, changed: () => void = () =
     at = new T.Vector3(),
     v = new T.Vector3(),
     caster = new T.Raycaster()
+  const phone = Math.min(innerWidth, innerHeight) < 600,
+    side = new T.Vector3(),
+    rise = new T.Vector3(),
+    eyeTo = new T.Vector3()
+  let held: { o: Shot; w: number; h: number } | null = null,
+    step = 0
+  /** 카메라와 해를 놓고 바닥에 비친 모습을 그려요. 뒤의 값은 화소·렌즈·해를 조금씩 흔드는 양 */
+  function shoot(jx: number, jy: number, lx: number, ly: number, hx = 0, hz = 0) {
+    const { o, w, h } = held!
+      const [sx, sy, sw, sh] = o.safe,
+        half = Math.tan((camera.fov * Math.PI) / 360),
+        far = Math.max(o.span[1] / (2 * half * (sh / h)), o.span[0] / (2 * half * (sw / h)))
+      at.set(...o.at)
+      eye.set(Math.sin(o.yaw) * Math.cos(o.pitch), Math.sin(o.pitch), Math.cos(o.yaw) * Math.cos(o.pitch)).multiplyScalar(far).add(at)
+      if (eye.y < o.floor + 0.25) eye.y = o.floor + 0.25
+      if (lx || ly) {
+        side.subVectors(at, eye).cross(camera.up).normalize()
+        rise.crossVectors(side, eyeTo.subVectors(at, eye)).normalize()
+        eye.addScaledVector(side, lx).addScaledVector(rise, ly)
+      }
+      camera.aspect = w / h
+      camera.near = Math.max(0.05, far * 0.1)
+      camera.far = far + 60
+      camera.position.copy(eye)
+      camera.lookAt(at)
+      camera.setViewOffset(w, h, w / 2 - (sx + sw / 2) + jx, h / 2 - (sy + sh / 2) + jy, w, h)
+      camera.updateProjectionMatrix()
+      camera.updateMatrixWorld()
+      const fog = scene.fog as T.Fog
+      fog.near = far + 4
+      fog.far = far + 22
+      sun.target.position.copy(at)
+      sun.position.set(at.x - 3.4 + hx, at.y + 8, at.z + 4.4 + hz)
+      /* 바닥에 비친 모습 먼저 */
+      if (tier < 2) {
+        mirrorCam.position.set(eye.x, 2 * o.floor - eye.y, eye.z)
+        mirrorCam.up.set(0, -1, 0)
+        mirrorCam.lookAt(at.x, 2 * o.floor - at.y, at.z)
+        mirrorCam.up.set(0, 1, 0)
+        mirrorCam.projectionMatrix.copy(camera.projectionMatrix)
+        mirrorCam.projectionMatrixInverse.copy(camera.projectionMatrixInverse)
+        mirrorCam.updateMatrixWorld()
+        mirrorMat.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(mirrorCam.projectionMatrix).multiply(mirrorCam.matrixWorldInverse)
+        floor.visible = false
+        gl.setRenderTarget(mirror)
+        gl.clear()
+        gl.render(scene, mirrorCam)
+        gl.setRenderTarget(null)
+        floor.visible = true
+        gl.shadowMap.autoUpdate = false
+      }
+  }
+  function show(m: T.ShaderMaterial, to: T.WebGLRenderTarget | null, fresh: T.Texture, old: T.Texture | null, part: number) {
+    m.uniforms.tNew.value = fresh
+    m.uniforms.tOld.value = old
+    m.uniforms.uPart.value = part
+    quad.material = m
+    gl.setRenderTarget(to)
+    quad.render(gl)
+  }
+  function finish(fine: number) {
+    grade.uniforms.tDiffuse.value = sheets[0].texture
+    grade.uniforms.uFine.value = fine
+    quad.material = grade
+    gl.setRenderTarget(null)
+    quad.render(gl)
+  }
   return {
     draw(o: Shot, w: number, h: number) {
       /* 기기가 힘들어하면 그늘 → 해상도 → 번짐 순서로 줄여요 */
@@ -431,6 +578,7 @@ export function photoStage(canvas: HTMLCanvasElement, changed: () => void = () =
         gl.setSize(w, h, false)
         chain.setPixelRatio(r)
         chain.setSize(w, h)
+        sheets.forEach((t) => t.setSize(Math.round(w * r), Math.round(h * r)))
         mirror.setSize(Math.max(2, Math.round((w * r) / 2)), Math.max(2, Math.round((h * r) / 2)))
         ao.enabled = tier < 1
         bloom.enabled = tier < 3
@@ -475,49 +623,54 @@ export function photoStage(canvas: HTMLCanvasElement, changed: () => void = () =
       }
       floor.position.y = o.floor
       /* 카메라: 장비가 비어 있는 자리 한가운데에 꽉 차게 */
-      const [sx, sy, sw, sh] = o.safe,
-        half = Math.tan((camera.fov * Math.PI) / 360),
-        far = Math.max(o.span[1] / (2 * half * (sh / h)), o.span[0] / (2 * half * (sw / h)))
-      at.set(...o.at)
-      eye.set(Math.sin(o.yaw) * Math.cos(o.pitch), Math.sin(o.pitch), Math.cos(o.yaw) * Math.cos(o.pitch)).multiplyScalar(far).add(at)
-      if (eye.y < o.floor + 0.25) eye.y = o.floor + 0.25
-      camera.aspect = w / h
-      camera.near = Math.max(0.05, far * 0.1)
-      camera.far = far + 60
-      camera.position.copy(eye)
-      camera.lookAt(at)
-      camera.setViewOffset(w, h, w / 2 - (sx + sw / 2), h / 2 - (sy + sh / 2), w, h)
-      camera.updateProjectionMatrix()
-      camera.updateMatrixWorld()
-      const fog = scene.fog as T.Fog
-      fog.near = far + 4
-      fog.far = far + 22
-      sun.target.position.copy(at)
-      sun.position.set(at.x - 3.4, at.y + 8, at.z + 4.4)
-      /* 바닥에 비친 모습 먼저 */
-      if (tier < 2) {
-        mirrorCam.position.set(eye.x, 2 * o.floor - eye.y, eye.z)
-        mirrorCam.up.set(0, -1, 0)
-        mirrorCam.lookAt(at.x, 2 * o.floor - at.y, at.z)
-        mirrorCam.up.set(0, 1, 0)
-        mirrorCam.projectionMatrix.copy(camera.projectionMatrix)
-        mirrorCam.projectionMatrixInverse.copy(camera.projectionMatrixInverse)
-        mirrorCam.updateMatrixWorld()
-        mirrorMat.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(mirrorCam.projectionMatrix).multiply(mirrorCam.matrixWorldInverse)
-        floor.visible = false
-        gl.setRenderTarget(mirror)
-        gl.clear()
-        gl.render(scene, mirrorCam)
-        gl.setRenderTarget(null)
-        floor.visible = true
-        gl.shadowMap.autoUpdate = false
-      }
+      held = { o, w, h }
+      step = 0
+      sky.value = 1
+      dome.intensity = 0
+      sun.shadow.radius = 11
+      shoot(0, 0, 0, 0)
       chain.render()
       gl.shadowMap.autoUpdate = true
+      /* 마지막으로 움직인 그림을 남겨 두고, 멈추면 여기서부터 부드럽게 넘어가요 */
+      show(blend, sheets[0], chain.readBuffer.texture, null, 1)
+      finish(0)
       return (p: V) => {
         v.set(...p).project(camera)
         return [((v.x + 1) / 2) * w, ((1 - v.y) / 2) * h]
       }
+    },
+    /** 멈춘 동안 한 장씩 더 쌓아요. 다 쌓이면 false */
+    refine() {
+      if (!held || tier > 1) return false
+      const full = phone ? 32 : tier ? 40 : 96
+      if (step >= full) return false
+      const i = ++step,
+        a = halton(i, 2) * Math.PI * 2,
+        q = Math.sqrt(halton(i, 3)),
+        lens = held.o.lens ?? 0
+      /* 그림자: 해는 작은 원판, 하늘은 반구 전체에서 */
+      const sa = halton(i, 5) * Math.PI * 2,
+        sr = Math.sqrt(halton(i, 7)) * 0.75
+      sky.value = 0.3
+      sun.shadow.radius = 2.5
+      const y = 0.12 + 0.88 * halton(i, 3),
+        t = halton(i, 2) * Math.PI * 2,
+        k = Math.sqrt(1 - y * y)
+      dome.target.position.set(...held.o.at)
+      dome.position.set(held.o.at[0] + Math.cos(t) * k * 11, held.o.at[1] + y * 11, held.o.at[2] + Math.sin(t) * k * 11)
+      dome.intensity = 2
+      stir(i)
+      dome.shadow.needsUpdate = true
+      shoot(halton(i, 2) - 0.5, halton(i, 3) - 0.5, Math.cos(a) * q * lens, Math.sin(a) * q * lens, Math.cos(sa) * sr, Math.sin(sa) * sr)
+      chain.render()
+      gl.shadowMap.autoUpdate = true
+      const from = sheets[1 + (i % 2)],
+        to = sheets[2 - (i % 2)]
+      show(blend, to, chain.readBuffer.texture, from.texture, 1 / i)
+      grade.uniforms.tFine.value = to.texture
+      const u = Math.min(1, i / 20)
+      finish(u * u * (3 - 2 * u))
+      return step < full
     },
     /** 캔버스 안의 자리(0~1)에서 보이는 곳으로 뻗는 시선 */
     ray(x: number, y: number) {
@@ -537,6 +690,10 @@ export function photoStage(canvas: HTMLCanvasElement, changed: () => void = () =
       scene.environment?.dispose()
       mirror.dispose()
       chain.dispose()
+      quad.dispose()
+      grade.dispose()
+      blend.dispose()
+      sheets.forEach((t) => t.dispose())
       target.dispose()
       gl.dispose()
       gl.forceContextLoss()

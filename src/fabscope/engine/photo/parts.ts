@@ -4,13 +4,14 @@ import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import type { Shape } from '../mesh.ts'
 /* 크기를 늘려도 모서리 둥글기는 그대로이도록, 꼭짓점마다 '안쪽으로 물러날 방향'과 '둥근 면의 방향'을 따로 담아요 */
-function bevelled(core: number[], inward: number[], normal: number[], index: number[]) {
+function bevelled(core: number[], inward: number[], normal: number[], index: number[], turn = 0) {
   const g = new T.BufferGeometry(),
     n = core.length / 3
   g.setAttribute('position', new T.Float32BufferAttribute(core, 3))
   g.setAttribute('normal', new T.Float32BufferAttribute(normal, 3))
   g.setAttribute('aIn', new T.Float32BufferAttribute(inward, 3))
   g.setAttribute('aBev', new T.Float32BufferAttribute(new Array(n).fill(1), 1))
+  g.setAttribute('aTurn', new T.Float32BufferAttribute(new Array(n).fill(turn), 1))
   g.setIndex(index)
   return g
 }
@@ -68,7 +69,7 @@ export function roundCylinder(seg: number) {
       const a = j * w + i
       index.push(a, a + 1, a + w, a + 1, a + w + 1, a + w)
     }
-  return bevelled(core, inn, nor, index)
+  return bevelled(core, inn, nor, index, 1)
 }
 /** 그 밖의 모양(고리·입자)은 그대로 써요 */
 export function asIs(src: T.BufferGeometry) {
@@ -77,6 +78,7 @@ export function asIs(src: T.BufferGeometry) {
     n = g.attributes.position.count
   g.setAttribute('aIn', new T.Float32BufferAttribute(new Float32Array(n * 3), 3))
   g.setAttribute('aBev', new T.Float32BufferAttribute(new Float32Array(n), 1))
+  g.setAttribute('aTurn', new T.Float32BufferAttribute(new Float32Array(n), 1))
   return g
 }
 /** 불투명 · 비치는 플라스틱과 유리 · 빛나는 것 */
