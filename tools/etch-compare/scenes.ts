@@ -1,4 +1,4 @@
-/* 식각 비교 그림 네 개: ICP · CCP · 건식 · 습식.
+/* 식각 비교 그림 여덟 개: ICP · CCP · 건식 · 습식 · 실리콘 가스 둘(SF₆, HBr·Cl₂) · 산화막 가스 둘(C₄F₈, C₄F₆).
    사이트에서는 미리 그려 둔 짧은 영상을 보여 줘요(render.py). 모형은 모두 여기서 직접 만들어요 */
 import * as T from 'three'
 import { E, glaze, h, kit, looks, mix, type Tag, type World } from '../../src/fabscope/engine/micro/kit.ts'
@@ -252,5 +252,187 @@ function wet(): World {
     },
   }
 }
-export const makers: (() => World)[] = [icp, ccp, dry, wet]
+/* ── 가스 비교 ── 벽 모양을 함수로 받아서 홈을 파고, 옆벽 보호막도 그 모양을 따라가요 */
+type Bulge = (v: number) => number
+const N = 44
+const side = (d: number, w: Bulge, inset = 0, bottom = 0) =>
+  Array.from({ length: N + 1 }, (_, i) => {
+    const v = i / N
+    return [Math.max(0.06, OPEN + w(v) - inset), TH - (d - bottom) * v] as const
+  })
+function trench(k: Kit, mat: T.Material) {
+  const mesh = k.put(new T.BufferGeometry(), mat)
+  for (const e of [-1, 1]) k.block(e * (OPEN + W / 2), TH, -DEEP / 2, W, 0.5, DEEP, looks.resist(), 0.07)
+  return (d: number, w: Bulge) => {
+    const r = side(d, w),
+      s = new T.Shape()
+    s.moveTo(-W, -4)
+    s.lineTo(W, -4)
+    s.lineTo(W, TH)
+    for (const [x, y] of r) s.lineTo(x, y)
+    for (const [x, y] of [...r].reverse()) s.lineTo(-x, y)
+    s.lineTo(-W, TH)
+    s.closePath()
+    mesh.geometry.dispose()
+    mesh.geometry = new T.ExtrudeGeometry(s, { depth: DEEP, bevelEnabled: false }).translate(0, 0, -DEEP)
+  }
+}
+/* 옆벽과 바닥에 붙은 보호막. 앞 단면이 잘 보이게 아주 조금 앞으로 나와요 */
+function lining(k: Kit, mat: T.Material) {
+  const mesh = k.put(new T.BufferGeometry(), mat)
+  return (d: number, w: Bulge, t: number, floor: number) => {
+    const a = side(d, w),
+      b = side(d, w, t, floor),
+      s = new T.Shape()
+    s.moveTo(a[0][0], a[0][1])
+    for (const [x, y] of a) s.lineTo(x, y)
+    for (const [x, y] of [...a].reverse()) s.lineTo(-x, y)
+    for (const [x, y] of b) s.lineTo(-x, y)
+    for (const [x, y] of [...b].reverse()) s.lineTo(x, y)
+    s.closePath()
+    mesh.geometry.dispose()
+    mesh.geometry = new T.ExtrudeGeometry(s, { depth: DEEP, bevelEnabled: false }).translate(0, 0, -DEEP + 0.012)
+  }
+}
+type Atom = [x: number, y: number, z: number, kind: number]
+/* 떠다니는 분자. 모양은 실제 결합 순서를 따르고, 크기는 이해용이에요 */
+function gas(k: Kit, models: Atom[][], kinds: [color: number, r: number][], places: [x: number, y: number, z: number, which: number][], size: number) {
+  const max = places.length * Math.max(...models.map((m) => m.length)),
+    balls = kinds.map(([c]) => k.swarm(max, looks.atom(c, 0.5))),
+    e = new T.Euler(),
+    v = new T.Vector3()
+  return (s: number, on: number) => {
+    const n = kinds.map(() => 0)
+    places.forEach(([x, y, z, w], i) => {
+      e.set(0.5 * Math.sin(s * 0.5 + i), i * 1.7 + s * 0.35, i * 0.9 + 0.3 * Math.sin(s * 0.6 + i * 2))
+      for (const [ax, ay, az, kind] of models[w]) {
+        v.set(ax, ay, az).applyEuler(e).multiplyScalar(size)
+        balls[kind].set(n[kind]++, x + 0.08 * Math.sin(s * 0.7 + i) + v.x, y + 0.07 * Math.cos(s * 0.8 + i * 2) + v.y, z + v.z, kinds[kind][1] * size * on)
+      }
+    })
+    balls.forEach((b, j) => {
+      for (let i = n[j]; i < max; i++) b.set(i, 0, 0, 0, 0)
+      b.done()
+    })
+  }
+}
+const SPOTS: [number, number, number, number][] = [[-2.35, 4.55, -0.5, 0], [-1.25, 5.25, -1.6, 1], [2.5, 4.5, -0.5, 1], [1.35, 5.35, -1.7, 0], [-4.1, 5.15, -1.5, 1], [4.1, 5.05, -1.4, 0]]
+/* 이온은 아래로, 깎인 조각은 위로. 네 장면이 같이 써요 */
+function beam(k: Kit, n = 6) {
+  const ion = k.swarm(n, k.light(0xffa64d, 2.8)),
+    tail = k.swarm(n, k.trail(0xff7a1e, 1.5), 'tail'),
+    spot = k.lamp(0xff9a4a, 4)
+  return (s: number, d: number, on: number, room: number) => {
+    for (let i = 0; i < n; i++) {
+      const v = (s * 0.8 + h(i)) % 1,
+        x = (i / (n - 1) - 0.5) * room,
+        r = 0.065 * on * Math.min(1, v * 8, (1 - v) * 12)
+      ion.set(i, x, mix(5.2, TH - d + 0.1, v), -0.15 - h(i, 2) * 0.6, r)
+      tail.set(i, x, mix(5.2, TH - d + 0.1, v), -0.15 - h(i, 2) * 0.6, r * 0.85, r ? 0.8 : 0)
+    }
+    ion.done()
+    tail.done()
+    spot.position.set(0, TH - d + 0.5, 0.2)
+    spot.intensity = 2.2 * on
+  }
+}
+const stage = (k: Kit) => {
+  for (let i = 0; i < 5; i++) k.puff(i % 2 ? 0x8a5cff : 0xb06bff, (i - 2) * 2.4, 6.1, -2.8, 7, 3.6, 0.3)
+  const at: [number, [number, number, number], number, number, number] = [0, [0, 3.05, 0], 10.4, 0.17, 0.2]
+  return { group: k.group, sky, fog: [16, 32] as [number, number], key: 0xb8b0cc, fill: 0x7f74c8, shots: [at, [15, ...at.slice(1)]] as World['shots'] }
+}
+const stop = (s: number) => 1 - E(s, 4.1, 4.5)
+const silicon = () => glaze(0x7f90b0, { metalness: 0.3, roughness: 0.42, rim: 0.2, rimColor: 0xa9bde0 })
+const GREEN = 0x3fd6a4
+const SF6: Atom[] = [[0, 0, 0, 0], [1, 0, 0, 1], [-1, 0, 0, 1], [0, 1, 0, 1], [0, -1, 0, 1], [0, 0, 1, 1], [0, 0, -1, 1]]
+/* SF₆만 쓰면: 불소가 사방으로 붙어서 옆벽도 깎여요 */
+function sf6(): World {
+  const k = kit(),
+    cut = trench(k, silicon()),
+    mol = gas(k, [SF6], [[0xf2cf4a, 0.62], [GREEN, 0.42]], SPOTS.map(([x, y, z]) => [x, y, z, 0]), 0.3),
+    fire = beam(k, 5),
+    f = k.swarm(30, looks.atom(GREEN, 0.55))
+  return {
+    ...stage(k),
+    tags: [{ text: 'SF₆', at: [-2.35, 3.95, 0], from: 0, to: 15 }, { text: '불소', at: [0, 3.9, 0.1], from: 0, to: 15 }, { text: '언더컷', at: [1.75, 2.72, 0.1], from: 0, to: 15 }, { text: '실리콘', at: [-3.1, 1.2, 0.1], from: 0, to: 15 }],
+    step(s) {
+      const d = grow(s),
+        on = stop(s),
+        w: Bulge = (v) => d * 0.56 * Math.sqrt(Math.max(0, 1 - (v * 0.98) ** 2.6))
+      cut(d, w)
+      mol(s, 1)
+      fire(s, d, on, 1.3)
+      for (let i = 0; i < 30; i++) {
+        const v = (s * 0.5 + h(i)) % 1,
+          a = (h(i, 1) - 0.5) * 2,
+          deep = 0.08 + 0.9 * h(i, 4),
+          x = Math.sign(a) * (OPEN + w(deep) - 0.09) * Math.min(1, Math.abs(a) * 1.9),
+          u = E(v, 0, 0.8)
+        f.set(i, mix((h(i, 2) - 0.5) * 1.5, x, u), mix(4.6, Math.abs(a) > 0.53 ? TH - d * deep : TH - d + 0.1, u), 0.02 - h(i, 3) * 0.7, 0.085 * on * Math.min(1, v * 7, (1 - v) * 9))
+      }
+      f.done()
+    },
+  }
+}
+/* HBr·Cl₂: 옆으로 깎이는 속도가 느려서 벽이 곧아요 */
+function hbr(): World {
+  const k = kit(),
+    cut = trench(k, silicon()),
+    film = lining(k, glaze(0xf0b48a, { roughness: 0.45, flat: true })),
+    mol = gas(k, [[[0, 0, 0, 0], [0.82, 0, 0, 1]], [[-0.48, 0, 0, 2], [0.48, 0, 0, 2]]], [[0xc8553d, 0.74], [0xf4f6fa, 0.36], [0xb9e04c, 0.58]], SPOTS, 0.34),
+    fire = beam(k, 7),
+    bits = k.swarm(16, looks.atom(0xa9b8d4, 0.45))
+  return {
+    ...stage(k),
+    tags: [{ text: 'HBr', at: [-2.35, 4.0, 0], from: 0, to: 15 }, { text: 'Cl₂', at: [2.5, 3.95, 0], from: 0, to: 15 }, { text: '곧은 벽', at: [1.75, 2.2, 0.1], from: 0, to: 15 }, { text: '실리콘', at: [-3.1, 1.2, 0.1], from: 0, to: 15 }],
+    step(s) {
+      const d = grow(s),
+        on = stop(s)
+      cut(d, () => 0)
+      film(d, () => 0, 0.055, 0.018)
+      mol(s, 1)
+      fire(s, d, on, 1.4)
+      for (let i = 0; i < 16; i++) {
+        const v = (s * 0.42 + h(i, 3)) % 1
+        bits.set(i, (h(i, 4) - 0.5) * (1.2 + 1.8 * v), mix(TH - d + 0.1, 5.3, v), 0.05 - h(i, 5) * 0.9, 0.08 * on * Math.min(1, v * 7) * (1 - v * v))
+      }
+      bits.done()
+    },
+  }
+}
+const quarter = (i: number) => (i * Math.PI) / 2 + Math.PI / 4
+/* 고리 모양 탄소 넷에 불소 여덟 */
+const C4F8: Atom[] = [0, 1, 2, 3].flatMap((i) => {
+  const c = Math.cos(quarter(i)), n = Math.sin(quarter(i))
+  return [[c * 0.72, n * 0.72, 0, 0], [c * 1.2, n * 1.2, 0.56, 1], [c * 1.2, n * 1.2, -0.56, 1]] as Atom[]
+})
+/* 지그재그 사슬 모양 탄소 넷에 불소 여섯 */
+const C4F6: Atom[] = [
+  [-1.25, -0.25, 0, 0], [-0.45, 0.25, 0, 0], [0.45, -0.25, 0, 0], [1.25, 0.25, 0, 0],
+  [-1.3, -1, 0, 1], [-1.95, 0.15, 0, 1], [-0.42, 1, 0, 1], [0.42, -1, 0, 1], [1.3, 1, 0, 1], [1.95, -0.15, 0, 1],
+]
+const oxide = () => glaze(0x5f9fdc, { roughness: 0.3, clearcoat: 0.4, clearcoatRoughness: 0.3, rim: 0.3, rimColor: 0xa5d2ff })
+const FILM = 0xffc14d
+function carbon(model: Atom[], t: number, w: (d: number) => Bulge, floor: number, where: number, name: string, gasName: string): World {
+  const k = kit(),
+    cut = trench(k, oxide()),
+    film = lining(k, glaze(FILM, { roughness: 0.45, flat: true })),
+    mol = gas(k, [model], [[0x39414f, 0.5], [GREEN, 0.4]], SPOTS.map(([x, y, z]) => [x, y, z, 0]), 0.27),
+    fire = beam(k, 7)
+  return {
+    ...stage(k),
+    tags: [{ text: gasName, at: [-2.35, 3.9, 0], from: 0, to: 15 }, { text: name, at: [1.75, where, 0.1], from: 0, to: 15 }, { text: '산화막', at: [-3.1, 1.2, 0.1], from: 0, to: 15 }],
+    step(s) {
+      const d = grow(s),
+        q = Math.min(1, s / 4.2)
+      cut(d, w(d))
+      film(d, w(d), t * (0.3 + 0.7 * q), floor * q)
+      mol(s, 1)
+      fire(s, d, stop(s), 1.1)
+    },
+  }
+}
+const c4f8 = () => carbon(C4F8, 0.07, (d) => (v) => 0.17 * d * Math.exp(-(((v - 0.42) / 0.24) ** 2)), 0.02, 2.2, '얇은 보호막', 'C₄F₈')
+const c4f6 = () => carbon(C4F6, 0.2, () => () => 0, 0.16, 2.2, '두꺼운 보호막', 'C₄F₆')
+export const makers: (() => World)[] = [icp, ccp, dry, wet, sf6, hbr, c4f8, c4f6]
 export const tagsOf = (w: World): Tag[] => w.tags

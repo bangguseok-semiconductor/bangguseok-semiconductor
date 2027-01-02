@@ -8,7 +8,7 @@ import {waferConcepts,ffuConcepts,cleanroomConcepts,gowningConcepts} from './con
    - 레벨은 고르지 않아요. 그 공정의 문제를 쉬운 것부터 풀어요. 식각은 10문제씩 세 묶음이에요.
    - 공정 수율 = 맞힌 문제 / 전체 문제. 목표는 95%예요. */
 export type MissionQ=
- |{kind:'choice';q:string;sub?:string;fig?:EtchFig;/** 보기를 그림으로. 이름(options)은 정답을 확인한 뒤에 보여요 */pics?:{knobs:Partial<Knobs>;fine?:number}[];options:string[];answer:number;why:string}
+ |{kind:'choice';q:string;sub?:string;fig?:EtchFig;/** 보기를 그림으로. 이름(options)은 정답을 확인한 뒤에 보여요 */pics?:{knobs:Partial<Knobs>;fine?:number;worn?:number}[];options:string[];answer:number;why:string}
  |{kind:'order';q:string;sub?:string;items:string[];why:string}
  /* 직접 맞추기: start에서 시작해 limit칸 안에서 불량을 없애면 정답. sample은 예시 답이에요 */
  |{kind:'tune';q:string;sub?:string;start:Partial<Knobs>;fine?:number;limit:number;sample:Partial<Knobs>;why:string};

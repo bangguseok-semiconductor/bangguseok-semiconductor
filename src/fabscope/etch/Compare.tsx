@@ -62,6 +62,7 @@ export function Compare({ of }: { of: Versus }) {
           </section>
         ))}
       </div>
+      {of.note && <p className="etNote">{of.note}</p>}
       <Field text={of.field} why={of.why} />
     </div>
   )

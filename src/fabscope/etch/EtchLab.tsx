@@ -1,30 +1,30 @@
 import React, { useEffect, useId, useRef, useState } from 'react'
-import { base, etch, filmOf, glow, moves, results, windowOf, type Flaw, type Knob, type Knobs } from './model.ts'
+import { base, etch, filmOf, gas0, glow, moves, results, trench, windowOf, type Flaw, type Gas, type Knob, type Knobs } from './model.ts'
 import type { EtchFig } from './quiz.ts'
 import { Compare, Which } from './Compare.tsx'
-import { versus, cases, checks, flaws, knobs, match, sample, sources, steps, tools, whyMeasure, wrap, type Chain, type Fact, type Fixed, type Tool } from './course.ts'
+import { versus, cases, checks, flaws, knobs, match, oxygen, undercut, sample, sources, steps, tools, whyMeasure, wrap, type Card, type Cause, type Chain, type Fact, type Fixed, type Tool } from './course.ts'
 /* 식각 중급: 조건 바꾸기 → 불량 → 측정 → 원인 찾기 5문제 → 정리.
    라인의 공정 배우기와 학습 화면이 같은 것을 써요. 다음·이전 단추는 바깥 화면이 그려요 */
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 const full = (k: Partial<Knobs>): Knobs => ({ ...base, ...k })
 const nameOf = (id: Flaw) => flaws.find((f) => f.id === id)!.name
 /* 조건을 바꾸면 단면이 이어져서 바뀌게 */
-function useEased(to: Knobs, fine: number) {
-  const now = useRef({ ...to, fine }),
+function useEased<V extends Record<string, number>>(to: V): V {
+  const now = useRef({ ...to }),
     [v, set] = useState(now.current)
-  const key = [to.p, to.s, to.b, to.o, to.t, fine].join()
+  const key = Object.values(to).join()
   useEffect(() => {
     const a = now.current,
-      z = { ...to, fine },
+      z = { ...to },
       start = performance.now()
     let id = 0
     const tick = (time: number) => {
       const u = calm() ? 1 : Math.max(0, Math.min(1, (time - start) / 320)),
         e = 1 - (1 - u) ** 3
-      const n = { ...z }
-      for (const k of Object.keys(z) as (keyof typeof z)[]) n[k] = a[k] + (z[k] - a[k]) * e
-      now.current = n
-      set(n)
+      const n: Record<string, number> = {}
+      for (const k of Object.keys(z)) n[k] = a[k] + (z[k] - a[k]) * e
+      now.current = n as V
+      set(now.current)
       if (u < 1) id = requestAnimationFrame(tick)
     }
     id = requestAnimationFrame(tick)
@@ -40,7 +40,7 @@ type Cut = ReturnType<typeof etch>
 const wall = (c: Cut, half: number, y: number) =>
   Math.max(
     half * 0.34,
-    half + K * (c.undercut * Math.exp(-y * 9) + c.bow * Math.exp(-(((y - 0.42) / 0.22) ** 2)) - c.taper * Math.max(0, y) * 0.9 * (half / 44)),
+    half + K * (c.mouth * Math.exp(-y * 9) + c.bow * Math.exp(-(((y - c.bowAt) / 0.22) ** 2)) - c.taper * Math.max(0, y) * 0.9 * (half / 44)),
   )
 function hole(c: Cut, x: number, half: number, depth: number) {
   const n = 28,
@@ -62,13 +62,17 @@ const looks = {
   plain: { bg: '#fff', si: '#b4bcc5', ox: '#e3e7ec', mask: '#7b848f', edge: '#4d545e', text: '#5b636e' },
   sem: { bg: '#15181c', si: '#5a6068', ox: '#383d44', mask: '#7a8089', edge: '#eef1f4', text: '#ffffffb8' },
 }
-export function Section({ k, fine = 1, ghost = false, mark, sem = false, film = false, crop = false, label }: { k: Knobs; fine?: number; ghost?: boolean; film?: boolean; crop?: boolean; mark?: Flaw | Flaw[]; sem?: boolean; label?: string }) {
-  const v = useEased(k, fine),
-    c = etch(v, v.fine),
+/** path는 이온이 지나는 길: mask는 닳은 감광막 모서리에서 튄 이온, ion은 비스듬히 들어온 이온 */
+export function Section({ k, fine = 1, worn = 0, ghost = false, mark, sem = false, film = false, path, crop = false, label }: { k: Knobs; fine?: number; worn?: number; path?: Cause['path']; ghost?: boolean; film?: boolean; crop?: boolean; mark?: Flaw | Flaw[]; sem?: boolean; label?: string }) {
+  const v = useEased({ ...k, fine, worn }),
+    c = etch(v, v.fine, v.worn),
     z = etch(base),
     p = looks[sem ? 'sem' : 'plain']
   const thin = 18 / Math.max(1, v.fine * 0.82),
-    h = c.mask * 106,
+    h = c.mask * 130,
+    /* 감광막 모서리가 닳은 만큼 비스듬히 */
+    cx = c.facet * 20,
+    cy = h * 0.85 * Math.min(1, c.facet * 1.2),
     coat = filmOf(v),
     id = useId()
   const holes = [
@@ -76,15 +80,14 @@ export function Section({ k, fine = 1, ghost = false, mark, sem = false, film = 
     [268, thin, c.narrow, z.narrow],
     [468, 44, c.edge, z.edge],
   ]
-  const side = (c.undercut * 0.7 + 0.1) * K
   const spots: Record<Flaw, number[]> = {
     under: [112, TOP + c.wide * DEEP + 8, 52, 20],
     arde: [268, TOP + c.narrow * DEEP + 8, 30, 20],
-    undercut: [112 + 44 + side * 0.5, TOP + 10, 24, 20],
-    bow: [112 + wall(c, 44, 0.42), TOP + 0.42 * DEEP, 20, 44],
+    bow: [112 + wall(c, 44, c.bowAt), TOP + c.bowAt * DEEP, 20, 44],
     silicon: [112, TOP + c.wide * DEEP - 4, 56, 20],
   }
-  const marks = [mark ?? []].flat().filter((m) => c.flaws.includes(m))
+  /* 이온이 닿는 자리를 화살표로 가리킬 때는 동그라미를 그리지 않아요 */
+  const marks = path ? [] : [mark ?? []].flat().filter((m) => c.flaws.includes(m))
   const tilt = 3 + Math.max(0, v.p) * 7
   return (
     <svg className="etSvg" viewBox={crop ? '24 72 288 228' : '0 0 600 352'} role="img" aria-label={label ?? `식각 단면. ${c.flaws.length ? c.flaws.map(nameOf).join(', ') : '불량 없음'}`}>
@@ -93,7 +96,7 @@ export function Section({ k, fine = 1, ghost = false, mark, sem = false, film = 
       <rect x="0" y={TOP} width="600" height={DEEP} fill={p.ox} />
       {/* 감광막은 깎일수록 얇아져요 */}
       {[[0, 112 - 44], [112 + 44, 268 - thin], [268 + thin, 468 - 44], [468 + 44, 600]].map(([a, b], i) => (
-        <rect key={i} x={a} y={TOP - h} width={b - a} height={h} fill={p.mask} />
+        <path key={i} d={`M${a},${TOP}${a ? `L${a},${TOP - h + cy}L${a + cx},${TOP - h}` : `L0,${TOP - h}`}${b < 600 ? `L${b - cx},${TOP - h}L${b},${TOP - h + cy}` : `L600,${TOP - h}`}L${b},${TOP}Z`} fill={p.mask} />
       ))}
       {holes.map(([x, half, d, g], i) => (
         <g key={i}>
@@ -127,11 +130,26 @@ export function Section({ k, fine = 1, ghost = false, mark, sem = false, film = 
             )
           }),
         )}
+      {path && (
+        <g className="etPath" key={path} fill="none" stroke="var(--c-accent)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          {(() => {
+            const at = TOP + c.bowAt * DEEP,
+              far = wall(c, 44, c.bowAt),
+              /* 모서리에 부딪히는 점 */
+              hit = [156 + cx * 0.5, TOP - h + cy * 0.5]
+            const line = path === 'mask' ? [[hit[0], 12], hit, [112 - far + 5, at]] : [[92, 38], [112 + far - 5, at]],
+              [a, b] = line.slice(-2),
+              q = Math.atan2(b[1] - a[1], b[0] - a[0]),
+              tip = [-0.5, 0.5].map((e) => `${b[0] - Math.cos(q + e) * 10},${b[1] - Math.sin(q + e) * 10}`)
+            return <path d={`M${line.map((x) => x.join()).join('L')}M${tip[0]}L${b.join()}L${tip[1]}`} />
+          })()}
+        </g>
+      )}
       <g fill={p.text} fontSize="13" fontWeight="500">
         <text x="592" y={TOP - h / 2 + 5} textAnchor="end" fill={sem ? p.text : '#fff'} opacity={h > 22 ? 1 : 0}>감광막</text>
         <text x="592" y={TOP + DEEP / 2 + 4} textAnchor="end">산화막</text>
         <text x="592" y={TOP + DEEP + 32} textAnchor="end" fill={sem ? p.text : '#3a414a'}>실리콘</text>
-        {!sem && <text x="160" y="28">이온</text>}
+        {!sem && <text x={path === 'mask' ? 178 : 160} y="28">이온</text>}
         {film && (
           <>
             <text x="360" y={TOP + 38} textAnchor="middle" fill={p.edge} fontWeight="600">
@@ -153,9 +171,74 @@ export function Section({ k, fine = 1, ghost = false, mark, sem = false, film = 
     </svg>
   )
 }
+/** 실리콘에 판 홈 셋(ICP). 언더컷은 여기서 배워요 */
+export function Trench({ gas, ghost = false, film = false, mark = false, crop = false, label }: { gas: Partial<Gas>; ghost?: boolean; film?: boolean; mark?: boolean; crop?: boolean; label?: string }) {
+  const v = useEased({ ...gas0, ...gas }),
+    c = trench(v),
+    p = looks.plain,
+    id = useId(),
+    xs = [124, 292, 460],
+    half = 40,
+    top = 96,
+    deep = 172,
+    tilt = 3 + Math.max(0, v.p) * 7
+  const cut = (x: number, u: number) => {
+    const r = Array.from({ length: 29 }, (_, i) => {
+      const y = i / 28
+      return [half + u * 160 * Math.sqrt(Math.max(0, 1 - (y * 0.98) ** 2.6)), top + y * deep]
+    })
+    return 'M' + r.map(([w, y]) => `${(x + w).toFixed(1)},${y.toFixed(1)}`).join('L') + 'L' + [...r].reverse().map(([w, y]) => `${(x - w).toFixed(1)},${y.toFixed(1)}`).join('L') + 'Z'
+  }
+  const spot = half + c.undercut * 80
+  return (
+    <svg className="etSvg" viewBox={crop ? '24 60 340 236' : '0 0 600 352'} role="img" aria-label={label ?? `실리콘 식각 단면. ${c.flaw ? '감광막 바로 아래가 옆으로 파였어요' : '벽이 곧아요'}`}>
+      <rect width="600" height="352" fill={p.bg} />
+      <rect x="0" y={top} width="600" height="216" fill={p.si} />
+      {xs.map((x, i) => (
+        <g key={x}>
+          <path d={cut(x, c.undercut)} fill={p.bg} stroke={p.edge} strokeWidth="1.75" strokeLinejoin="round" />
+          {film && (
+            <>
+              <clipPath id={id + i}>
+                <path d={cut(x, c.undercut)} />
+              </clipPath>
+              <path d={cut(x, c.undercut).replace('Z', '')} clipPath={`url(#${id + i})`} fill="none" stroke="#59626d" strokeWidth={c.film * 2} strokeLinejoin="round" />
+            </>
+          )}
+          <rect x={x - half} y={top - 2} width={half * 2} height="5" fill={p.bg} />
+          {ghost && <path d={cut(x, trench(gas0).undercut)} fill="none" stroke={p.text} strokeWidth="1.25" strokeDasharray="3 4" opacity=".75" />}
+        </g>
+      ))}
+      {[[0, xs[0] - half], [xs[0] + half, xs[1] - half], [xs[1] + half, xs[2] - half], [xs[2] + half, 600]].map(([a, b]) => (
+        <rect key={a} x={a} y={top - 34} width={b - a} height="34" fill={p.mask} />
+      ))}
+      {xs.map((x) =>
+        [-20, 0, 20].map((d, i) => {
+          const a = ((i - 1) * tilt + (i === 1 ? tilt * 0.35 : 0)) * (Math.PI / 180),
+            x2 = x + d + Math.sin(a) * 22,
+            y2 = 12 + Math.cos(a) * 22
+          return <path key={x + d} d={`M${x + d},12L${x2},${y2}M${x2 - 4},${y2 - 5}L${x2},${y2}L${x2 + 4},${y2 - 5}`} stroke={p.edge} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        }),
+      )}
+      <g fill={p.text} fontSize="13" fontWeight="500">
+        <text x="592" y={top - 12} textAnchor="end" fill="#fff">감광막</text>
+        <text x="592" y={top + 204} textAnchor="end" fill="#3a414a">실리콘</text>
+        <text x="172" y="28">이온</text>
+        {film && (
+          <text x="292" y={top + 96} textAnchor="middle" fill={p.edge} fontWeight="600">
+            보호막
+            <tspan x="292" dy="1.4em">{v.o < -0.5 ? '얇음' : '적당'}</tspan>
+          </text>
+        )}
+        <text x="300" y="340" textAnchor="middle" fontWeight="400">나란히 판 홈 세 개</text>
+      </g>
+      {mark && c.flaw && <ellipse cx={xs[0] + spot} cy={top + 14} rx="28" ry="24" fill="none" stroke="var(--c-accent)" strokeWidth="2.5" />}
+    </svg>
+  )
+}
 /** OES: 시간에 따른 빛의 세기. 식각을 멈춘 곳까지만 그려요 */
-function Oes({ k, fine = 1, teach = false }: { k: Knobs; fine?: number; teach?: boolean }) {
-  const c = etch(k, fine),
+function Oes({ k, fine = 1, worn = 0, teach = false }: { k: Knobs; fine?: number; worn?: number; teach?: boolean }) {
+  const c = etch(k, fine, worn),
     z = etch(base)
   const X = (t: number) => 56 + t * 332,
     Y = (v: number) => 284 - v * 232
@@ -191,11 +274,11 @@ function Oes({ k, fine = 1, teach = false }: { k: Knobs; fine?: number; teach?: 
   )
 }
 /** CD-SEM: 위에서 본 구멍과 폭 */
-function CdSem({ k, fine = 1, teach = false }: { k: Knobs; fine?: number; teach?: boolean }) {
-  const c = etch(k, fine),
+function CdSem({ k, fine = 1, worn = 0, teach = false }: { k: Knobs; fine?: number; worn?: number; teach?: boolean }) {
+  const c = etch(k, fine, worn),
     wide = results(c)[3].value,
-    R = 44 + c.undercut * K * 0.7,
-    thin = 18 / Math.max(1, fine * 0.82) + c.undercut * K * 0.7
+    R = 44 + c.mouth * K,
+    thin = 18 / Math.max(1, fine * 0.82) + c.mouth * K
   const row = (r: number, cy: number, xs: number[]) =>
     xs.map((x) => (
       <g key={x + ' ' + cy}>
@@ -226,8 +309,8 @@ function CdSem({ k, fine = 1, teach = false }: { k: Knobs; fine?: number; teach?
     </svg>
   )
 }
-function View({ tool, k, fine, mark, teach }: { tool: Tool; k: Knobs; fine?: number; mark?: Flaw; teach?: boolean }) {
-  return tool === 'oes' ? <Oes k={k} fine={fine} teach={teach} /> : tool === 'cd' ? <CdSem k={k} fine={fine} teach={teach} /> : <Section k={k} fine={fine} sem mark={mark} />
+function View({ tool, k, fine, worn, mark, teach }: { tool: Tool; k: Knobs; fine?: number; worn?: number; mark?: Flaw; teach?: boolean }) {
+  return tool === 'oes' ? <Oes k={k} fine={fine} worn={worn} teach={teach} /> : tool === 'cd' ? <CdSem k={k} fine={fine} worn={worn} teach={teach} /> : <Section k={k} fine={fine} worn={worn} sem mark={mark} />
 }
 const toolName = (t: Tool) => tools.find((x) => x.id === t)!
 function Figure({ tag, sub, note, children }: { tag: string; sub?: string; note?: React.ReactNode; children: React.ReactNode }) {
@@ -292,7 +375,7 @@ function Checks({ c, hint = false, all = false }: { c: Cut; hint?: boolean; all?
   return (
     <div className="etCheck">
       <h4>
-        합격 기준 <span>{bad ? `4개 중 ${bad}개 불합격` : '모두 합격'}</span>
+        합격 기준 <span>{bad ? `${rows.length}개 중 ${bad}개 불합격` : '모두 합격'}</span>
       </h4>
       <ul>
         {rows.map((r) => (
@@ -528,33 +611,80 @@ function useTop<T extends HTMLElement>() {
   }, [])
   return el
 }
-/* 2. 불량 5종: 그림으로 고르고, 한 번에 하나만 읽어요 */
+/* 불량 카드의 글: 모양 → 가능한 원인과 단서 → 먼저 확인할 것. 원인을 누르면 왼쪽 그림이 바뀌어요 */
+function CardText<C extends { cause: string; clue: string }>({ of, small, lead, at, set }: { of: Card<C>; small: string; lead?: string; at: number; set: (n: number) => void }) {
+  return (
+    <div className="etRight">
+      <small>{small}</small>
+      {lead && <p className="etPurpose">{lead}</p>}
+      <h3>{of.name}</h3>
+      <p className="etMean">{of.mean}</p>
+      <p className="etWord">{of.word}</p>
+      <h4 className="etHead">가능한 원인과 단서</h4>
+      <div className="etCauses" role="group" aria-label="가능한 원인">
+        {of.causes.map((c, i) => (
+          <button key={c.cause} aria-pressed={at === i} onClick={() => set(i)}>
+            <b>{c.cause}</b>
+            <span>{c.clue}</span>
+          </button>
+        ))}
+      </div>
+      <dl className="etFacts etFirst">
+        <div>
+          <dt>먼저 확인</dt>
+          <dd>
+            <b>{of.first[0]}</b>
+            <span>{of.first[1]}</span>
+          </dd>
+        </div>
+      </dl>
+    </div>
+  )
+}
+/* 2. 불량 4종: 그림으로 고르고, 한 번에 하나만 읽어요 */
 function Flaws({ at, go }: { at: number; go: (n: number) => void }) {
-  const f = flaws[at]
+  const f = flaws[at],
+    [why, set] = useState(0),
+    c = f.causes[why]
   return (
     <div className="etGrid" ref={useTop<HTMLDivElement>()}>
       <div className="etLeft">
-        <Figure tag={f.name} sub="점선은 합격한 모양">
-          <Section k={full(f.knobs)} fine={f.fine} ghost mark={f.id} />
+        <Figure tag={f.name} sub="점선은 합격한 모양" note={c.see}>
+          <Section k={full(c.knobs)} fine={c.fine} worn={c.worn} ghost mark={f.id} film={c.film} path={c.path} />
         </Figure>
         <div className="etPick" role="group" aria-label="불량 고르기">
           {flaws.map((x, i) => (
             <button key={x.id} aria-pressed={i === at} onClick={() => go(i)}>
-              <Section k={full(x.knobs)} fine={x.fine} crop label="" />
+              <Section {...pic(x.id)} crop label="" />
               {x.short ?? x.name}
             </button>
           ))}
         </div>
       </div>
-      <div className="etRight">
-        <small>
-          불량 알아보기 {at + 1} / {flaws.length}
-        </small>
-        {at === 0 && <p className="etPurpose">현장에서는 단면 사진만 보고 이름과 원인을 말할 수 있어야 해요. 자주 만나는 다섯 가지예요.</p>}
-        <h3>{f.name}</h3>
-        <p className="etMean">{f.mean}</p>
-        <p className="etWord">{f.word}</p>
-        <Facts list={f.facts} />
+      <CardText of={f} small={`불량 알아보기 ${at + 1} / ${flaws.length}`} lead={at === 0 ? '모양이 같아도 원인은 여러 가지예요. 원인을 누르면 그림이 바뀌어요. 단서가 어떻게 다른지 비교해 보세요.' : undefined} at={why} set={set} />
+    </div>
+  )
+}
+/* 이름을 맞히는 그림은 모양이 가장 뚜렷한 원인으로 */
+const shown: Record<Flaw, number> = { under: 0, bow: 1, silicon: 0, arde: 0 }
+const pic = (id: Flaw) => {
+  const c = flaws.find((f) => f.id === id)!.causes[shown[id]]
+  return { k: full(c.knobs), fine: c.fine, worn: c.worn }
+}
+/** 원리 배우기 끝: 실리콘에서 생기는 언더컷. 바로 앞 가스 비교와 이어져요 */
+export function Undercut() {
+  const [why, set] = useState(0),
+    c = undercut.causes[why]
+  return (
+    <div className="etLab">
+      <div className="etGrid">
+        <div className="etLeft">
+          <Figure tag={undercut.name} sub="점선은 곧은 벽" note={c.see}>
+            <Trench gas={c.gas} ghost mark film={c.film} />
+          </Figure>
+          <p className="etWord etAside">{oxygen}</p>
+        </div>
+        <CardText of={undercut} small="실리콘에서 생기는 불량" lead="방금 본 가스 비교가 여기로 이어져요. 원인을 누르면 그림이 바뀌어요." at={why} set={set} />
       </div>
     </div>
   )
@@ -576,13 +706,13 @@ function Match({ pass }: { pass: () => void }) {
     <div className="etGrid" data-wide="" ref={useTop<HTMLDivElement>()}>
       <div className="etRight">
         <small>이름 맞히기 {Math.min(n + 1, flaws.length)} / {flaws.length}</small>
-        <h3>{over ? '다섯 가지를 모두 찾았어요' : `“${flaws[want].name}”은 어느 그림일까요?`}</h3>
+        <h3>{over ? '네 가지를 모두 찾았어요' : `“${flaws[want].name}”은 어느 그림일까요?`}</h3>
         <p role="status">{over ? '이제 그림만 봐도 무슨 불량인지 알 수 있어요.' : miss >= 0 ? `그건 ${flaws[miss].name}이에요. ${flaws[miss].mean}이에요.` : n ? `맞아요. ${flaws[found[n - 1]].mean}이에요.` : '그림을 눌러 보세요.'}</p>
       </div>
       <div className="etPick" data-big="" role="group" aria-label="그림 고르기">
         {match.tiles.map((i) => (
           <button key={i} disabled={found.includes(i)} data-miss={miss === i || undefined} onClick={() => pick(i)}>
-            <Section k={full(flaws[i].knobs)} fine={flaws[i].fine} crop mark={found.includes(i) ? flaws[i].id : undefined} label={found.includes(i) ? '' : flaws[i].mean} />
+            <Section {...pic(flaws[i].id)} crop mark={found.includes(i) ? flaws[i].id : undefined} label={found.includes(i) ? '' : flaws[i].mean} />
             {found.includes(i) || miss === i ? flaws[i].name : <i aria-hidden="true">?</i>}
           </button>
         ))}
@@ -661,6 +791,17 @@ function Measure({ at, go }: { at: number; go: (n: number) => void }) {
     </div>
   )
 }
+/* 장비 기록: 기준과 다른 조건만 굵게. 단면 모양과 함께 봐야 원인이 좁혀져요 */
+const Log = ({ k }: { k: Knobs }) => (
+  <span className="etLog">
+    장비 기록
+    {(['p', 'b', 'o'] as Knob[]).map((id) => (
+      <span key={id} data-off={k[id] !== 0 || undefined}>
+        {knobName(id)} {knobs.find((x) => x.id === id)!.words[k[id] + 2]}
+      </span>
+    ))}
+  </span>
+)
 /* 4. 원인 찾기 */
 type Mark = { step: number; picks: number[] }
 function Solve({ n, mark, pick }: { n: number; mark: Mark; pick: (o: number) => void }) {
@@ -674,16 +815,17 @@ function Solve({ n, mark, pick }: { n: number; mark: Mark; pick: (o: number) => 
   /* 처음엔 가진 자료, 첫 문제를 맞히면 고른 측정, 그다음은 단면 */
   const tool: Tool = mark.step === 0 ? (right ? c.tool : c.first) : 'sem'
   const keep = mark.step === 1 && c.tool === 'oes'
+  const log = c.log && mark.step > 0 && !over && <Log k={k} />
   return (
     <div className="etGrid">
       <div className="etLeft">
         {over ? (
           <Figure tag={before ? '고치기 전' : '고친 뒤'} note={<button className="etBtn" onClick={() => flip(!before)}>{before ? '고친 뒤 보기' : '고치기 전과 비교'}</button>}>
-            <Section k={before ? k : full({ ...c.knobs, ...c.fixed })} fine={c.fine} mark={before ? c.flaw : undefined} />
+            <Section k={before ? k : full({ ...c.knobs, ...c.fixed })} fine={c.fine} worn={c.worn} mark={before ? c.flaw : undefined} />
           </Figure>
         ) : (
-          <Figure tag={toolName(keep ? 'oes' : tool).name} sub={toolName(keep ? 'oes' : tool).full}>
-            <View tool={keep ? 'oes' : tool} k={k} fine={c.fine} mark={mark.step === 2 ? c.flaw : undefined} />
+          <Figure tag={toolName(keep ? 'oes' : tool).name} sub={toolName(keep ? 'oes' : tool).full} note={log || undefined}>
+            <View tool={keep ? 'oes' : tool} k={k} fine={c.fine} worn={c.worn} mark={mark.step === 2 ? c.flaw : undefined} />
           </Figure>
         )}
       </div>
@@ -748,7 +890,7 @@ function Wrap({ text, write }: { text: string; write: (s: string) => void }) {
         <small>식각 정리</small>
         <h3 id={id}>{wrap.ask}</h3>
         <p>면접에서 말하듯 한 문장으로 적어 보세요.</p>
-        <textarea aria-labelledby={id} rows={3} value={text} placeholder="예: ○○이 많아서 …" onChange={(e) => write(e.target.value)} />
+        <textarea aria-labelledby={id} rows={3} value={text} placeholder="예: 원인은 여러 가지예요. 먼저 ○○을 보고 …" onChange={(e) => write(e.target.value)} />
         {shown ? (
           <div className="etAnswer" role="status">
             <b>예시 답</b>
@@ -784,13 +926,15 @@ function Wrap({ text, write }: { text: string; write: (s: string) => void }) {
 }
 export const etchPages = ['조건 바꾸기', '불량 알아보기', '측정하기', ...cases.map((_, i) => `원인 찾기 ${i + 1}`), '정리']
 /* 라인과 학습 화면이 같은 진행을 이어 써요 */
-type Saved = { marks: Mark[]; text: string; tune: number }
+type Saved = { marks: Mark[]; text: string; tune: number; v?: number }
+/* 내용이 바뀐 상황 문제는 처음부터 다시 풀게 해요. 2: 언더컷 문제를 보잉 두 문제로 바꿈 */
+const VERSION = 2
 const KEY = 'semilab.etch.lab'
-const fresh = (): Saved => ({ marks: cases.map(() => ({ step: 0, picks: [-1, -1, -1] })), text: '', tune: 0 })
+const fresh = (): Saved => ({ marks: cases.map(() => ({ step: 0, picks: [-1, -1, -1] })), text: '', tune: 0, v: VERSION })
 function load(): Saved {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) || 'null')
-    if (v && Array.isArray(v.marks) && v.marks.length === cases.length && v.marks.every((m: Mark) => m.step >= 0 && m.step <= 3 && m.picks?.length === 3) && typeof v.text === 'string') return { marks: v.marks, text: v.text, tune: steps[v.tune] ? v.tune : 0 }
+    if (v && Array.isArray(v.marks) && v.marks.length === cases.length && v.marks.every((m: Mark) => m.step >= 0 && m.step <= 3 && m.picks?.length === 3) && typeof v.text === 'string') return { marks: v.v === VERSION ? v.marks : v.marks.map((m: Mark, i: number) => (i === 1 || i === 2 ? fresh().marks[i] : m)), text: v.text, v: VERSION, tune: steps[v.tune] ? v.tune : 0 }
   } catch {}
   return fresh()
 }
@@ -807,11 +951,12 @@ export function useEtchLab(page: number, go: (n: number) => void) {
   const { marks, text, tune } = saved,
     [done, hit] = useState(false),
     step = page === 0 ? steps[tune] : null
-  /* 불량 5종 + 이름 맞히기, 측정 3종은 한 쪽에 하나씩 */
+  /* 불량 4종 + 이름 맞히기 + 가스 비교, 측정 3종은 한 쪽에 하나씩 */
   const [spot, seek] = useState({ page: 0, at: 0 }),
     sub = spot.page === page ? spot.at : 0,
-    subs = page === 1 ? flaws.length + 1 : page === 2 ? tools.length + 1 : 1,
-    matching = page === 1 && sub === flaws.length
+    subs = page === 1 ? flaws.length + 2 : page === 2 ? tools.length + 1 : 1,
+    matching = page === 1 && sub === flaws.length,
+    mixing = page === 1 && sub > flaws.length
   const jump = (at: number) => {
     hit(false)
     seek({ page, at })
@@ -842,10 +987,12 @@ export function useEtchLab(page: number, go: (n: number) => void) {
           ? { gear: '', which: '', intro: '다음', try: '다음 조건', find: '다음 문제', free: '' }[step.kind]
           : { gear: '다음', which: '확인 문제', intro: '조건 바꾸기', try: '조건 알아보기', find: '합격 조건 찾기', free: '마무리' }[after.kind]
         : !m
-          ? page === 1 && !matching
+          ? page === 1 && !mixing
             ? sub < flaws.length - 1
               ? '다음 불량'
-              : '이름 맞히기'
+              : matching
+                ? '가스 비교'
+                : '이름 맞히기'
             : page === 2 && sub < subs - 1
               ? sub === 0
                 ? '하나씩 보기'
@@ -863,7 +1010,8 @@ export function useEtchLab(page: number, go: (n: number) => void) {
         {step?.kind === 'gear' && <Compare of={versus.tool} />}
         {step?.kind === 'which' && <Which pass={() => hit(true)} />}
         {step && step.kind !== 'gear' && step.kind !== 'which' && <Tune key={tune} at={tune} done={done} pass={() => hit(true)} again={() => turn(steps.findIndex((s) => s.kind === 'intro'))} />}
-        {page === 1 && !matching && <Flaws key={sub} at={sub} go={jump} />}
+        {mixing && <Compare of={versus.ox} />}
+        {page === 1 && !matching && !mixing && <Flaws key={sub} at={sub} go={jump} />}
         {matching && <Match pass={() => hit(true)} />}
         {page === 2 && (sub === 0 ? <WhyMeasure go={jump} /> : <Measure key={sub} at={sub - 1} go={(n) => jump(n + 1)} />)}
         {m && <Solve key={n} n={n} mark={m} pick={(o) => put({ ...m, picks: m.picks.map((x, i) => (i === m.step ? o : x)) })} />}
@@ -897,11 +1045,19 @@ export function QuizFigure({ fig }: { fig: EtchFig }) {
         </table>
       </div>
     )
+  if ('gas' in fig)
+    return (
+      <div className="etLab etQuiz">
+        <Figure tag="실리콘 식각 단면" sub="이해를 돕기 위한 교육용 모형">
+          <Trench gas={fig.gas} label="나란히 판 홈 세 개의 단면" />
+        </Figure>
+      </div>
+    )
   const t = toolName(fig.tool)
   return (
     <div className="etLab etQuiz">
       <Figure tag={t.name} sub={t.full}>
-        <View tool={fig.tool} k={full(fig.knobs)} fine={fig.fine} />
+        <View tool={fig.tool} k={full(fig.knobs)} fine={fig.fine} worn={fig.worn} />
       </Figure>
     </div>
   )
