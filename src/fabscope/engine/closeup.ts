@@ -58,12 +58,14 @@ export function closeup(m: Model, v: View, base: Camera, w: number, h: number): 
     key = raw.keys.indexOf(v.part)
   let best: Camera | null = null,
     top = -1
+  /* 휴대폰은 설명이 그림 밖(아래 시트)에 있어서 한가운데에 둬요 */
+  const phone = innerWidth <= 600
   /* 큰 덩어리부터 넷까지만 */
   const some = all.sort((a, b) => b.size[0] * b.size[1] + b.size[2] * b.size[1] + b.size[0] * b.size[2] - (a.size[0] * a.size[1] + a.size[2] * a.size[1] + a.size[0] * a.size[2])).slice(0, 4)
   for (const l of some)
     for (const pitch of [0.4, 0.72])
       for (const turn of [0, 0.7, -0.7, 1.4, -1.4]) {
-        const cam = aim(m, v, { ...base, yaw: base.yaw + turn, pitch }, l, w, h),
+        const cam = aim(m, v, { ...base, yaw: base.yaw + turn, pitch }, l, w, h, phone ? 0.52 : 0.42),
           r = draw(ctx, m, v, cam, raw)
         let n = 0
         for (let y = Math.floor(r.h * 0.12); y < r.h * 0.74; y++) for (let x = 0; x < r.w; x++) if (r.hit[y * r.w + x] === key) n++

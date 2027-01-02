@@ -86,7 +86,7 @@ function chosenPin(r: ReturnType<typeof draw>, d: number, name: string) {
     const score = n / (1 + 12 * Math.hypot(sx / n / w - 0.5, (top / h - 0.4) * 0.6))
     if (score > best.score) best = { n, x: sx / n, top, score }
   }
-  return best.n ? [{ id: name, text: name, x: (best.x * s) / d, /* 위쪽 도구 막대 뒤로 들어가지 않게 */ y: Math.max(80, (best.top * s) / d - 22) }] : []
+  return best.n ? [{ id: name, text: name, x: (best.x * s) / d, /* 위쪽 도구 막대 뒤로 들어가지 않게. 휴대폰은 그림 칸이 막대 아래에서 시작해요 */ y: Math.max(r.w / d < 600 && innerWidth <= 600 ? 16 : 80, (best.top * s) / d - 22) }] : []
 }
 function partPins(r: ReturnType<typeof draw>, d: number) {
   const sum = new Map<number, [number, number, number]>()
