@@ -46,7 +46,7 @@
 .srList img{flex:none;display:block;width:96px;height:60px;object-fit:cover;border-radius:10px;background:var(--gray-900)}
 .srList i{flex:none;width:16px;color:var(--soft);font-size:14px;font-style:normal;font-weight:600;line-height:24px;text-align:center}
 .srList button>span{flex:1;min-width:0}.srList b{display:block;font-size:16px;font-weight:600;line-height:24px}.srList small{display:block;color:var(--soft);font-size:14px;line-height:20px}
-.srList em{display:flex;align-items:center;gap:4px;flex:none;color:var(--soft);font-size:13px;font-style:normal;line-height:20px;white-space:nowrap}.srList em[data-done]{color:#fff}.srList button>svg{flex:none;color:var(--gray-300)}
+.srList small[data-again]{display:none;color:#fff}.srList em{display:flex;align-items:center;gap:4px;flex:none;color:var(--soft);font-size:13px;font-style:normal;line-height:20px;white-space:nowrap}.srList em[data-done]{color:#fff}.srList button>svg{flex:none;color:var(--gray-300)}
 @media(max-width:900px){.srInside{grid-template-columns:minmax(0,640px);gap:24px;align-content:start}.srFace{display:flex;gap:8px}.srFace img{width:136px;height:136px}.srFace>div{flex:1;min-width:0;padding:8px}}
 @media(max-width:600px){
  .srHead{height:64px;padding:0 60px 0 16px}.srHead>.srQuiet{display:none}
@@ -54,5 +54,5 @@
  .srPick{padding:0 0 24px;gap:16px}
  .srRail{width:auto;gap:0}.srRail li{flex:none}.srRail li+li:before,.srRail span{display:none}.srRail button{width:40px;padding:4px}
  .srFace h1{font-size:18px;line-height:24px}.srFace img{width:104px;height:104px}.srMeter{margin-top:8px;gap:4px}
- .srList h2{margin-bottom:12px;font-size:18px;line-height:24px}.srList button{gap:12px;padding-right:12px}.srList img{width:72px;height:56px}.srList small{font-size:13px}
+ .srList h2{margin-bottom:12px;font-size:18px;line-height:24px}.srList button{gap:12px;padding-right:12px}.srList img{width:72px;height:56px}.srList small{font-size:13px}.srList em[data-again],.srList small:has(+[data-again]){display:none}.srList small[data-again]{display:block}
 }

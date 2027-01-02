@@ -67,7 +67,8 @@ export function Compare({ of }: { of: Versus }) {
     </div>
   )
 }
-export function Which({ pass }: { pass: () => void }) {
+/** order는 다시 풀 때 섞은 보기 순서 */
+export function Which({ pass, choose: tell, order = [0, 1] }: { pass?: () => void; choose: (i: number) => void; order?: number[] }) {
   const [pick, choose] = useState(-1),
     right = pick === which.answer
   return (
@@ -75,7 +76,7 @@ export function Which({ pass }: { pass: () => void }) {
       <small>확인 문제</small>
       <h3>{which.ask}</h3>
       <div className="etPair etWhich">
-        {versus.tool.sides.map((s, i) => (
+        {order.map((i) => [versus.tool.sides[i], i] as const).map(([s, i]) => (
           <button
             key={s.clip}
             aria-pressed={pick === i}
@@ -83,7 +84,8 @@ export function Which({ pass }: { pass: () => void }) {
             disabled={right && i !== pick}
             onClick={() => {
               choose(i)
-              if (i === which.answer) pass()
+              tell(i)
+              if (i === which.answer) pass?.()
             }}
           >
             <ClipView side={s} bare />

@@ -2,13 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, statSync } from 'node:fs'
 import { amount, base, dial, etch, film, limit, filmOf, gas0, trench, glow, moves, results, windowOf, type Knobs } from '../../src/fabscope/etch/model.ts'
-import { units, versus, which, oxygen, undercut, cases, checks, flaws, sources, steps, knobs, sample, tools, wrap } from '../../src/fabscope/etch/course.ts'
+import { units, versus, which, oxygen, undercut, cases, checks, example, flaws, sources, steps, knobs, sample, tools, wrap } from '../../src/fabscope/etch/course.ts'
 import { BIAS, chambers, makeSet, out, outPre, signed, spec, shownLots, dies, type Set3 } from '../../src/fabscope/etch/data.ts'
 import { fields, sheet, type FieldId } from '../../src/fabscope/etch/field.ts'
 import { scenes, shapeOf, wide, width } from '../../src/fabscope/etch/link.ts'
 import { fabLessons } from '../../src/fabscope/fabLessons.ts'
 import { checksOf, dataCases, keep, order, shapes, trends } from '../../src/fabscope/etch/inspect.ts'
-import { progressOf, readStudy, studyTopics, writeStudy } from '../../src/fabscope/study/progress.ts'
+import { againIn, answerFirst, progressOf, readStudy, settle, shuffle, skip, studyTopics, writeStudy, type Study } from '../../src/fabscope/study/progress.ts'
 import { asks, echo, longest, shortest } from './etch-asks.ts'
 import { ETCH_SETS, etchQuiz, etchSet } from '../../src/fabscope/etch/quiz.ts'
 const at = (k: Partial<Knobs>, fine = 1, worn = 0) => etch({ ...base, ...k }, fine, worn)
@@ -413,11 +413,19 @@ test('주제별 학습: 묶음마다 세 줄 정리가 있고, 예전에 풀던 
   assert.deepEqual(progressOf('etch', 7), { done: 0, total: 7, unit: '주제', state: 'before', now: '방법과 조건' })
   store.set('semilab.etch.lab', JSON.stringify({ v: 2, marks: [{ step: 2, picks: [1, 0, -1] }, { step: 0, picks: [-1, -1, -1] }], text: '보잉은' }))
   assert.deepEqual(readStudy('etch').pages, { case1: { step: 2, picks: [1, 0, -1] }, wrap: '보잉은' })
-  writeStudy('etch', { topic: 'tune', at: { way: 9, tune: 3 }, done: ['way'], pages: {} })
+  writeStudy('etch', { topic: 'tune', at: { way: 9, tune: 3 }, done: ['way'], pages: {}, first: {}, again: [] })
   assert.deepEqual(progressOf('etch', 7), { done: 1, total: 7, unit: '주제', state: 'on', now: '맞추고 재기' })
   /* 일곱 주제로 공부하던 기록도 이어져요 */
   store.set('semilab.study.etch', JSON.stringify({ topic: 'flaw', at: { gear: 2, flaw: 7, link: 3 }, done: ['gear', 'material', 'condition', 'measure'], pages: { case2: { step: 1, picks: [2, -1, -1] } } }))
-  assert.deepEqual(readStudy('etch'), { topic: 'solve', at: { flaw: 5, solve: 0, link: 2 }, done: ['way', 'tune'], pages: { case2: { step: 1, picks: [2, -1, -1] } } })
+  assert.deepEqual(readStudy('etch'), { topic: 'solve', at: { flaw: 5, solve: 1, link: 2 }, done: ['way', 'tune'], pages: { case2: { step: 1, picks: [2, -1, -1] } }, first: {}, again: [] })
+  /* 풀이 예시가 없던 때의 기록은 원인 찾기만 한 칸 뒤로 가요. 처음이던 사람은 예시부터 봐요 */
+  for (const [was, now] of [[0, 0], [1, 2], [3, 4], [4, 5]]) {
+    store.set('semilab.study.etch', JSON.stringify({ v: 2, topic: 'solve', at: { way: 3, solve: was }, done: ['way'], pages: { wrap: '보잉은' } }))
+    assert.deepEqual(readStudy('etch'), { topic: 'solve', at: { way: 3, solve: now }, done: ['way'], pages: { wrap: '보잉은' }, first: {}, again: [] })
+    /* 한 번 옮긴 기록은 다시 옮기지 않아요 */
+    writeStudy('etch', readStudy('etch'))
+    assert.equal(readStudy('etch').at.solve, now)
+  }
   store.set('semilab.glb.litho.step', JSON.stringify({ t: 'fab', i: 1, m: 3, n: 5, name: '노광' }))
   assert.deepEqual(progressOf('litho', 5), { done: 4, total: 5, unit: '단계', state: 'on', now: '노광' })
   store.set('semilab.study.etch', '{망가진 기록')
@@ -515,4 +523,54 @@ test('OES: 접촉 구멍을 뚫는 글은 빛 신호만으로 단정하지 않�
   }
   assert.match(fields.stop.text, /신호가 약하면 정한 시간/)
   assert.match(checksOf.tune[0].options[checksOf.tune[0].answer][0], /정한 시간/)
+})
+
+/* ── 끝낸 것과 아는 것 ── */
+test('첫 답: 처음 고른 답만 남고, 틀린 문제와 건너뛴 문제만 다시 볼 문제가 돼요', () => {
+  const none: Study = { at: {}, done: [], pages: {}, first: {}, again: [] }
+  let s = answerFirst(none, 'solve/case2.0', 1, false)
+  s = answerFirst(s, 'solve/case2.0', 2, true)
+  assert.deepEqual([s.first, s.again], [{ 'solve/case2.0': 1 }, ['solve/case2.0']])
+  s = answerFirst(s, 'solve/case2.1', 0, true)
+  s = skip(s, 'solve/case2.1')
+  assert.deepEqual(s.again, ['solve/case2.0'], '이미 답한 문제는 건너뛴 것이 아니에요')
+  s = skip(skip(s, 'way/which'), 'way/which')
+  assert.deepEqual([againIn(s, 'way'), againIn(s, 'solve')], [['way/which'], ['solve/case2.0']])
+  /* 건너뛴 문제를 나중에 처음 맞히면 빠져요 */
+  assert.deepEqual(againIn(answerFirst(s, 'way/which', 1, true), 'way'), [])
+  /* 다시 풀어서 맞혀도 첫 답은 그대로예요 */
+  const z = settle(s, 'solve/case2.0')
+  assert.equal(z.first['solve/case2.0'], 1)
+  assert.deepEqual(againIn(z, 'solve'), [])
+  /* 저장했다가 읽어도 같고, 망가진 값은 버려요 */
+  const store = new Map<string, string>()
+  ;(globalThis as { localStorage?: unknown }).localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) }
+  writeStudy('etch', s)
+  assert.deepEqual([readStudy('etch').first, readStudy('etch').again], [s.first, s.again])
+  store.set('semilab.study.etch', JSON.stringify({ v: 3, at: {}, done: [], pages: {}, first: { a: 'x', b: 1 }, again: [1, 'b', 'b'] }))
+  assert.deepEqual([readStudy('etch').first, readStudy('etch').again], [{ b: 1 }, ['b']])
+})
+test('다시 풀기: 보기가 빠짐없이 섞이고, 원래 순서 그대로는 나오지 않아요', () => {
+  for (const n of [2, 3]) for (let i = 0; i < 200; i++) {
+    const a = shuffle(n)
+    assert.deepEqual([...a].sort(), Array.from({ length: n }, (_, x) => x))
+    assert.ok(a.some((x, k) => x !== k))
+  }
+  assert.equal(new Set(Array.from({ length: 300 }, () => shuffle(3).join())).size, 5)
+})
+test('첫 답 기록은 서버로 보내는 방문 기록에 들어가지 않아요', () => {
+  assert.ok(!/semilab\.study|readStudy|studyTopics|againIn/.test(readFileSync('src/visitLog.ts', 'utf8')))
+  for (const f of ['Study.tsx', 'progress.ts']) assert.ok(!/fetch\(|supabase|sendBeacon|XMLHttpRequest/i.test(readFileSync('src/fabscope/study/' + f, 'utf8')), f)
+})
+test('풀이 예시: 숫자가 그림과 같고, 뒤에 나오는 문제의 답이 드러나지 않아요', () => {
+  const c = at(example.knobs), text = JSON.stringify([example.ask, example.body, example.steps])
+  assert.deepEqual(c.flaws, ['under'])
+  assert.equal(c.nm.top, film.hole)
+  for (const v of [`${amount('s', -2).toLocaleString('en-US')} W`, `${amount('s', 0).toLocaleString('en-US')} W`, `${c.nm.sec}초`]) assert.ok(text.includes(v), v)
+  assert.deepEqual(example.steps.map((x) => x[0]), ['증상', '볼 기록', '원인', '바꿀 조건'])
+  assert.ok(!/바이어스|산소|압력|감광막|보호막|포커스|노광/.test(text))
+  for (const a of cases) {
+    assert.notDeepEqual(a.knobs, example.knobs)
+    for (const q of a.asks) assert.ok(!text.includes(q.options[q.answer][0]), q.options[q.answer][0])
+  }
 })

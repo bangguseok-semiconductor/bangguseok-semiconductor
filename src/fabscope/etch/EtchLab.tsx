@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react'
 import { amount, base, dial, etch, film as wafer, filmOf, num, gas0, glow, moves, results, trench, windowOf, type Flaw, type Gas, type Knob, type Knobs } from './model.ts'
 import type { EtchFig } from './quiz.ts'
-import { cases, checks, flaws, knobs, units, oxygen, undercut, sample, sources, steps, tools, whyMeasure, wrap, type Card, type Cause, type Chain, type Fact, type Fixed, type Tool } from './course.ts'
+import { cases, checks, example, flaws, knobs, units, oxygen, undercut, sample, sources, steps, tools, whyMeasure, wrap, type Card, type Cause, type Chain, type Fact, type Fixed, type Tool } from './course.ts'
 /* 식각 주제별 학습에서 쓰는 화면 조각들. 어떤 순서로 나오는지는 topics.tsx가 정하고, 다음·이전 단추는 바깥 틀(study)이 그려요 */
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 const full = (k: Partial<Knobs>): Knobs => ({ ...base, ...k })
@@ -379,7 +379,7 @@ export function Board({ k, set, open, show, locked = false, only, bands = false,
 }
 const knobName = (id: Knob) => knobs.find((x) => x.id === id)!.name
 /* 합격 기준 네 가지와 속도·선택비. 숫자는 크게, 말은 작게. 기준에서 달라진 숫자만 진하게 적어요 */
-function Checks({ c, hint = false, all = false, teach = [] }: { c: Cut; hint?: boolean; all?: boolean; teach?: string[] }) {
+export function Checks({ c, hint = false, all = false, teach = [] }: { c: Cut; hint?: boolean; all?: boolean; teach?: string[] }) {
   const [unit, ask] = useState(''),
     zero = etch(base).nm,
     n = c.nm
@@ -527,7 +527,7 @@ const FlawLine = ({ list }: { list: Flaw[] }) => (
   </p>
 )
 /* 조건 */
-export function Tune({ at, done, pass, again }: { at: number; done: boolean; pass: () => void; again: () => void }) {
+export function Tune({ at, done, pass, again, answer }: { at: number; done: boolean; pass: () => void; again: () => void; answer?: (i: number) => void }) {
   const s = steps[at]
   const first = full(s.kind === 'find' ? s.start : {})
   const [k, set] = useState<Knobs>(first),
@@ -622,7 +622,13 @@ export function Tune({ at, done, pass, again }: { at: number; done: boolean; pas
           <div className="etOptions">
             {s.options.map(([t, why], i) => (
               <React.Fragment key={t}>
-                <button aria-pressed={pick === i} onClick={() => choose(i)}>
+                <button
+                  aria-pressed={pick === i}
+                  onClick={() => {
+                    choose(i)
+                    answer?.(i)
+                  }}
+                >
                   {t}
                 </button>
                 {pick === i && (
@@ -835,7 +841,7 @@ export function ReadOes() {
   )
 }
 /* 장비 기록. 무엇이 다른지는 학생이 기준과 견주어 찾아요. 달라진 값을 미리 굵게 하지 않아요 */
-const Record = ({ k, aside }: { k: Knobs; aside?: string }) => (
+const Record = ({ k, aside, off }: { k: Knobs; aside?: string; /** 풀이 예시에서만 달라진 조건을 굵게 */ off?: Knob }) => (
   <table className="etRecord" aria-label="장비 기록">
     <thead>
       <tr>
@@ -846,7 +852,7 @@ const Record = ({ k, aside }: { k: Knobs; aside?: string }) => (
     </thead>
     <tbody>
       {(['p', 's', 'b', 'o', 't'] as Knob[]).map((id) => (
-        <tr key={id}>
+        <tr key={id} data-off={off === id || undefined}>
           <th scope="row">{id === 't' ? '식각 시간' : knobName(id)}</th>
           <td>{told(id, k[id])}</td>
           <td>{told(id, 0)}</td>
@@ -866,9 +872,32 @@ const reading = (of: 'depth' | 'small' | 'mask', k: Knobs, fine?: number) => {
   const now = etch(k, fine).nm
   return of === 'mask' ? `남은 감광막 ${num(now.mask)} nm · 기준 ${num(etch(base).nm.mask)} nm` : `${of === 'small' ? '작은' : '큰'} 구멍의 깊이 ${num(of === 'small' ? now.small : now.big)} nm · 목표 ${num(wafer.oxide)} nm`
 }
+/* 풀이 예시: 엔지니어가 좁혀 가는 차례를 한 장면에 보여 줘요 */
+export function Example() {
+  const k = full(example.knobs)
+  return (
+    <div className="etGrid" ref={useTop<HTMLDivElement>()}>
+      <div className="etLeft">
+        <Figure tag={toolName('sem').name} sub={toolName('sem').full} note={reading('depth', k)}>
+          <View tool="sem" k={k} />
+        </Figure>
+        <div className="etLogs">
+          <h4>장비 기록</h4>
+          <Record k={k} off={example.off} />
+        </div>
+      </div>
+      <div className="etRight">
+        <small>풀이 예시</small>
+        <h3>{example.ask}</h3>
+        <p>{example.body}</p>
+        <Facts list={example.steps} />
+      </div>
+    </div>
+  )
+}
 /* 단면과 장비 기록으로 원인 찾기 */
 export type Mark = { step: number; picks: number[] }
-export function Solve({ n, mark, pick }: { n: number; mark: Mark; pick: (o: number) => void }) {
+export function Solve({ n, mark, pick, order = [0, 1, 2] }: { n: number; mark: Mark; pick: (o: number) => void; /** 다시 풀 때 섞은 보기 순서 */ order?: number[] }) {
   const c = cases[n],
     over = mark.step >= c.asks.length,
     ask = c.asks[Math.min(mark.step, 2)],
@@ -934,7 +963,7 @@ export function Solve({ n, mark, pick }: { n: number; mark: Mark; pick: (o: numb
             {mark.step === 0 && <p>{c.symptom}</p>}
             <h4>{ask.q}</h4>
             <div className="etOptions">
-              {ask.options.map(([t, why], i) => (
+              {order.map((i) => [...ask.options[i], i] as const).map(([t, why, i]) => (
                 <React.Fragment key={mark.step + t}>
                   <button aria-pressed={picked === i} data-right={(right && picked === i) || undefined} disabled={right && picked !== i} onClick={() => pick(i)}>
                     {t}

@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
-import { CdSem, Figure, Oes, Section, useTop, type Mark } from './EtchLab.tsx'
-import { base } from './model.ts'
+import { CdSem, Checks, Figure, Oes, Section, useTop, type Mark } from './EtchLab.tsx'
+import { steps } from './course.ts'
+import { base, etch } from './model.ts'
 import { chambers, day, dies, makeSet, out, outPre, shownLots, signed, spec, type Chamber, type Die, type Lot, type Set3 } from './data.ts'
 import { wide, width } from './link.ts'
 import { chartTip, dataCases, order, shapes, sheets, trends, type Check, type Sheet } from './inspect.ts'
@@ -216,7 +217,7 @@ export function Glow({ weak, label }: { weak: boolean; label: string }) {
   )
 }
 /** 주제 끝의 확인 문제 하나 */
-export function Quick({ of, n, count, pick, set }: { of: Check; n: number; count: number; pick: number; set: (i: number) => void }) {
+export function Quick({ of, n, count, pick, set, order }: { of: Check; n: number; count: number; pick: number; set: (i: number) => void; order?: number[] }) {
   const right = pick === of.answer
   return (
     <div className="etGrid" data-one={of.fig ? undefined : ''} ref={useTop<HTMLDivElement>()}>
@@ -237,18 +238,18 @@ export function Quick({ of, n, count, pick, set }: { of: Check; n: number; count
       )}
       <div className="etRight">
         <small>
-          확인 문제 {n + 1} / {count}
+          확인 문제{count > 1 && ` ${n + 1} / ${count}`}
         </small>
         <h3>{of.q}</h3>
-        <Choices options={of.options} pick={pick} right={right} set={set} />
+        <Choices options={of.options} pick={pick} right={right} set={set} order={order} />
       </div>
     </div>
   )
 }
 /* 보기. 맞힌 뒤에는 다른 보기가 왜 아닌지도 함께 보여요 */
-const Choices = ({ options, pick, right, set }: { options: [string, string][]; pick: number; right: boolean; set: (i: number) => void }) => (
+const Choices = ({ options, pick, right, set, order }: { options: [string, string][]; pick: number; right: boolean; set: (i: number) => void; /** 다시 풀 때 섞은 보기 순서 */ order?: number[] }) => (
   <div className="etOptions">
-    {options.map(([t, why], i) => (
+    {(order ?? options.map((_, i) => i)).map((i) => [...options[i], i] as const).map(([t, why, i]) => (
       <React.Fragment key={t}>
         <button aria-pressed={pick === i} data-right={(right && pick === i) || undefined} disabled={right && pick !== i} onClick={() => set(i)}>
           {t}
@@ -264,10 +265,47 @@ const Choices = ({ options, pick, right, set }: { options: [string, string][]; p
     ))}
   </div>
 )
+/** 합격 조건 찾기의 원인 고르기만 다시 풀 때 */
+export function FindAgain({ at, pick, set, order }: { at: number; pick: number; set: (i: number) => void; order: number[] }) {
+  const s = steps[at]
+  if (s.kind !== 'find') return null
+  const k = { ...base, ...s.start },
+    c = etch(k)
+  return (
+    <div className="etGrid" data-find ref={useTop<HTMLDivElement>()}>
+      <div className="etLeft">
+        <Figure tag="산화막 식각 단면" sub="점선은 합격한 모양">
+          <Section k={k} ghost mark={c.flaws} />
+        </Figure>
+        <Checks c={c} />
+      </div>
+      <div className="etRight">
+        <small>합격 조건 찾기</small>
+        <h3>{s.ask}</h3>
+        <Choices options={s.options} pick={pick} right={pick === s.answer} set={set} order={order} />
+      </div>
+    </div>
+  )
+}
+/** 데이터 문제 하나만 다시 풀 때. 데이터는 네 가지 모두 열어 볼 수 있어요 */
+export function DataAgain({ n, step, pick, set, order }: { n: 0 | 1 | 2; step: 1 | 2; pick: number; set: (i: number) => void; order: number[] }) {
+  const [at, show] = useState<Sheet>('map')
+  return (
+    <DataSolve
+      n={n}
+      order={order}
+      mark={{ step, picks: step === 1 ? [pick, -1] : [-1, pick], open: [], at }}
+      save={(m) => {
+        if (m.at && m.at !== at) show(m.at)
+        else if (m.picks[step - 1] !== pick) set(m.picks[step - 1])
+      }}
+    />
+  )
+}
 /** 데이터로 원인 찾기. picks는 [어디부터 볼지, 먼저 할 일], open은 열어 본 데이터를 연 차례대로 */
 export type DataMark = Mark & { open: Sheet[]; at?: Sheet }
 export const dataStart: DataMark = { step: 0, picks: [-1, -1], open: [] }
-export function DataSolve({ n, mark, save }: { n: 0 | 1 | 2; mark: DataMark; save: (m: DataMark) => void }) {
+export function DataSolve({ n, mark, save, order }: { n: 0 | 1 | 2; mark: DataMark; save: (m: DataMark) => void; order?: number[] }) {
   const c = dataCases[n],
     set = React.useMemo(() => makeSet(n), [n]),
     now = mark.at ?? null,
@@ -297,7 +335,7 @@ export function DataSolve({ n, mark, save }: { n: 0 | 1 | 2; mark: DataMark; sav
       </div>
       <div className="etRight">
         <small>
-          데이터로 원인 찾기 {n + 1} / {dataCases.length} · {['데이터 보기', '어디부터', '할 일', '정리'][mark.step]}
+          데이터로 원인 찾기 · {['데이터 보기', '어디부터', '할 일', '정리'][mark.step]}
         </small>
         <h3>{c.title}</h3>
         {mark.step === 0 && (
@@ -312,7 +350,7 @@ export function DataSolve({ n, mark, save }: { n: 0 | 1 | 2; mark: DataMark; sav
         {ask && (
           <>
             <h4>{mark.step === 1 ? '어디부터 확인할까요?' : '무엇을 먼저 할까요?'}</h4>
-            <Choices options={ask.options} pick={pick} right={pick === ask.answer} set={(i) => save({ ...mark, picks: mark.picks.map((x, j) => (j === mark.step - 1 ? i : x)) })} />
+            <Choices options={ask.options} pick={pick} right={pick === ask.answer} order={order} set={(i) => save({ ...mark, picks: mark.picks.map((x, j) => (j === mark.step - 1 ? i : x)) })} />
           </>
         )}
         {mark.step === 3 && (

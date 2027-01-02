@@ -3,13 +3,13 @@ import { Icon } from './Icon'
 import type { NavLesson } from './lessonNav'
 import { fabLessons, fabLessonIds, type FabLessonId } from './fabscope/fabLessons'
 import { readStep, stepsOf } from './fabscope/steps'
-import { readStudy, studyTopics } from './fabscope/study/progress'
+import { againIn, readStudy, studyTopics } from './fabscope/study/progress'
 import { Meter, StudyRoom } from './StudyRoom'
 /* 공정 안에서 무엇을 공부할지 고르는 화면. 고르면 공부 화면이 따로 열리고, 나오면 여기로 돌아와요.
    주제로 나눈 공정(식각)은 주제를, 아직인 공정은 장비 안의 단계를 보여 줘요 */
 const load = () => import('./fabscope/FabLesson'),
   FabLesson = lazy(() => load().then((m) => ({ default: m.FabLesson })))
-type Row = { id: string; name: string; line?: string; min?: number; done: boolean; at?: string }
+type Row = { id: string; name: string; line?: string; min?: number; done: boolean; at?: string; again?: number }
 export type Open = { topic: string } | { step: number }
 export function StudyProcess({ id, menu, profile, onBack, onWorkspace, onQuiz, onSwitch, onLine }: { id: FabLessonId; menu: ReactNode; profile: ReactNode; onBack: () => void; onWorkspace: () => void; onQuiz: () => void; onSwitch: (id: NavLesson) => void; onLine: () => void }) {
   const [open, setOpen] = useState<Open | null>(null)
@@ -30,7 +30,7 @@ export function StudyProcess({ id, menu, profile, onBack, onWorkspace, onQuiz, o
   let rows: Row[], next: number, going: boolean
   if (topics) {
     const s = readStudy(id)
-    rows = topics.map((t) => ({ ...t, done: s.done.includes(t.id), at: !s.done.includes(t.id) && s.at[t.id] ? '학습 중' : undefined }))
+    rows = topics.map((t) => ({ ...t, done: s.done.includes(t.id), again: againIn(s, t.id).length, at: !s.done.includes(t.id) && s.at[t.id] ? '학습 중' : undefined }))
     const last = rows.findIndex((r) => r.id === s.topic && !r.done)
     next = last >= 0 ? last : rows.findIndex((r) => !r.done)
     going = !!s.topic
@@ -64,7 +64,7 @@ export function StudyProcess({ id, menu, profile, onBack, onWorkspace, onQuiz, o
                 제{fabLessonIds.indexOf(id) + 1}공정 · {def.name}
               </h1>
               <p>{def.sub}</p>
-              <Meter done={done} total={rows.length} text={done ? `${rows.length}개 ${unit} 중 ${done}개 완료` : `${unit} ${rows.length}개`} />
+              <Meter done={done} total={rows.length} text={done ? `${rows.length}개 ${unit} 중 ${done}개 ${topics ? '끝냄' : '완료'}` : `${unit} ${rows.length}개`} />
             </div>
           </div>
           <button type="button" className="catalog-cta is-primary" onClick={() => go(to)}>
@@ -92,11 +92,15 @@ export function StudyProcess({ id, menu, profile, onBack, onWorkspace, onQuiz, o
                   <span>
                     <b>{r.name}</b>
                     {r.line && <small>{r.line}</small>}
+                    {/* 휴대폰에서는 자리가 좁아 소개 대신 이 글을 보여 줘요 */}
+                    {r.done && !!r.again && <small data-again>다시 볼 문제 {r.again}개</small>}
                   </span>
-                  {r.done ? (
+                  {r.done && r.again ? (
+                    <em data-done data-again>다시 볼 문제 {r.again}개</em>
+                  ) : r.done ? (
                     <em data-done>
                       <Icon name="check-lg" size={16} />
-                      {topics ? '완료' : <span className="sr-only">봤어요</span>}
+                      {topics ? '끝냄' : <span className="sr-only">봤어요</span>}
                     </em>
                   ) : (
                     <em>{r.at ?? (r.min ? `약 ${r.min}분` : '')}</em>
