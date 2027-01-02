@@ -325,3 +325,9 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+------------------------------------------------------------
+room-light.webp (실내 조명 반사용 이미지)
+Poly Haven (https://polyhaven.com) HDRI, distributed as "workshop.exr" in @pmndrs/assets 1.7.0
+(https://github.com/pmndrs/assets). License: CC0 1.0 Universal (public domain dedication).
+Changes: desaturated, tone range limited, converted to WebP.
