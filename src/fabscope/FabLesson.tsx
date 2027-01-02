@@ -108,7 +108,7 @@ function StepRoom({id,onExit,onMission,onSwitch,onLine,profile,start,topics}:Pro
       <h2 ref={heading} tabIndex={-1}>{cur.title}</h2><p>{cur.body}</p>
       {cur.key&&<p className="glb-key"><b>핵심</b>{cur.key}</p>}
       {topics&&step===steps.length-1&&<button type="button" className="fab-to-lab" onClick={onExit}>주제 고르러 가기</button>}
-      <dl className="glb-terms">{def.terms.map(([t,d])=><div key={t}><dt>{t}</dt><dd>{d}</dd></div>)}</dl>
+      <dl className="glb-terms">{(cur.terms??def.terms).map(([t,d])=><div key={t}><dt>{t}</dt><dd>{d}</dd></div>)}</dl>
      </article>
     </>:<div className="fab-signals" role="tabpanel">
      <p className="glb-note">{showing?`${def.tool}의 모의 신호예요. 항목을 누르면 그래프가 바뀌어요.`:`지금은 ${cur.title} 장면이에요. 아래 신호는 ${def.tool}가 움직일 때 바뀌어요.`}</p>
@@ -117,12 +117,7 @@ function StepRoom({id,onExit,onMission,onSwitch,onLine,profile,start,topics}:Pro
       <svg viewBox="0 0 300 74" preserveAspectRatio="none" role="img" aria-label={`${which.name} 변화 그래프`}><path d={curve} className="is-ghost"/><clipPath id="fab-now"><rect width={cx} height="74"/></clipPath><path d={curve} className="is-now" clipPath="url(#fab-now)"/><path d={`M${cx} 0V74`} className="is-cursor"/></svg></figure>
     </div>}
     <button type="button" className="btn btn--secondary fab-line-link" onClick={onLine}><Icon name="compass" className="lead"/>8대 공정 라인에서 보기</button>
-    <details className="glb-about"><summary>이 학습에 대해</summary>
-     <p>{def.intro}</p><ul>{def.goals.map(g=><li key={g}>{g}</li>)}</ul>
-     <p className="glb-note">움직임, 시간, 신호는 이해를 돕기 위한 모의 값이에요. 실제 장비 운전이나 공정 설정에는 쓸 수 없어요.</p>
-     <p className="glb-note"><b>참고한 공개 자료의 조건</b><br/>{p.evidence}<br/>{p.caveat}</p>
-     <ul className="glb-refs"><li><a href={p.url} target="_blank" rel="noreferrer">{p.source}<Icon name="box-arrow-up-right" className="trail"/></a></li></ul>
-    </details>
+    <p className="glb-note fab-source">시간과 신호는 모의 값이에요. <a href={p.url} target="_blank" rel="noreferrer">참고 자료<Icon name="box-arrow-up-right" className="trail"/></a></p>
     <LessonCompanies id={id}/>
    </section>
    <Notes id={id} name={def.name} profile={profile} onQuiz={onMission}/>

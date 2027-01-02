@@ -145,3 +145,7 @@
 .etTip [role=tooltip]{position:absolute;z-index:5;bottom:calc(100% + 8px);left:-24px;width:240px;padding:8px 12px;border-radius:8px;background:#161a1f;color:#fff;font:400 13px/20px var(--font-sans);word-break:keep-all;visibility:hidden;opacity:0;transition:opacity .12s;pointer-events:none}.etTip:hover [role=tooltip],.etTip:focus-within [role=tooltip]{visibility:visible;opacity:1}
 .etLab .etTrack>.etGoal{top:4px;width:28px;height:28px;margin-left:-14px;box-sizing:border-box;border:3px solid var(--orange-500);border-radius:50%;background:none}
 .etLab .etGoalNote{display:flex;align-items:center;gap:8px;margin-top:12px;color:var(--c-ink-2);font-size:13px;line-height:20px}.etLab .etGoalNote i{flex:none;box-sizing:border-box;width:16px;height:16px;margin:0;border:2.5px solid var(--orange-500);border-radius:50%;background:none}
+
+/* 어두운 모드: 회색 단계를 뒤집으면 나머지 색이 따라와요. 라인(섀도 루트)에는 닿지 않아요 */
+:root[data-dark] :is(.fab-lab,.etLab){color-scheme:dark;--gray-0:#181c21;--gray-50:#21252b;--gray-100:#2d323a;--gray-200:#353b44;--gray-300:#4e555e;--gray-400:#666d76;--gray-500:#8c929b;--gray-600:#aab0b7;--gray-700:#cfd3d8;--gray-925:#eceef0;--orange-50:#3a2615;--c-accent-strong:var(--orange-500);--et-card:#181c21;--et-bg:#1b2026;--et-edge:#e3e6e9;--et-text:#aab0b7}
+:root[data-dark] .fab-lab .etLab .etOrder span,:root[data-dark] .etLab{--c-accent-strong:var(--orange-500)}

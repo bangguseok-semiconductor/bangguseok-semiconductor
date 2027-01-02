@@ -63,7 +63,7 @@ export const looks = {
   sem: { bg: '#15181c', si: '#5a6068', ox: '#383d44', mask: '#7a8089', edge: '#eef1f4', text: '#ffffffb8' },
 }
 /* 재료 질감: 앞면은 위에서 빛을 받고, 구멍 안쪽은 둥근 뒷벽이 보여요 */
-const Skin = ({ id }: { id: string }) => {
+export const Skin = ({ id }: { id: string }) => {
   const g = (n: string, c: string[], flat = false) => (
     <linearGradient id={id + n} x2={flat ? '1' : '0'} y2={flat ? '0' : '1'}>
       {c.map((x, i) => <stop key={i} offset={i / (c.length - 1)} stopColor={x} />)}

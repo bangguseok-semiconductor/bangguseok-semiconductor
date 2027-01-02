@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Facts, Figure, looks, useEased, useTop } from './EtchLab.tsx'
+import { Facts, Figure, looks, Skin, useEased, useTop } from './EtchLab.tsx'
 import { scenes, shapeOf, width, type Scene, type Stage } from './link.ts'
 /* 앞뒤 공정의 단면 그림. 포토부터 금속 배선까지 같은 구멍 두 개가 이어서 바뀌어요 */
 const TOP = 132,
@@ -11,7 +11,7 @@ const TOP = 132,
 /* 벽과 바닥에 붙은 찌꺼기. [벽(-1, 1) 또는 바닥(0), 자리, 크기] */
 const bits = ([-1, 1] as const).flatMap((e) => [0.1, 0.22, 0.36, 0.48, 0.63, 0.76, 0.9].map((v, i) => [e, v + 0.02 * e * (i % 2), 4 + ((i * 5 + (e > 0 ? 3 : 0)) % 4)] as const)),
   floor = [-0.82, -0.56, -0.3, -0.06, 0.2, 0.44, 0.7, 0.9].map((v, i) => [v, 5 + ((i * 3) % 4)] as const)
-function FlowCut({ stage, label }: { stage: Stage; label: string }) {
+export function FlowCut({ stage, label }: { stage: Stage; label: string }) {
   const v = useEased(shapeOf[stage]),
     low = TOP + DEEP * v.deep,
     h = v.half,
@@ -20,17 +20,18 @@ function FlowCut({ stage, label }: { stage: Stage; label: string }) {
   return (
     <svg className="etSvg" viewBox="0 0 600 352" role="img" aria-label={label}>
       <rect width="600" height="352" fill={p.bg} />
-      <rect y={TOP + DEEP} width="600" height={352 - TOP - DEEP} fill={p.si} />
+      <Skin id="lks" />
+      <rect y={TOP + DEEP} width="600" height={352 - TOP - DEEP} fill="url(#lkssi)" />
       {/* 구멍 아래의 아래쪽 회로 */}
       {XS.map((x) => (
         <path key={x} d={`M${x - 78},${TOP + DEEP}H${x + 78}Q${x + 74},${TOP + DEEP + 30} ${x + 50},${TOP + DEEP + 30}H${x - 50}Q${x - 74},${TOP + DEEP + 30} ${x - 78},${TOP + DEEP}Z`} fill="#98a3af" />
       ))}
-      <rect y={TOP} width="600" height={DEEP} fill={p.ox} />
-      {v.mask > 0.5 && [[0, XS[0] - h], [XS[0] + h, XS[1] - h], [XS[1] + h, 600]].map(([a, b]) => <rect key={a} x={a} y={TOP - v.mask} width={Math.max(0, b - a)} height={v.mask} fill={p.mask} />)}
+      <rect y={TOP} width="600" height={DEEP} fill="url(#lksox)" />
+      {v.mask > 0.5 && [[0, XS[0] - h], [XS[0] + h, XS[1] - h], [XS[1] + h, 600]].map(([a, b]) => <rect key={a} x={a} y={TOP - v.mask} width={Math.max(0, b - a)} height={v.mask} fill="url(#lkspr)" />)}
       {v.deep > 0.01 &&
         XS.map((x, n) => (
           <g key={x}>
-            <path d={gap(x) + 'Z'} fill={p.bg} />
+            <path d={gap(x) + 'Z'} fill="url(#lksoxIn)" />
             {v.metal > 0.01 && (
               <clipPath id={`lk${n}`}>
                 <path d={gap(x) + 'Z'} />
@@ -53,8 +54,8 @@ function FlowCut({ stage, label }: { stage: Stage; label: string }) {
             {/* 벽 밖으로 나간 찌꺼기를 산화막으로 덮어요 */}
             {v.crumb > 0.01 && (
               <>
-                <rect x={x - h - 12} y={TOP} width="12" height={low - TOP} fill={p.ox} />
-                <rect x={x + h} y={TOP} width="12" height={low - TOP} fill={p.ox} />
+                <rect x={x - h - 12} y={TOP} width="12" height={low - TOP} fill="url(#lksox)" />
+                <rect x={x + h} y={TOP} width="12" height={low - TOP} fill="url(#lksox)" />
                 <rect x={x - h - 12} y={low} width={h * 2 + 24} height="14" fill="#98a3af" />
               </>
             )}

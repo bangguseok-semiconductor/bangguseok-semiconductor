@@ -83,9 +83,9 @@ export function StudyProcess({ id, menu, profile, onBack, onWorkspace, onQuiz, o
         </section>
         <section className="srList" aria-labelledby="sr-list">
           <h2 id="sr-list">{topics ? '어떤 주제부터 볼까요?' : '어떤 단계부터 볼까요?'}</h2>
-          <ol>
+          <ol data-cards={topics ? '' : undefined}>
             {rows.map((r, i) => (
-              <li key={r.id}>
+              <li key={r.id} data-next={(topics && going && i === to && next >= 0) || undefined}>
                 <button type="button" onClick={() => go(i)}>
                   <img src={`study/${id}-${r.id}.jpg`} alt="" width={96} height={60} />
                   <i>{i + 1}</i>

@@ -6,8 +6,8 @@ import { chambers, day, dies, makeSet, out, outPre, shownLots, signed, spec, typ
 import { wide, width } from './link.ts'
 import { chartTip, dataCases, order, shapes, sheets, trends, type Check, type Sheet } from './inspect.ts'
 /* 웨이퍼 지도 · 관리도 · 기록을 읽는 화면. 주황은 한계를 벗어난 것에만 써요 */
-const INK = '#4d545e',
-  SOFT = '#5b636e',
+const INK = 'var(--et-edge,#4d545e)',
+  SOFT = 'var(--et-text,#5b636e)',
   LINE = '#c9ced5',
   HOT = '#f2862b'
 export function WaferMap({ map, label, plain = false }: { map: Die[]; label: string; plain?: boolean }) {
@@ -29,7 +29,7 @@ export function Chart({ lots, only, label }: { lots: Lot[]; only?: Chamber; labe
     X = (d: number) => 132 + d * 34
   return (
     <svg className="etSvg" viewBox="0 0 600 352" role="img" aria-label={label}>
-      <rect width="600" height="352" fill="#fff" />
+      <rect width="600" height="352" fill="var(--et-bg,#fff)" />
       {rows.map((c, i) => {
         const top = only ? 48 : 16 + i * 104,
           Y = (v: number) => top + H - ((Math.max(140, Math.min(168, v)) - 140) / 28) * H,
@@ -45,7 +45,7 @@ export function Chart({ lots, only, label }: { lots: Lot[]; only?: Chamber; labe
             ))}
             <g fontSize="13" fill={SOFT} className="etAxis">
               {!only && (
-                <text x="8" y={Y(150) + 5} fill="#22272e" fontWeight="600">
+                <text x="8" y={Y(150) + 5} fill="var(--et-edge,#22272e)" fontWeight="600">
                   챔버 {c}
                 </text>
               )}
@@ -204,14 +204,14 @@ export function Glow({ weak, label, end }: { weak: boolean; label: string; /** �
     line = 'M' + Array.from({ length: 161 }, (_, i) => `${(56 + i * 3.25).toFixed(1)} ${Y(i / 160).toFixed(1)}`).join('L')
   return (
     <svg className="etSvg" viewBox="0 0 600 352" role="img" aria-label={label}>
-      <rect width="600" height="352" fill="#fff" />
+      <rect width="600" height="352" fill="var(--et-bg,#fff)" />
       <path d="M56 40V296H584" fill="none" stroke={LINE} strokeWidth="1.5" />
       {end && <path d="M410 64V296" stroke={SOFT} strokeWidth="1.25" strokeDasharray="6 4" />}
-      <path d={line} fill="none" stroke="#22272e" strokeWidth="3" strokeLinejoin="round" />
+      <path d={line} fill="none" stroke="var(--et-edge,#22272e)" strokeWidth="3" strokeLinejoin="round" />
       <g fontSize="16" fill={SOFT}>
         <text x="56" y="28">빛의 세기</text>
         <text x="584" y="324" textAnchor="end">시간</text>
-        {end && <text x="410" y="324" textAnchor="middle" fill="#22272e" fontWeight="600">다 깎인 때</text>}
+        {end && <text x="410" y="324" textAnchor="middle" fill="var(--et-edge,#22272e)" fontWeight="600">다 깎인 때</text>}
       </g>
     </svg>
   )
