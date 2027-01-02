@@ -1,6 +1,7 @@
 import { keyParts, learnWhat } from './partRole.ts'
 import { DutyIcon } from './Duty.tsx'
 import { ScreenSheet } from './ScreenSheet.tsx'
+import { PlayBar } from './PlayBar.tsx'
 import { fabHost, findDialog, realTarget } from './host.ts'
 import { SoundButton, useRoom, ohtSound, quiet } from './sound.tsx'
 import { optics, lighting } from './optical.ts'
@@ -64,9 +65,9 @@ const beatAt = (k: number, t: number, h: number) => {
   return t < REST - 0.3 ? 0 : h >= all || t > REST + 0.2 ? 4 : h < go ? 1 : h < go + work ? 2 : 3
 }
 /** 장면마다 얼마나 지났는지(0~1) */
-const beatPart = (k: number, t: number, h: number, i: number) => {
+const beatSpans = (k: number): [string, number][] => {
   const { go, work, back } = stay(k)
-  return i === 0 ? t / REST : i === 1 ? h / go : i === 2 ? (h - go) / work : i === 3 ? (h - go - work) / back : (t - REST) / (period - REST)
+  return [['통 내려놓기', REST], ['웨이퍼 꺼내기', go], [names[k], work], ['웨이퍼 다시 담기', back], ['다음 장비로 옮기기', period - REST]]
 }
 const story = (step: number, beat: number, part = -1): Say =>
   beat === 0
@@ -222,7 +223,7 @@ export function Walk({
     zoomed = useRef<Zoom | null>(null),
     soonZoom = useRef(0),
     sceneNow = useRef(scene),
-    gauge = useRef<HTMLDivElement>(null)
+    gauge = useRef<((k: number, u: number) => void) | null>(null)
   function chaseOn() {
     halt()
     if (access >= 0) reveal(-1)
@@ -253,6 +254,22 @@ export function Walk({
     if (!follow.current) return
     follow.current = null
     setFollowing(false)
+  }
+  /* 재생바에서 고른 순간으로 바로 가요 */
+  function seek(k: number, x: number) {
+    const fo = follow.current
+    if (!fo) return
+    k = (k + 8) % 8
+    const { all } = stay(k),
+      at = cap(x, 0, 1) * (period + all),
+      h = cap(at - REST, 0, all),
+      t = Math.min(period - 0.05, at < REST ? at : REST + Math.max(0, at - REST - all) + (h >= all ? 0.01 : 0))
+    tr.current = (k * period + t - time.current) % 112
+    fo.held = h
+    fo.bay = k
+    fo.t = 1
+    fo.last = time.current
+    fo.dx = fo.dy = 0
   }
   /* 끝내면 지금 보던 공정 장비 앞으로 돌아가요 */
   function leaveChase() {
@@ -631,9 +648,7 @@ export function Walk({
         soonZoom.current = step
         zoomed.current = look && look.open > 0 ? { k: step, s: look.s, open: calm() ? 1 : look.open } : null
         if (beat !== old.beat || step !== old.step || part !== old.part) setScene((sceneNow.current = { step, beat, part }))
-        gauge.current?.childNodes.forEach((n, i) =>
-          (n as HTMLElement).style.setProperty('--u', String(coming ? 0 : cap(beatPart(run.step, run.t, fo.held, i), 0, 1))),
-        )
+        gauge.current?.(step, coming ? 0 : (Math.min(run.t, REST) + Math.min(fo.held, stay(run.step).all) + Math.max(0, run.t - REST)) / (period + stay(run.step).all))
       }
       if (!fo && hatch.current) {
         hatch.current.cut += dt * 4.4
@@ -942,23 +957,8 @@ export function Walk({
               <h1>{story(scene.step, scene.beat, scene.part).title}</h1>
               <p>{story(scene.step, scene.beat, scene.part).body}</p>
             </div>
-            <div className="ov-gauge" ref={gauge} aria-hidden="true">
-              <i />
-              <i />
-              <i />
-              <i />
-              <i />
-            </div>
+            <PlayBar k={scene.step} sync={gauge} parts={beatSpans(scene.step)} paused={paused} toggle={() => pause(!paused)} seek={seek} speed={speed} changeSpeed={changeSpeed} leave={leaveChase} />
           </section>
-          <div className="ov-end">
-            <button className="ov-white" onClick={() => pause(!paused)}>
-              {paused ? <Play size={16} fill="currentColor" /> : <Pause size={16} fill="currentColor" />}
-              {paused ? '이어서 보기' : '잠깐 멈추기'}
-            </button>
-            <button className="ov-white" onClick={leaveChase}>
-              그만 보기
-            </button>
-          </div>
         </>
       ) : (
         <div className="ov-foot" data-short="">

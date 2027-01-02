@@ -1,6 +1,6 @@
 import { aux } from './line.ts'
 import React, { useState, useEffect, useRef } from 'react'
-import {
+import { ChevronDown,
   Activity,
   ArrowRight,
   BookOpen,
@@ -16,7 +16,7 @@ import {
   Wrench,
   X,
 } from 'lucide-react'
-import { tools, get, floors, steps, utilities } from './data.ts'
+import { tools, alias, get, families, floors, steps, utilities } from './data.ts'
 import { defaults, type View } from './mesh.ts'
 import { wafer, film, reading, detect, series, signals, faults, faultTool } from './sim.ts'
 import { Graph } from './FabApp.tsx'
@@ -167,7 +167,7 @@ export function Sheets(p: Props) {
               2층 클린룸의 1인칭에서 W A S D 또는 방향키로 이동하고 드래그로 주위를 봅니다. 숫자 1~8로 베이를
               선택하고 E로 장비 내부, O로 FOUP 반송을 관찰하세요. U자 배치는 8대 공정의 순서를 보여 주기 위한
               교육 동선입니다. 실제 제조 중에는 여러 공정이 반복되며 소재·패키징은 별도 구역으로도
-              구성했습니다. 투시는 주변 설비를 어둡게 하고 속 보기는 벽을 걷어 냅니다. 장비 배우기에서 속 보기나
+              구성했습니다. 공장 전체에서 투시는 주변 설비를 어둡게 하고, 속 보기는 벽을 걷어 냅니다. 장비 배우기에서 속 보기나
               분해를 선택하면 내부를 확인할 수 있습니다. 부품을 골라 분리하고 조립해 보세요.
             </p>
             <p>
@@ -655,20 +655,20 @@ function Data({ metric: i, monitor, tick, fault, stamp, open }: Props) {
 }
 function Catalog({ select, v }: Props) {
   const [text, search] = useState(''),
-    [floor, filter] = useState(-1),
     [focus, choose] = useState(v.id),
     [real, toggle] = useState(false)
-  const list = tools.filter(
-    (t) =>
-      (floor === -1 || t.floor === floor) &&
-      (t.id + t.name + t.desc + (steps[t.step]?.[0] || '')).toLowerCase().includes(text.trim().toLowerCase()),
-  )
-  const item = list.find((t) => t.id === focus) || list[0]
+  const word = text.trim().toLowerCase(),
+    hit = (t: (typeof tools)[number], group: string) => !word || (t.id + t.name + (alias[t.id] ?? '') + t.desc + group).toLowerCase().includes(word),
+    groups = families.map((f) => ({ ...f, list: f.list.map((g) => ({ ...g, items: g.ids.map(get).filter((t) => hit(t, g.name)) })).filter((g) => g.items.length) })).filter((f) => f.list.length),
+    shown = groups.flatMap((f) => f.list.flatMap((g) => g.items)),
+    item = shown.find((t) => t.id === focus) || shown[0],
+    home = item && families.flatMap((f) => f.list).find((g) => g.ids.includes(item.id))!
+  const [open, setOpen] = useState<string[]>(() => [families.flatMap((f) => f.list).find((g) => g.ids.includes(v.id))?.name ?? '웨이퍼 제조'])
   return (
     <div className="article">
       <div className="chips tabs">
         <button className={!real ? 'chosen' : ''} onClick={() => toggle(false)}>
-          가상 설비 {tools.length}종
+          설비 {tools.length}개
         </button>
         <button className={real ? 'chosen' : ''} onClick={() => toggle(true)}>
           제조사 공개 정보
@@ -697,33 +697,42 @@ function Catalog({ select, v }: Props) {
                 type="search"
                 value={text}
                 maxLength={48}
-                placeholder="설비명, 공정 또는 모델 검색"
+                placeholder="이름이나 공정으로 찾기"
                 onChange={(e) => search(e.target.value)}
               />
             </label>
-            <select aria-label="구역 필터" value={floor} onChange={(e) => filter(+e.target.value)}>
-              <option value="-1">모든 구역</option>
-              {floors.map((a, j) => (
-                <option value={j} key={j}>
-                  {a[0]}
-                </option>
-              ))}
-            </select>
           </div>
           {item ? (
             <div className="catalog">
               <div className="results">
-                {list.map((t) => (
-                  <button
-                    key={t.id}
-                    className={'choice ' + (item === t ? 'chosen' : '')}
-                    onClick={() => choose(t.id)}
-                  >
-                    <span>
-                      <b>{t.id}</b>
-                      <small>{t.name}</small>
-                    </span>
-                  </button>
+                {groups.map((f) => (
+                  <section key={f.part}>
+                    <h4>{f.part}</h4>
+                    {f.list.map((g) => {
+                      const on = !!word || open.includes(g.name)
+                      return (
+                        <div key={g.name} className="family" data-open={on || undefined}>
+                          <button className="familyHead" aria-expanded={on} onClick={() => setOpen(open.includes(g.name) ? open.filter((n) => n !== g.name) : [...open, g.name])}>
+                            <span>
+                              <b>{g.name}</b>
+                              <small>{g.text}</small>
+                            </span>
+                            <em>{g.items.length}</em>
+                            <ChevronDown size={18} />
+                          </button>
+                          {on && (
+                            <ul>
+                              {g.items.map((t) => (
+                                <li key={t.id}>
+                                  <button aria-pressed={item === t} onClick={() => choose(t.id)}>{t.name}</button>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </section>
                 ))}
               </div>
               <div key={item.id}>
@@ -731,8 +740,9 @@ function Catalog({ select, v }: Props) {
                   <Preview id={item.id} />
                 </div>
                 <h3>{item.name}</h3>
+                {alias[item.id] && <small>{alias[item.id]}</small>}
                 <small>
-                  {floors[item.floor][0]} · {item.id}
+                  {home.name} · {item.id}
                 </small>
                 <p>{aux(item.id) ? '상세 정보는 업데이트 예정입니다.' : item.desc}</p>
                 <div className="chips">
@@ -746,7 +756,7 @@ function Catalog({ select, v }: Props) {
               </div>
             </div>
           ) : (
-            <p>일치하는 설비가 없습니다. 다른 이름이나 구역을 선택하세요.</p>
+            <p>일치하는 설비가 없습니다. 다른 이름으로 찾아보세요.</p>
           )}
         </>
       )}

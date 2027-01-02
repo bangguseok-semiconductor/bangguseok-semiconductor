@@ -176,6 +176,39 @@ const init: View = {
   utility: -1,
 }
 const titles = ['겉모습', '1인칭', '투시', '속 보기', '분해']
+/* 확대 비율: 누르면 숫자를 바로 적을 수 있어요. 40~600%를 벗어나면 끝값으로 맞춰요 */
+function ZoomField({ zoom, set }: { zoom: number; set: (zoom: number) => void }) {
+  const [text, write] = state<string | null>(null),
+    done = () => {
+      const n = parseFloat((text ?? '').replace(/[^\d.]/g, ''))
+      if (Number.isFinite(n)) set(Math.min(600, Math.max(40, n)) / 100)
+      write(null)
+    }
+  return (
+    <input
+      className="zoomField"
+      inputMode="numeric"
+      aria-label="확대 비율"
+      data-tip="확대 비율"
+      value={text ?? Math.round(zoom * 100) + '%'}
+      onFocus={(e) => {
+        write(String(Math.round(zoom * 100)))
+        const el = e.currentTarget
+        requestAnimationFrame(() => el.select())
+      }}
+      onChange={(e) => write(e.target.value)}
+      onBlur={done}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') e.currentTarget.blur()
+        if (e.key === 'Escape') {
+          e.stopPropagation()
+          write(null)
+          requestAnimationFrame(() => document.activeElement instanceof HTMLElement && document.activeElement.blur())
+        }
+      }}
+    />
+  )
+}
 type AppProps = {
   start: 'line' | 'sim' | 'trouble' | 'analysis' | 'tools'
   onExit: () => void
@@ -187,6 +220,9 @@ export function App({ start, onExit, onDiagnosis }: AppProps) {
     [cam, setCam] = state(home()),
     [labels, setLabels] = state(true),
     [partNames, setPartNames] = state(false),
+    /* 분해해서 떼어 낸 부품 수. -1은 모두 떼어 낸 처음 모습 */
+    [loose, setLoose] = state(-1),
+    [goal, setGoal] = state(-1),
     [dock, setDock] = state<'' | 'fab' | 'view'>(''),
     [sheet, openSheet] = state({ line: 0, sim: 0, trouble: 0, analysis: 0, tools: 4 }[start]),
     /* 작업 태블릿: 이상 대응은 여기서, 데이터 분석은 사무실 모니터부터 */
@@ -221,7 +257,33 @@ export function App({ start, onExit, onDiagnosis }: AppProps) {
     }
   }
   const time = useRef(0),
-    model = useMemo(() => make(v), [v])
+    /* 멀리 떨어지는(바깥쪽) 부품부터 차례로 떼어요 */
+    takeOff = useMemo(() => (v.detail && v.exploded ? Object.entries(make({ ...v, apart: undefined, part: '', removed: [] }).dirs!) : []).filter(([, d]) => d > 0.05).sort((a, b) => b[1] - a[1]).map(([n]) => n), [v.id, v.detail, v.exploded]),
+    model = useMemo(() => {
+      if (!v.detail || !v.exploded || loose < 0) return make(v)
+      const apart = Object.fromEntries(takeOff.map((n, i) => { const u = Math.max(0, Math.min(1, loose - i)); return [n, u * u * (3 - 2 * u)] }))
+      return make({ ...v, apart })
+    }, [v, loose, takeOff])
+  useEffect(() => setGoal(-1), [v.id])
+  useEffect(() => {
+    if (goal < 0 || !v.exploded) return setLoose(-1)
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return setLoose(goal)
+    let id = 0,
+      prev = performance.now(),
+      at = Math.max(0, loose)
+    const run = (now: number) => {
+      const dt = Math.min(0.1, (now - prev) / 1000)
+      if (dt >= 0.03) {
+        prev = now
+        const rate = Math.max(2.2, Math.abs(goal - at) * 1.1) * dt
+        at = at < goal ? Math.min(goal, at + rate) : Math.max(goal, at - rate)
+        setLoose(at)
+      }
+      if (at !== goal) id = requestAnimationFrame(run)
+    }
+    id = requestAnimationFrame(run)
+    return () => cancelAnimationFrame(id)
+  }, [goal, v.exploded])
   const eq = get(v.id),
     bad = fault >= 0 && v.id === faultTool(fault),
     zone = floors[v.floor],
@@ -250,6 +312,10 @@ export function App({ start, onExit, onDiagnosis }: AppProps) {
       return
     }
     setCam({ ...home(), pitch: v.detail ? 0.37 : 0.61 })
+    if (i === 4) {
+      setLoose(0)
+      setGoal(99)
+    }
     patch({ play: false, cycle: undefined, cut: i === 3, xray: i === 2, exploded: i === 4 ? 1 : 0, part: '', removed: [] })
   }
   function training(f: number) {
@@ -362,6 +428,7 @@ export function App({ start, onExit, onDiagnosis }: AppProps) {
     },
     explode: () => {
       setCam({ ...home(), pitch: 0.4 })
+      setGoal(-1)
       patch({ play: false, cycle: undefined, cut: false, xray: false, exploded: 1, removed: [] })
     },
     part: (part) => patch({ part }),
@@ -515,7 +582,7 @@ export function App({ start, onExit, onDiagnosis }: AppProps) {
                 </div>
                 <div className="mode strip">
                   {titles.map((name, i) =>
-                    (i === 4 && !v.detail) || (i === 1 && (v.detail || v.floor !== 1)) ? null : (
+                    (i === 4 && !v.detail) || (i === 2 && v.detail) || (i === 1 && (v.detail || v.floor !== 1)) ? null : (
                       <button key={i} className={mode === i ? 'active' : ''} onClick={() => selectMode(i)}>
                         {React.createElement([Box, Footprints, Scan, Slice, Component][i], { size: 17 })}
                         {name}
@@ -533,7 +600,30 @@ export function App({ start, onExit, onDiagnosis }: AppProps) {
                       FOUP 반송
                     </button>
                   )}
+                  {v.detail && (
+                    <button className="nameSwitch" role="switch" aria-checked={partNames} onClick={() => setPartNames(!partNames)}>
+                      부품 이름
+                      <span className={'switch ' + (partNames ? 'on' : '')} />
+                    </button>
+                  )}
                 </div>
+                {v.detail && mode === 4 && takeOff.length > 0 && (() => {
+                  const all = takeOff.length,
+                    n = goal < 0 ? all : Math.min(all, goal),
+                    to = (i: number) => {
+                      if (loose < 0) setLoose(all)
+                      setGoal(Math.max(0, Math.min(all, i)))
+                      if (v.part) patch({ part: '' })
+                    }
+                  return (
+                    <div className="takeOff" role="group" aria-label="분해와 조립">
+                      <button disabled={n === 0} onClick={() => to(n - 1)}>끼우기</button>
+                      <span aria-live="polite"><b>{n ? takeOff[n - 1] : '모두 조립했어요'}</b><small>{n} / {all}</small></span>
+                      <button disabled={n === all} onClick={() => to(n + 1)}>떼어 내기</button>
+                      <button onClick={() => to(n === all ? 0 : all)}>{n === all ? '모두 조립' : '모두 분해'}</button>
+                    </div>
+                  )
+                })()}
                 {/* FAB 구조 · 표시 설정은 작은 아이콘 두 개로 접어 두고, 누를 때만 펼쳐요 */}
                 {dock && <div className="dockShade" onClick={() => setDock('')} />}
                 <div className="dock">
@@ -545,14 +635,14 @@ export function App({ start, onExit, onDiagnosis }: AppProps) {
                   >
                     <Layers3 size={18} />
                   </button>
-                  <button
+                  {!v.detail && <button
                     title="표시 설정"
                     aria-label="표시 설정"
                     aria-expanded={dock === 'view'}
                     onClick={() => setDock(dock === 'view' ? '' : 'view')}
                   >
                     <Settings2 size={18} />
-                  </button>
+                  </button>}
                   {dock === 'fab' && (
                     <div className="dockPop" role="menu" aria-label="FAB 구조">
                       {floors.slice(0, 5).map(([name, en], i) => (
@@ -584,18 +674,17 @@ export function App({ start, onExit, onDiagnosis }: AppProps) {
                   )}
                   {dock === 'view' && (
                     <div className="dockPop" role="group" aria-label="표시 설정">
-                      {(v.detail ? ['부품 이름'] : ['설비 라벨', 'OHT 경로', '유틸리티 배관'])
+                      {['설비 라벨', 'OHT 경로', '유틸리티 배관']
                         .filter((_, i) => i !== 1 || v.floor === 1)
                         .map((s) => {
-                          const on = { '부품 이름': partNames, '설비 라벨': labels, 'OHT 경로': v.oht, '유틸리티 배관': !!utility }[s]
+                          const on = { '설비 라벨': labels, 'OHT 경로': v.oht, '유틸리티 배관': !!utility }[s]
                           return (
                             <button
                               key={s}
                               role="switch"
                               aria-checked={!!on}
                               onClick={() => {
-                                if (s === '부품 이름') setPartNames(!partNames)
-                                else if (s === '설비 라벨') setLabels(!labels)
+                                if (s === '설비 라벨') setLabels(!labels)
                                 else if (s === 'OHT 경로') patch({ oht: !v.oht })
                                 else if (utility) patch({ utility: -1 })
                                 else {
@@ -742,22 +831,22 @@ export function App({ start, onExit, onDiagnosis }: AppProps) {
                   </div>
                 </aside>}
                 <div className="camera strip">
-                  <button title="기본 시점" onClick={() => setCam(home())}>
+                  <button aria-label="기본 시점" data-tip="기본 시점" onClick={() => setCam(home())}>
                     <Focus />
                   </button>
-                  <button title="90도 회전" onClick={() => setCam({ ...cam, yaw: cam.yaw + Math.PI / 2 })}>
+                  <button aria-label="회전" data-tip="회전" onClick={() => setCam({ ...cam, yaw: cam.yaw + Math.PI / 2 })}>
                     <Rotate3d />
                   </button>
                   <span className="divider" />
-                  <button disabled={cam.walk} title="축소" onClick={() => zoom(0.83)}>
+                  <button disabled={cam.walk} aria-label="축소" data-tip="축소" onClick={() => zoom(0.83)}>
                     <Minus />
                   </button>
-                  <span>{Math.round(cam.zoom * 100)}%</span>
-                  <button disabled={cam.walk} title="확대" onClick={() => zoom(1.2)}>
+                  <ZoomField zoom={cam.zoom} set={(zoom) => setCam({ ...cam, zoom })} />
+                  <button disabled={cam.walk} aria-label="확대" data-tip="확대" onClick={() => zoom(1.2)}>
                     <Plus />
                   </button>
                   <span className="divider" />
-                  <button title={wide ? '패널 표시' : '화면 확장'} onClick={() => (v.detail ? fabHost.toggleWide?.() : expand(!wide))}>
+                  <button aria-label={wide ? '패널 열기' : '전체 화면'} data-tip={wide ? '패널 열기' : '전체 화면'} onClick={() => (v.detail ? fabHost.toggleWide?.() : expand(!wide))}>
                     {wide ? <Minimize /> : <Maximize />}
                   </button>
                 </div>

@@ -503,8 +503,9 @@ export function Stage({ v, model: m, labels, time, onPick, camera: cam, setCamer
   }
   function up(e: React.PointerEvent) {
     if (drag.current && !drag.current.moved) {
-      const selected = pick(e)
-      if (selected) onPick(selected)
+      /* 부품 설명이 떠 있으면, 바깥 어디를 눌러도 먼저 설명을 닫고 전체로 돌아가요 */
+      const selected = v.detail && v.part ? '' : pick(e)
+      if (selected || (v.detail && v.part)) onPick(selected)
     }
     drag.current = null
   }

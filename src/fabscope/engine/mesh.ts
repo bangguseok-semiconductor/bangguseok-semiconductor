@@ -17,6 +17,8 @@ export type View = {
   id: string
   detail: boolean
   exploded: number
+  /** 부품마다 얼마나 떨어졌는지(0~1). 없으면 모두 떨어진 모습이에요 */
+  apart?: Record<string, number>
   xray: boolean
   cut: boolean
   part: string
@@ -42,6 +44,8 @@ export type Shape = {
 export type Glow = { kind: 0 | 1 | 2 | 3; at: V; r: number; h: number; color: number; power: number; lamp?: number }
 export type Model = {
   pieces: Shape[]
+  /** 분해할 때 부품이 움직이는 거리 */
+  dirs?: Record<string, number>
   glow?: Glow[]
   emission?: { center: V; radius: number; half: number; intensity: number }
   anchors: Anchor[]
@@ -112,6 +116,7 @@ export function make(v: View): Model {
   const pieces: Shape[] = [],
     anchors: Anchor[] = [],
     parts: string[] = [],
+    dirs: Record<string, number> = {},
     path: V[] = [],
     route: V[] = []
   const local = v.detail || v.mini
@@ -135,7 +140,9 @@ export function make(v: View): Model {
       (v.detail &&
         (v.removed.includes(name) || (v.xray && housing) || ((v.cut || v.exploded > 0) && housing)))
     )
-    shift = dir.map((x) => x * v.exploded) as V
+    if (v.detail && !housing) dirs[name] = Math.max(dirs[name] ?? 0, Math.hypot(...dir))
+    const far = v.exploded * (v.apart ? 1.25 * (v.apart[name] ?? 0) : 1)
+    shift = dir.map((x) => x * far) as V
   }
   function shape(
     geo: T.BufferGeometry,
@@ -1680,7 +1687,7 @@ export function make(v: View): Model {
   }
   if (v.car !== undefined) {
     shuttle(v.car)
-    return { pieces, anchors, parts, path, route, focus, w: 24, h: 16, owner: v.id }
+    return { pieces, anchors, parts, dirs, path, route, focus, w: 24, h: 16, owner: v.id }
   }
   if (!local && v.floor === 1) {
     const row = lineup(v.id),
@@ -1880,7 +1887,7 @@ export function make(v: View): Model {
       if ([3, 7, 8, 9].includes(v.utility)) route.reverse()
       pipe(route, 0.091, parseInt(utilities[v.utility][4].slice(1), 16))
     }
-    return { pieces, anchors, parts, path, route, focus, w: 24, h: 16, owner: v.id }
+    return { pieces, anchors, parts, dirs, path, route, focus, w: 24, h: 16, owner: v.id }
   }
 
   if (!local) {
@@ -1956,5 +1963,5 @@ export function make(v: View): Model {
     if (v.detail && (v.cut || v.xray || v.exploded > 0)) interior(get(v.id))
     else exterior(get(v.id))
   }
-  return { pieces, anchors, parts, path, route, focus, w: local ? 4.3 : w, h: local ? 3.9 : d, owner: v.id }
+  return { pieces, anchors, parts, dirs, path, route, focus, w: local ? 4.3 : w, h: local ? 3.9 : d, owner: v.id }
 }

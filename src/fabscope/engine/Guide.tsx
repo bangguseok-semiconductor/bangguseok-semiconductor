@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ChevronRight, RotateCcw, X } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, RotateCcw, X } from 'lucide-react'
 import { quiet, machineSound } from './sound.tsx'
 import { Supplement } from './Progress.tsx'
 import { WaferChange } from './WaferChange.tsx'
@@ -13,7 +13,8 @@ type Line = ReturnType<typeof guideLine>
 /* 장비 단면. 볼 곳을 가운데로 가져와 키우고, 나머지는 어둡게 눌러 둬요 */
 function Scene({ line, at, run, onTime }: { line: Line; at: number; run: number; onTime: (g: number) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null),
-    tag = useRef<HTMLSpanElement>(null)
+    tag = useRef<HTMLSpanElement>(null),
+    partTag = useRef<HTMLSpanElement>(null)
   const clock = useRef(line.scenes[at].start),
     view = useRef<number[] | null>(null)
   const [now, setNow] = useState(clock.current)
@@ -85,6 +86,26 @@ function Scene({ line, at, run, onTime }: { line: Line; at: number; run: number;
       c.restore()
       const el2 = tag.current
       if (el2) el2.style.transform = `translate(${l / ratio}px,${t / ratio - 28}px)`
+      /* 함께 알려 줄 부품: 그 자리에 점을 찍고 이름을 옆에 붙여요 */
+      const p = line.scenes[at].part,
+        el3 = partTag.current
+      if (p && el3 && i === at) {
+        const px = X(p[1]),
+          py = Y(p[2]),
+          tw = el3.offsetWidth * ratio,
+          tx = Math.min(w - tw - 10 * ratio, px + 18 * ratio),
+          ty = Math.max(8 * ratio, Math.min(h - 72 * ratio, py + (p[2] < v[4] ? -44 : 24) * ratio))
+        c.strokeStyle = c.fillStyle = '#fff'
+        c.lineWidth = 1.5 * ratio
+        c.beginPath()
+        c.moveTo(px, py)
+        c.lineTo(tx + 10 * ratio, ty + 12 * ratio)
+        c.stroke()
+        c.beginPath()
+        c.arc(px, py, 3.5 * ratio, 0, 7)
+        c.fill()
+        el3.style.transform = `translate(${tx / ratio}px,${ty / ratio}px)`
+      }
       return far > 0.4
     }
     const tick = (time: number) => {
@@ -127,39 +148,65 @@ function Scene({ line, at, run, onTime }: { line: Line; at: number; run: number;
             {meter && ` ${Math.round(meter.value).toLocaleString('en-US')} ${meter.unit}`}
           </span>
         )}
+        {!extra && s.part && i === at && <span ref={partTag} className="gdTag gdPart">{s.part[0]}</span>}
         {extra && <Supplement m={m} end={false} />}
       </div>
     </>
   )
 }
+/* 정리 줄에 붙이는 멈춘 그림 */
+function Still({ k, line, shot }: { k: number; line: Line; shot: number | 'chip' }) {
+  const canvas = useRef<HTMLCanvasElement>(null),
+    s = shot === 'chip' ? null : line.scenes[shot],
+    m = s ? line.moment(s.start + s.length * 0.72).m : null
+  useLayoutEffect(() => {
+    const el = canvas.current
+    if (!el || !s?.box || !m) return
+    const paint = () => {
+      const q = Math.min(2, devicePixelRatio || 1),
+        w = (el.width = Math.round(el.clientWidth * q)),
+        h = (el.height = Math.round(el.clientHeight * q))
+      if (!w || !h) return
+      const [x, y, rx, ry] = boxOf(s, m.f),
+        fit = Math.min(w / 800, h / 480)
+      section(el.getContext('2d')!, m.f, false, { x, y, z: Math.max(1, Math.min(2.4, w / fit / (rx * 2 + 60), h / fit / (ry * 2 + 50))), plain: true })
+    }
+    paint()
+    const ob = new ResizeObserver(paint)
+    ob.observe(el)
+    return () => ob.disconnect()
+  }, [s, m])
+  return (
+    <div className="gdStill" aria-hidden="true">
+      {!s || !m ? <WaferChange k={k} u={1} /> : s.box ? <canvas ref={canvas} /> : <Supplement m={m} end={false} />}
+    </div>
+  )
+}
 function Quiz({ ask, picked, pick, back }: { ask: Ask; picked: number; pick: (n: number) => void; back: () => void }) {
-  const right = picked === ask.answer
+  const done = picked >= 0,
+    right = picked === ask.answer
   return (
     <div className="gdPage">
       <small>확인 문제</small>
       <h3>{ask.q}</h3>
       <div className="gdOptions">
-        {ask.options.map((o, n) => (
-          <button key={n} aria-pressed={picked === n} data-right={(right && n === ask.answer) || undefined} disabled={right && n !== picked} onClick={() => pick(n)}>
-            {o}
-          </button>
-        ))}
+        {ask.options.map((o, n) => {
+          const mark = !done ? undefined : n === ask.answer ? 'right' : n === picked ? 'wrong' : undefined
+          return (
+            <button key={n} aria-pressed={picked === n} data-mark={mark} disabled={done} onClick={() => pick(n)}>
+              <span>{o}</span>
+              {mark && <em>{mark === 'right' ? <Check size={18} /> : <X size={18} />}{mark === 'right' ? '정답' : '내가 고른 답'}</em>}
+            </button>
+          )
+        })}
       </div>
       <div className="gdWhy" aria-live="polite">
-        {picked >= 0 &&
-          (right ? (
-            <p>
-              <b>맞아요.</b> {ask.why}
-            </p>
-          ) : (
-            <p>
-              <b>다시 골라 보세요.</b> 헷갈리면{' '}
-              <button className="gdLink" onClick={back}>
-                {ask.back + 1}번 장면
-              </button>
-              에서 볼 수 있어요.
-            </p>
-          ))}
+        {done && (
+          <>
+            <p><b>{right ? '맞아요.' : '아쉬워요.'}</b> {ask.why}</p>
+            {!right && <p className="gdBack"><button className="gdLink" onClick={back}>장면 다시 보기</button><button className="gdLink" onClick={() => pick(-1)}>다시 풀기</button></p>}
+          </>
+        )}
       </div>
     </div>
   )
@@ -172,14 +219,17 @@ export function Guide({ k, close, change, slide }: { k: number; close: () => voi
   const [page, setPage] = useState(0),
     [run, again] = useState(0),
     [time, setTime] = useState(0),
-    [picked, pick] = useState(-1)
+    [picked, pick] = useState(-1),
+    [seen, setSeen] = useState(0)
   const dialog = useRef<HTMLDialogElement>(null),
     body = useRef<HTMLDivElement>(null)
   /* 라인에서는 큰 흐름만: 장면을 보고 쉬운 문제 하나로 확인해요. 자세한 공부와 나머지 문제는 학습하기에서 해요 */
   const last = count + 2,
     scene = page >= 1 && page <= count ? line.scenes[page - 1] : null,
     asking = page === count + 1,
-    ready = !asking || picked === def.quiz[0].answer
+    ready = !asking || picked >= 0,
+    /* 장면을 끝까지 봤으면 문제 풀기를 주황색으로 */
+    all = seen >= count
   useLayoutEffect(() => {
     const el = dialog.current!
     el.show()
@@ -190,6 +240,7 @@ export function Guide({ k, close, change, slide }: { k: number; close: () => voi
   useEffect(() => {
     body.current?.scrollTo(0, 0)
     if (!scene) quiet()
+    setSeen((n) => Math.max(n, Math.min(page, count)))
   }, [page])
   const go = (n: number) => setPage(Math.max(0, Math.min(last, n)))
   function next() {
@@ -237,8 +288,8 @@ export function Guide({ k, close, change, slide }: { k: number; close: () => voi
       <div className="gdBody" ref={body}>
         {page === 0 && (
           <div className="gdPage">
-            <small>이번에 배울 것</small>
-            <h3>{def.ask}</h3>
+            <small>이 공정에서 하는 일</small>
+            <h3>{def.job}</h3>
             <p>{def.why}</p>
             <div className="gdTurn">
               <figure>
@@ -251,7 +302,8 @@ export function Guide({ k, close, change, slide }: { k: number; close: () => voi
                 <figcaption>{def.after}</figcaption>
               </figure>
             </div>
-            <p className="gdPlan">장면 {count}개를 차례로 보고, 쉬운 문제 하나로 확인해요.</p>
+            <h4>{profiles[k].name}가 하는 일</h4>
+            <ol className="gdDone gdDoes">{def.does.map((t) => <li key={t}>{t}</li>)}</ol>
           </div>
         )}
         {scene && (
@@ -264,12 +316,15 @@ export function Guide({ k, close, change, slide }: { k: number; close: () => voi
                 다시 보기
               </button>
             </div>
+            <div className="gdNav">
+              <button aria-label="이전 장면" disabled={page === 1} onClick={() => go(page - 1)}><ChevronLeft size={20} /></button>
+              <div>{line.scenes.map((x, n) => <button key={x.name} aria-label={`${n + 1}번 장면, ${x.title}`} aria-current={page === n + 1 ? 'step' : undefined} onClick={() => go(n + 1)} />)}</div>
+              <button aria-label="다음 장면" disabled={page === count} onClick={() => go(page + 1)}><ChevronRight size={20} /></button>
+            </div>
             <div className="gdPage" aria-live="polite">
-              <small>
-                {page} / {count} · {scene.name}
-              </small>
-              <h3>{scene.watch}</h3>
+              <h3>{scene.title}</h3>
               <p>{scene.body}</p>
+              <p className="gdCheck"><b>현장에서는</b>{scene.check}</p>
               {scene.chip && (
                 <figure className="gdNow">
                   <WaferChange k={k} u={scene.chip(m.f, m.p)} />
@@ -284,28 +339,31 @@ export function Guide({ k, close, change, slide }: { k: number; close: () => voi
           <div className="gdPage">
             <small>{names[k]} 정리</small>
             <h3>이것만 기억하면 돼요</h3>
-            <ol className="gdDone">
-              {def.done.map((t) => (
-                <li key={t}>{t}</li>
+            <ol className="gdKeep">
+              {def.done.map((t, i) => (
+                <li key={t}>
+                  <Still k={k} line={line} shot={def.shots[i]} />
+                  <p>{t}</p>
+                </li>
               ))}
             </ol>
             {fabHost.study && (
               <div className="gdMore">
-                <p>큰 흐름은 여기까지예요. 더 깊은 내용과 문제는 학습하기에 있어요.</p>
-                <button onClick={() => fabHost.study!(k)}>{names[k]} 자세히 공부하기</button>
+                <p>큰 흐름은 여기까지예요. 더 깊은 내용을 공부해 보세요.</p>
+                <button onClick={() => fabHost.study!(k)}>학습하기</button>
               </div>
             )}
           </div>
         )}
       </div>
       <div className="gdFoot">
-        {page > 0 && (
+        {page > count && (
           <button className="gdText" onClick={prev}>
-            {page === last ? '처음부터' : '이전'}
+            {page === last ? '처음부터' : '장면 보기'}
           </button>
         )}
-        <button className="gdMain" disabled={!ready} onClick={next}>
-          {page === 0 ? '배우기 시작' : page < count ? '다음' : page === count ? '문제 풀기' : asking ? '정리 보기' : k < 7 ? `다음 공정 · ${names[k + 1]}` : '라인으로 돌아가기'}
+        <button className="gdMain" data-quiet={(scene && !all) || undefined} disabled={!ready} onClick={scene ? () => go(count + 1) : next}>
+          {page === 0 ? '배우기 시작' : scene ? '문제 풀기' : asking ? '정리 보기' : k < 7 ? `다음 공정 · ${names[k + 1]}` : '라인으로 돌아가기'}
         </button>
       </div>
     </dialog>

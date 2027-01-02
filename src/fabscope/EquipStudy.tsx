@@ -9,15 +9,14 @@ import {LessonTitle} from '../LessonTitle';
 import {useLessonShell,setShellPanels,PanelToggle,ShellChips} from '../LessonShell';
 import {Icon} from '../Icon';
 import {uiZoom} from '../uiZoom';
-import {LessonNav,type NavLesson} from '../lessonNav';
+import {names} from './engine/line.ts';
 import {ModelCanvas} from './engine/ProcessHMI.tsx';
 import {Supplement} from './engine/Progress.tsx';
 import {frameAt} from './engine/sequence.ts';
-import {profiles} from './engine/process.ts';
+import {alias} from './engine/data.ts';
 import {fabHost,opened,type Equip} from './engine/host.ts';
-import {bayLessons} from './fabLessons';
 import {looks} from './engine/journey.ts';
-import {jobs,keyParts,partRole} from './engine/partRole.ts';
+import {about,jobs,keyParts,partRole} from './engine/partRole.ts';
 import {equipLesson} from './equipSteps';
 
 /* 장비 배우기: 장비 하나를 부품으로 벌려 놓고, 핵심 부품을 하나씩 눌러 하는 일을 배우는 화면. 가운데 3D 장비와 위아래 도구 막대는 라인 엔진이 그리고,
@@ -83,7 +82,7 @@ export default function EquipStudy({equip:e,profile,menu,hidden,onQuiz}:{equip:E
  const count=core.filter(n=>seen.has(n)).length,here=core.indexOf(e.part),next=here>=0&&here<core.length-1?core[here+1]:core.find(n=>!seen.has(n)),all=core.length>0&&count===core.length&&!(here>=0&&here<core.length-1);
  const toParts=()=>{setTab('parts');setPlaying(false);if(tab!=='parts'){opened.add(e.id);setPeek(p=>Math.max(1,p));act.explode()}},toSteps=()=>{if(tab==='steps')return;setTab('steps');start(lesson!.steps.findIndex(s=>s.kind==='in'))};
  const say=e.part?(lesson&&e.acts?partRole(lesson.k,e.part):'')||e.note:'';
- const row=(n:string,i:number)=>{const on=e.part===n,text=on?say:'';return <li key={n} data-on={on||undefined}><button type="button" aria-pressed={on} onClick={()=>act.part(on?'':n)}>{i>0&&<i aria-label={seen.has(n)?`${i}번, 봤어요`:`${i}번`}>{seen.has(n)&&!on?<Icon name="check-lg" size={12}/>:i}</i>}<span>{n}</span></button>
+ const row=(n:string,i:number)=>{const on=e.part===n,text=on?say:'';return <li key={n} data-on={on||undefined} data-seen={(i>0&&seen.has(n)&&!on)||undefined}><button type="button" aria-pressed={on} onClick={()=>act.part(on?'':n)}>{i>0&&<i aria-label={seen.has(n)?`${i}번, 봤어요`:`${i}번`}>{seen.has(n)&&!on?<Icon name="check-lg" size={12}/>:i}</i>}<span>{n}</span></button>
   {on&&text&&<div className="equip-part"><p>{text}</p></div>}</li>};
 
  /* 가운데 장비와 도구 막대가 패널에 가리지 않게, 남는 자리를 라인 엔진에 알려요 */
@@ -98,7 +97,7 @@ export default function EquipStudy({equip:e,profile,menu,hidden,onQuiz}:{equip:E
   const later=setTimeout(place,340);return()=>{clearTimeout(later);ob.disconnect();window.removeEventListener('resize',place)}},[left,right,shell.collapsed.sheet,shell.collapsed.wl,shell.collapsed.wr,e.id]);
  useEffect(()=>{fabHost.toggleWide=()=>setShellPanels(!(left&&right));fabHost.setWide?.(left&&right);return()=>{fabHost.toggleWide=undefined}},[left,right]);
 
- const id=lesson?.id??'cleanroom',title=lesson?.title??e.name,src=lesson&&profiles[lesson.k];
+ const id=lesson?.id??'cleanroom',title=lesson?.title??e.name;
  return <main ref={page} className="glb-page lesson-workbench shell-page equip-study" {...shell.attrs} hidden={hidden}>
   <ShellChips leftId={lesson?id:undefined} left={title} right="메모 · AI"/>
   <button type="button" className="phone-back" aria-label={BACK} onClick={()=>act.back()}><Icon name="chevron-left" size={20}/></button>
@@ -107,7 +106,8 @@ export default function EquipStudy({equip:e,profile,menu,hidden,onQuiz}:{equip:E
   <div className="glb-grid shell-grid">
    <section id="shell-panel-left" className="glb-guide shell-left">
     <div className="workbench-panel-title"><PanelToggle side="left"/><button className="shell-back" data-tip={BACK} data-tip-pos="bottom" onClick={()=>act.back()}><Icon name="chevron-left"/><span className="sr-only">{BACK}</span></button>
-     {lesson?<><LessonTitle key={id} id={id} fallback={title}/><LessonNav current={id as NavLesson} area="8대 공정" onSwitch={n=>{const k=(bayLessons as readonly string[]).indexOf(n);if(k>=0)act.process(k)}}/></>:<h1 className="lesson-title">{title}</h1>}</div>
+     {lesson?<><LessonTitle key={id} id={id} fallback={title}/></>:<h1 className="lesson-title">{title}</h1>}</div>
+    {lesson&&<nav className="equip-bays" aria-label="8대 공정 장비">{names.slice(0,8).map((n,k)=><button key={n} type="button" aria-current={k===lesson.k||undefined} aria-label={`${k+1}. ${n}`} data-tip={n} data-tip-pos="bottom" onClick={()=>k!==lesson.k&&act.process(k)}>{k+1}</button>)}</nav>}
     {lesson&&<div className="glb-tabbar"><div className="glb-tabs2" role="tablist" aria-label="보기"><button type="button" role="tab" aria-selected={tab==='parts'} onClick={toParts}>부품 알아보기</button><button type="button" role="tab" aria-selected={tab==='steps'} onClick={toSteps}>작동 순서</button></div></div>}
     {shown==='steps'&&lesson&&cur?<>
      <ol className="guide-items glb-steps" aria-label="작동 순서">{lesson.steps.map((s,i)=><li key={s.start}><button type="button" className={i===step?'active':''} aria-current={i===step?'step':undefined} onClick={()=>start(i)}><span>{String(i+1).padStart(2,'0')}</span>{s.title}</button></li>)}</ol>
@@ -117,28 +117,25 @@ export default function EquipStudy({equip:e,profile,menu,hidden,onQuiz}:{equip:E
        <button type="button" className="equip-play" aria-label={playing?'멈추기':done?'처음부터 다시 보기':'이어서 보기'} onClick={toggle}><Icon name={playing?'pause-fill':'play-fill'} size={16}/></button></div>
       <p>{cur.body}</p>
       {cur.key&&<p className="glb-key"><b>핵심</b>{cur.key}</p>}
-      <dl className="glb-terms">{lesson.terms.map(([t,d])=><div key={t}><dt>{t}</dt><dd>{d}</dd></div>)}</dl>
+      <dl className="glb-terms">{cur.terms.map(([t,d])=><div key={t}><dt>{t}</dt><dd>{d}</dd></div>)}</dl>
      </article>
-     <details className="glb-about"><summary>이 학습에 대해</summary><p>{lesson.intro}</p>
-      <p className="glb-note">교육용 가상 장비예요. 움직임과 시간은 이해를 돕기 위한 모의 값이라 실제 장비 운전에는 쓸 수 없어요.</p>
-      {src&&<><p className="glb-note"><b>참고한 공개 자료의 조건</b><br/>{src.evidence}<br/>{src.caveat}</p><ul className="glb-refs"><li><a href={src.url} target="_blank" rel="noreferrer">{src.source}<Icon name="box-arrow-up-right" className="trail"/></a></li></ul></>}</details>
     </>:lesson&&e.acts&&peek<2?<><div className="equip-parts equip-peek" role="tabpanel" aria-live="polite">{peek===0?<>
-      <div className="equip-id"><b>{e.name}</b><p>크고 복잡해 보이죠? 밖에서 보이는 건 대부분 덮개와 문이에요. 안은 어떻게 생겼는지 열어 봐요.</p></div></>:<>
+      <div className="equip-id"><b>{e.name}</b>{alias[e.id]&&<small>{alias[e.id]}</small>}<p>{about[lesson.k]}</p></div></>:<>
       <div className="equip-id"><b>하는 일은 세 가지예요</b><p>부품은 많아도 모두 이 일을 하려고 있어요.</p></div>
       <ol>{jobs[lesson.k].map(t=><li key={t}>{t}</li>)}</ol></>}</div>
      <div className="equip-next"><button type="button" className="btn btn--primary" onClick={()=>peek?setPeek(2):look()}>{peek?'부품 하나씩 보기':'안쪽 열어 보기'}</button></div>
     </>:<><div className="equip-parts"  role={lesson?'tabpanel':undefined} ref={list}>
-     <div className="equip-id"><b>{e.name}</b><p>{core.length?'부품이 보이게 벌려 놓았어요. 번호대로 눌러 무슨 일을 하는지 알아보세요.':e.desc}</p></div>
-     {core.length>0?<><div className="equip-cap"><h2>핵심 부품</h2><span>{count} / {core.length}</span></div>
+     <div className="equip-id"><b>{e.name}</b>{alias[e.id]&&<small>{alias[e.id]}</small>}<p>{core.length?about[lesson!.k]:e.desc}</p></div>
+     {core.length>0?<><div className="equip-cap"><h2>핵심 부품</h2><span>{count} / {core.length}</span></div><p className="equip-order">웨이퍼와 재료가 지나는 순서예요.</p>
       <ul aria-label="핵심 부품">{core.map((n,i)=>row(n,i+1))}</ul>
-      {rest.length>0&&<details className="equip-rest" key={rest.includes(e.part)?'on':'off'} open={rest.includes(e.part)}><summary>그 밖의 부품 {rest.length}개</summary><ul aria-label="그 밖의 부품">{rest.map(n=>row(n,0))}</ul></details>}</>
-      :<ul aria-label="구성 부품">{rest.map(n=>row(n,0))}</ul>}
+      {rest.length>0&&<details className="equip-rest" key={rest.includes(e.part)?'on':'off'} open={rest.includes(e.part)}><summary>그 밖의 부품 {rest.length}개</summary><ul aria-label="그 밖의 부품">{rest.map((n,i)=>row(n,core.length+i+1))}</ul></details>}</>
+      :<ul aria-label="구성 부품">{rest.map((n,i)=>row(n,i+1))}</ul>}
      <div className="equip-links">{e.cycle!==null&&<button type="button" className="equip-link" onClick={()=>act.cycle()}>{e.cycle?'움직임 멈추기':'움직이는 모습 보기'}</button>}
       {e.step===8&&<button type="button" className="equip-link" onClick={()=>act.read()}>세정 · 계측 알아보기</button>}
       {e.alert&&<button type="button" className="equip-link" onClick={()=>act.diagnose()}>{e.alert} 진단하기</button>}
-      <button type="button" className="equip-link" onClick={()=>act.list()}>다른 장비 보기</button></div>
+      <button type="button" className="equip-link" onClick={()=>act.list()}>설비 사전</button></div>
     </div>
-    {core.length>0&&<div className="equip-next">{all&&<p>핵심 부품을 모두 봤어요.</p>}<button type="button" className="btn btn--primary" onClick={()=>all?toSteps():act.part(next!)}>{all?'움직이는 순서 보기':count?`다음: ${next}`:'첫 부품부터 보기'}</button></div>}</>}
+    {core.length>0&&<div className="equip-next">{all&&<p>핵심 부품을 모두 봤어요.</p>}{here>0&&<button type="button" className="btn equip-prev" onClick={()=>act.part(core[here-1])}>이전</button>}<button type="button" className="btn btn--primary" onClick={()=>all?toSteps():act.part(next!)}>{all?'움직이는 순서 보기':count?`다음: ${next}`:'첫 부품부터 보기'}</button></div>}</>}
    </section>
    <Notes key={id} id={id} name={title} profile={profile} onQuiz={lesson&&onQuiz?()=>onQuiz(lesson.k):undefined}/>
   </div>
