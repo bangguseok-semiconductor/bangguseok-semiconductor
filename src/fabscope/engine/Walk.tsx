@@ -2,6 +2,7 @@ import { keyParts, learnWhat } from './partRole.ts'
 import { DutyIcon } from './Duty.tsx'
 import { ScreenSheet } from './ScreenSheet.tsx'
 import { PlayBar } from './PlayBar.tsx'
+import { PlanMap } from './PlanMap.tsx'
 import { fabHost, findDialog, realTarget } from './host.ts'
 import { SoundButton, useRoom, ohtSound, quiet } from './sound.tsx'
 import { optics, lighting } from './optical.ts'
@@ -988,6 +989,7 @@ export function Walk({
               </div>
             )}
           </div>
+          {active < 0 && <PlanMap camera={camera} near={near} go={jump} />}
           <div className="ov-row">
             <div className="ov-names" ref={namesBar}>
               {names.map((n, i) => (

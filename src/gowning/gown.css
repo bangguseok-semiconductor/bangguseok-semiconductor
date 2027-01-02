@@ -54,3 +54,17 @@
 @media(prefers-reduced-motion:reduce){.gown-tag i,.gown-study,.gd,.gd-body,.gd-mouse,.gd-disc i,.km,.km-card,.km-mouse *{animation:none!important}}
 /* 오른쪽 판이 열리면 판과 겹치는 버튼은 잠시 숨겨요 */
 @media(min-width:901px){.fab-tour[data-panel] .ov-top{right:clamp(400px,36vw,560px)}.fab-tour[data-panel] .ov-side:last-child{visibility:hidden}}
+
+/* 갱의실: 설명은 왼쪽 아래, 누를 단추는 오른쪽 아래 */
+@media(min-width:701px){.ov-foot[data-plain] .ov-head{flex-direction:row;align-items:flex-end;justify-content:space-between}.ov-foot[data-plain] .ov-act{flex-direction:row-reverse}.ov-foot[data-plain] .ov-act .ov-txt:first-child{margin-left:0}.gown-pip{bottom:88px}}
+.gown-hint button{margin-left:12px;padding:0 8px;height:28px;border:0;border-radius:6px;background:#ffffff29;color:#fff;font:600 13px/28px var(--font-sans);cursor:pointer;pointer-events:auto}
+/* 라인 첫 안내 */
+.lh{position:absolute;inset:0;z-index:9;background:#0e1114b3;color:#fff;font-family:var(--font-sans);cursor:pointer;animation:gd-in .3s}
+.lh p{position:absolute;margin:0;color:#fff;font:500 15px/24px var(--font-sans);word-break:keep-all}
+.lh .lh-a{left:24px;top:72px}.lh .lh-b{right:24px;top:72px}.lh .lh-d{left:24px;bottom:64px}.lh .lh-e{right:24px;bottom:64px}
+.lh-a::before,.lh-b::before,.lh-d::after,.lh-e::after{content:'';position:absolute;width:1.5px;height:12px;background:#fff}.lh-a::before{left:28px;top:-14px}.lh-b::before{right:160px;top:-14px}.lh-d::after{left:28px;bottom:-14px}.lh-e::after{right:150px;bottom:-14px}
+.lh-c{position:absolute;left:50%;top:44%;display:flex;gap:56px;transform:translate(-50%,-50%);white-space:nowrap}.lh .lh-c p{position:static;text-align:center;font-weight:400}.lh-c b{display:block;margin-bottom:4px;font:600 20px/28px var(--font-sans)}
+.lh button{position:absolute;left:50%;top:calc(44% + 72px);height:44px;padding:0 24px;transform:translateX(-50%);border:0;border-radius:12px;background:#fff;color:var(--gray-925);font:600 15px/20px var(--font-sans);cursor:pointer}
+@media(max-width:700px){.lh-c{flex-direction:column;gap:20px}.lh button{top:calc(44% + 136px)}.lh .lh-e,.lh .lh-b{display:none}.lh .lh-d{bottom:auto;top:calc(44% + 200px);left:0;right:0;text-align:center}.lh-d::after{display:none}}
+.lh>p{margin:0 -12px;padding:4px 12px;border-radius:8px;background:#161a1f}
+@media(max-width:700px){.lh>.lh-d{margin:0;background:none}}

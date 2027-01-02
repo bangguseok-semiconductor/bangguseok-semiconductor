@@ -1,4 +1,6 @@
 import {useEffect,useRef,useState,useSyncExternalStore} from 'react';
+import {createPortal} from 'react-dom';
+import {Icon} from './Icon';
 import {uiZoom} from './uiZoom';
 
 /* 등급(명패) — 퀴즈를 모두 맞힌 횟수(성공한 공정 수)에 따라 바뀌어요.
@@ -24,21 +26,32 @@ export function usePassedCount(){return useSyncExternalStore(l=>{listeners.add(l
 
 /** 명패 칩 — 누르면 등급 안내가 열려요 */
 export function GradeChip({count}:{count:number}){
- const grade=gradeFor(count),[open,setOpen]=useState(false),[pos,setPos]=useState<{top:number;left:number}|null>(null),root=useRef<HTMLSpanElement>(null);
+ const grade=gradeFor(count),[open,setOpen]=useState(false),[pos,setPos]=useState<{top:number;left:number}|null>(null),root=useRef<HTMLSpanElement>(null),pop=useRef<HTMLDivElement>(null);
  const toggle=()=>{const z=uiZoom(),r0=root.current?.getBoundingClientRect(),r=r0&&{bottom:r0.bottom/z,left:r0.left/z};const vw=window.innerWidth/z;if(r){const w=Math.min(352,vw-16);setPos({top:r.bottom+8,left:Math.max(8,Math.min(r.left,vw-w-8))})}setOpen(o=>!o)};
- useEffect(()=>{if(!open)return;const key=(e:KeyboardEvent)=>{if(e.key==='Escape'){setOpen(false);root.current?.querySelector('button')?.focus()}};const down=(e:PointerEvent)=>{if(!root.current?.contains(e.target as Node))setOpen(false)};document.addEventListener('keydown',key);document.addEventListener('pointerdown',down);return()=>{document.removeEventListener('keydown',key);document.removeEventListener('pointerdown',down)}},[open]);
+ useEffect(()=>{if(!open)return;const key=(e:KeyboardEvent)=>{if(e.key==='Escape'){setOpen(false);root.current?.querySelector('button')?.focus()}};const down=(e:PointerEvent)=>{if(!root.current?.contains(e.target as Node)&&!pop.current?.contains(e.target as Node))setOpen(false)};document.addEventListener('keydown',key);document.addEventListener('pointerdown',down);return()=>{document.removeEventListener('keydown',key);document.removeEventListener('pointerdown',down)}},[open]);
  return <span ref={root} className="grade-wrap">
   <button type="button" className="grade-chip" data-grade={grade.id} aria-expanded={open} aria-label={`등급 ${grade.name}, 등급 안내 보기`} onClick={toggle}>{grade.name}</button>
-  {open&&<div className="grade-pop" role="dialog" aria-label="등급 안내" style={pos?{top:pos.top,left:pos.left}:undefined}>
+  {/* 패널에 가리거나 잘리지 않게 맨 위에 띄워요 */}
+  {open&&createPortal(<div ref={pop} className="grade-pop" role="dialog" aria-label="등급 안내" style={pos?{top:pos.top,left:pos.left}:undefined}>
    <div className="grade-pop-head"><strong>등급 안내</strong><span>성공한 공정 {count}개</span></div>
    <table><thead><tr><th scope="col">등급</th><th scope="col">성공한 공정 수</th><th scope="col">명패</th></tr></thead>
     <tbody>{grades.map(g=><tr key={g.id} aria-current={g.id===grade.id?'true':undefined}><td>{g.name}</td><td>{g.range}</td><td><span className="grade-chip is-static" data-grade={g.id}>{g.name}</span></td></tr>)}</tbody></table>
-  </div>}
+  </div>,document.body)}
  </span>;
 }
 
-/** 프로필 — 이니셜 아바타 · 닉네임 · 명패 */
-export function ProfileBadge({name,count}:{name:string;count:number}){
- const shown=name.trim()||'체험 학습자';
- return <div className="profile-badge"><span className="profile-avatar" aria-hidden="true">{Array.from(shown)[0]}</span><b className="profile-name">{shown}</b><GradeChip count={count}/></div>;
+/** 프로필 — 누르면 링크로 초대하기와 로그아웃 */
+export function ProfileBadge({name,org='',count,page,onLogout}:{name:string;org?:string;count:number;page?:string;onLogout?:()=>void}){
+ const shown=name.trim()||'체험 학습자',[open,setOpen]=useState(false),[done,setDone]=useState(false),[pos,setPos]=useState({top:0,left:0}),btn=useRef<HTMLButtonElement>(null),pop=useRef<HTMLDivElement>(null);
+ const toggle=()=>{const z=uiZoom(),r=btn.current!.getBoundingClientRect(),vw=innerWidth/z;setPos({top:r.bottom/z+8,left:Math.max(8,Math.min(r.left/z,vw-288))});setDone(false);setOpen(o=>!o)};
+ useEffect(()=>{if(!open)return;const key=(e:KeyboardEvent)=>{if(e.key==='Escape'){setOpen(false);btn.current?.focus()}};const down=(e:PointerEvent)=>{const t=e.target as Node;if(!btn.current?.contains(t)&&!pop.current?.contains(t))setOpen(false)};document.addEventListener('keydown',key);document.addEventListener('pointerdown',down);return()=>{document.removeEventListener('keydown',key);document.removeEventListener('pointerdown',down)}},[open]);
+ const link=()=>{const u=new URL(location.href);u.hash='';u.search='';if(page&&page!=='home')u.searchParams.set('open',page);return u.href};
+ const share=async()=>{const url=link();try{if(navigator.share&&matchMedia('(pointer:coarse)').matches)await navigator.share({title:'방구석 반도체',url});else await navigator.clipboard.writeText(url);setDone(true)}catch{/* 공유를 취소했거나 복사가 막힌 환경 */}};
+ return <div className="profile-badge"><button ref={btn} type="button" className="profile-open" aria-haspopup="dialog" aria-expanded={open} aria-label={`${shown} 프로필`} onClick={toggle}><span className="profile-avatar" aria-hidden="true">{Array.from(shown)[0]}</span><b className="profile-name">{shown}</b></button><GradeChip count={count}/>
+  {open&&createPortal(<div ref={pop} className="profile-pop" role="dialog" aria-label="프로필" style={pos}>
+   <div className="profile-who"><span className="profile-avatar" aria-hidden="true">{Array.from(shown)[0]}</span><div><b>{shown}</b>{org.trim()&&<small>{org.trim()}</small>}</div></div>
+   <button type="button" onClick={share}><Icon name={done?'check2':'box-arrow-up-right'} size={16}/>{done?'링크를 복사했어요':'지금 화면 링크로 초대하기'}</button>
+   {onLogout&&<><button type="button" onClick={()=>{setOpen(false);onLogout()}}><Icon name="box-arrow-right" size={16}/>로그아웃</button></>}
+  </div>,document.body)}
+ </div>;
 }

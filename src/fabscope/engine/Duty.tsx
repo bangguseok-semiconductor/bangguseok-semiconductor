@@ -1,16 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { BatteryMedium, BookOpen, ChartLine, Check, ChevronLeft, ChevronRight, ClipboardCheck, MonitorCog, Siren, Tablet as TabletIcon, Wifi, X } from 'lucide-react'
+import { BatteryMedium, BookOpen, Check, ChevronLeft, ChevronRight, ClipboardCheck, Siren, Tablet as TabletIcon, Wifi, X } from 'lucide-react'
 import { cases, loadDone, out, saveDone, type DutyCase, type Option } from './duty.ts'
 import { fabHost } from './host.ts'
 
-type View = 'hello' | 'home' | 'alarms' | 'reports' | 'free'
-/** 태블릿에 든 앱. 이름 아래 한 줄은 처음 켰을 때 안내로도 써요 */
-const apps = [
-  { id: 'alarms', name: '이상 진단', text: '멈춘 장비의 알림을 받고 원인을 찾아요', icon: Siren },
-  { id: 'free', name: '데이터 분석', text: '사무실 모니터로 장비 기록을 비교해요', icon: ChartLine },
-  { id: 'screen', name: '조작 화면', text: '장비 옆 화면의 숫자를 읽어요', icon: MonitorCog },
-  { id: 'tools', name: '설비 사전', text: '장비 이름과 하는 일을 찾아봐요', icon: BookOpen },
-  { id: 'reports', name: '보고서', text: '처리한 일을 다시 봐요', icon: ClipboardCheck },
+type View = 'hello' | 'home' | 'reports' | 'free'
+/** 처음 켰을 때의 안내 */
+const guide = [
+  { name: '장비 알림', text: '멈춘 장비의 알림을 받고 원인을 찾아요', icon: Siren },
+  { name: '보고서', text: '내가 처리한 일이 쌓여요', icon: ClipboardCheck },
+  { name: '설비 사전', text: '장비 이름과 하는 일을 찾아요', icon: BookOpen },
 ] as const
 const MET = 'semilab.fab.tablet'
 const met = () => {
@@ -21,7 +19,7 @@ const met = () => {
   }
 }
 const tips = [
-  '점선은 기준이에요. 기준을 벗어난 값은 주황 점으로 보여요. 갑자기 뛰었는지, 서서히 밀렸는지부터 봐요.',
+  '값이 갑자기 뛰었는지, 서서히 밀렸는지부터 봐요.',
   '한 대만 이상하면 그 장비를, 모두 이상하면 함께 쓰는 공급 쪽을 봐요.',
   '같은 시간에 함께 움직인 값이 원인을 알려 주는 단서예요.',
   '이상이 시작된 시간과 겹치는 일이 있는지 봐요.',
@@ -106,13 +104,24 @@ const Way = ({ at }: { at: number }) => (
   <ol className="dtWay" aria-label="대응 순서">{way.map((n, i) => <li key={n} aria-current={i === at ? 'step' : undefined} data-done={i < at || undefined}>{n}</li>)}</ol>
 )
 /** 태블릿: 고무 케이스 · 금속 테두리 · 유리 */
-const Tablet = ({ children, clock, wall }: { children: ReactNode; clock: string; wall?: boolean }) => (
+/** 지금 이 컴퓨터의 시각 */
+function useClock() {
+  const read = () => new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false }),
+    [t, set] = useState(read)
+  useEffect(() => {
+    const id = setInterval(() => set(read()), 5000)
+    return () => clearInterval(id)
+  }, [])
+  return t
+}
+const Clock = () => <b>{useClock()}</b>
+const Tablet = ({ children }: { children: ReactNode }) => (
   <div className="dtTablet">
     <span className="dtKey" /><span className="dtKey" data-b="" />
     <div className="dtGlass">
       <span className="dtCam" />
-      <div className="dtScreen" data-wall={wall || undefined}>
-        <div className="dtStatus" aria-hidden="true"><b>{clock}</b><span>팹 작업망<Wifi size={15} /><BatteryMedium size={19} /></span></div>
+      <div className="dtScreen">
+        <div className="dtStatus" aria-hidden="true"><Clock /><span>팹 작업망<Wifi size={15} /><BatteryMedium size={19} /></span></div>
         {children}
       </div>
     </div>
@@ -127,7 +136,7 @@ const Monitor = ({ children }: { children: ReactNode }) => (
 )
 export function Duty({ at = 'home', close, tools, solved }: { at?: 'home' | 'alarms' | 'free'; close: () => void; /** 설비 사전 */ tools: () => void; solved: (code: string, name: string) => void }) {
   const dlg = useRef<HTMLDialogElement>(null), body = useRef<HTMLDivElement>(null), timer = useRef(0)
-  const [view, setView] = useState<View>(() => (at === 'home' && !met() ? 'hello' : at)), [pick, setPick] = useState(0)
+  const [view, setView] = useState<View>(() => (at === 'free' ? 'free' : met() ? 'home' : 'hello')), [pick, setPick] = useState(0)
   const [id, setId] = useState(-1), [step, setStep] = useState(0), [going, setGoing] = useState(false)
   const [row, setRow] = useState(-1), [rec, setRec] = useState(0), [seen, setSeen] = useState<number[]>([0]), [cause, setCause] = useState(-1), [act, setAct] = useState(-1)
   const [done, setDone] = useState(loadDone)
@@ -161,7 +170,7 @@ export function Duty({ at = 'home', close, tools, solved }: { at?: 'home' | 'ala
   const finish = () => {
     setDone(saveDone(c!.code))
     solved(c!.code, `${c!.tool} ${c!.unit} ${c!.signal}`)
-    setId(-1); setStep(0); setView('alarms')
+    setId(-1); setStep(0); setView('home')
   }
   const open = (i: number) => { setRec(i); setSeen((s) => (s.includes(i) ? s : [...s, i])) }
   const left = records.length - seen.length, desk = c ? step >= 2 : view === 'free', fresh = cases.filter((x) => !done.includes(x.code)).length
@@ -172,11 +181,6 @@ export function Duty({ at = 'home', close, tools, solved }: { at?: 'home' | 'ala
       /* 저장이 막힌 브라우저: 다음에도 안내가 나와요 */
     }
     setView('home')
-  }
-  const launch = (app: (typeof apps)[number]['id']) => {
-    if (app === 'screen') { close(); fabHost.readScreen?.() }
-    else if (app === 'tools') { close(); tools() }
-    else { setRec(0); setView(app) }
   }
   const home = () => setView('home')
   const head = (title: string, back?: () => void) => (
@@ -190,35 +194,43 @@ export function Duty({ at = 'home', close, tools, solved }: { at?: 'home' | 'ala
     <dialog ref={dlg} className="dtDialog" data-desk={desk || undefined} data-at={step === 1 && c ? 'tool' : undefined} data-going={going || undefined} aria-label={desk ? '사무실에서 기록 보기' : '작업 태블릿'}
       onCancel={(e) => { e.preventDefault(); close() }} onClick={(e) => e.target === dlg.current && close()}>
       {!c && view === 'hello' ? (
-        <Tablet clock="14:20" wall>
+        <Tablet>
           <div className="dtHello" ref={body}>
-            <span className="dtMark"><TabletIcon size={34} strokeWidth={1.7} /></span>
             <h2 tabIndex={-1}>작업 태블릿</h2>
-            <p>라인에서 일어나는 일을 여기서 확인해요.</p>
-            <ul>{apps.slice(0, 3).map(({ id, name, text, icon: I }) => <li key={id}><span className="dtTile"><I size={24} strokeWidth={1.8} /></span><div><b>{name}</b>{text}</div></li>)}</ul>
+            <p>라인을 걷는 동안 들고 다니며 장비 알림을 확인해요.</p>
+            <ul>{guide.map(({ name, text, icon: I }) => <li key={name}><I size={22} strokeWidth={1.8} /><div><b>{name}</b>{text}</div></li>)}</ul>
             <button className="dtMain" onClick={hello}>시작하기</button>
           </div>
         </Tablet>
       ) : !c && view === 'home' ? (
-        <Tablet clock="14:20" wall>
-          <div className="dtHome" ref={body}>
-            <h2 tabIndex={-1}>{fresh ? `확인하지 않은 알림이 ${fresh}개 있어요` : '모든 알림을 처리했어요'}</h2>
-            <ul>{apps.map(({ id, name, text, icon: I }) => <li key={id}><button onClick={() => launch(id)}><span className="dtTile"><I size={34} strokeWidth={1.6} />{id === 'alarms' && fresh > 0 && <em aria-hidden="true">{fresh}</em>}</span><b>{name}</b><small>{text}</small></button></li>)}</ul>
-            <button className="dtIcon dtOff" aria-label="태블릿 넣기" onClick={close}><X size={22} /></button>
+        <Tablet>
+          {head('작업 태블릿')}
+          <div className="dtBody dtBoard" ref={body}>
+            <section className="dtCard">
+              <div className="dtCardHead"><h3>장비 알림</h3><span data-new={fresh > 0 || undefined}>{fresh ? `확인 전 ${fresh}개` : '모두 처리했어요'}</span></div>
+              <ul className="dtList">{cases.map((x, i) => {
+                const ok = done.includes(x.code)
+                return <li key={x.code}><button onClick={() => start(i)}><time><small>어제</small>{x.time}</time><span><b>{x.tool} {x.unit}</b>{x.signal} 기준 벗어남</span><em data-new={!ok || undefined}>{ok ? '처리함' : '확인 전'}</em><ChevronRight size={18} /></button></li>
+              })}</ul>
+            </section>
+            <div className="dtLinks">
+              <button className="dtCard" onClick={() => setView('reports')}><ClipboardCheck size={22} strokeWidth={1.8} /><span><b>보고서</b>처리한 일 {done.length}개</span><ChevronRight size={18} /></button>
+              <button className="dtCard" onClick={() => { close(); tools() }}><BookOpen size={22} strokeWidth={1.8} /><span><b>설비 사전</b>장비 이름과 하는 일 찾기</span><ChevronRight size={18} /></button>
+            </div>
           </div>
         </Tablet>
       ) : !c && view === 'reports' ? (
-        <Tablet clock="14:20">
+        <Tablet>
           {head('보고서', home)}
           <div className="dtBody" ref={body}>
             {cases.some((x) => done.includes(x.code)) ? cases.filter((x) => done.includes(x.code)).map((x) => (
               <section className="dtFile" key={x.code}><h3>{x.tool} {x.unit} · {x.signal}</h3><dl className="dtReport"><div><dt>있었던 일</dt><dd>{x.report.what}</dd></div><div><dt>원인</dt><dd>{x.report.why}</dd></div><div><dt>조치</dt><dd>{x.report.did}</dd></div><div><dt>확인</dt><dd>{x.report.check}</dd></div></dl></section>
-            )) : <div className="dtEmpty"><p>아직 보고서가 없어요. 이상 진단에서 알림을 처리하면 여기에 모여요.</p><button className="dtMain" onClick={() => setView('alarms')}>이상 진단 열기</button></div>}
+            )) : <div className="dtEmpty"><p>아직 보고서가 없어요. 장비 알림을 처리하면 여기에 모여요.</p><button className="dtMain" onClick={home}>알림 보기</button></div>}
           </div>
         </Tablet>
       ) : !c && view === 'free' ? (
         <Monitor>
-          {head('데이터 분석', home)}
+          {head('데이터 분석')}
           <div className="dtSplit" ref={body}>
             <section className="dtData">
               <div className="dtTabs" role="tablist" aria-label="기록">{records.map((n, i) => <button key={n} role="tab" aria-selected={rec === i} onClick={() => setRec(i)}>{n}</button>)}</div>
@@ -233,20 +245,9 @@ export function Duty({ at = 'home', close, tools, solved }: { at?: 'home' | 'ala
             </section>
           </div>
         </Monitor>
-      ) : !c ? (
-        <Tablet clock="14:20">
-          {head('이상 진단', home)}
-          <div className="dtBody" ref={body}>
-            <p className="dtLead">장비의 값이 기준을 벗어나면 장비가 스스로 멈추고 담당자에게 알림을 보내요.</p>
-            <ul className="dtList">{cases.map((x, i) => {
-              const ok = done.includes(x.code)
-              return <li key={x.code}><button onClick={() => start(i)}><time>{x.time}</time><span><b>{x.tool} {x.unit}</b>{x.signal} 기준 벗어남</span><em data-new={!ok || undefined}>{ok ? '처리함' : '확인 전'}</em><ChevronRight size={18} /></button></li>
-            })}</ul>
-          </div>
-        </Tablet>
-      ) : step === 0 ? (
-        <Tablet clock={c.time}>
-          {head(`${c.tool} ${c.unit}`, () => { setId(-1); setView('alarms') })}
+      ) : !c ? null : step === 0 ? (
+        <Tablet>
+          {head(`${c.tool} ${c.unit}`, () => { setId(-1); setView('home') })}
           <div className="dtBody" ref={body}>
             <Way at={0} />
             <h3>{c.signal}이 기준을 벗어났어요</h3>
@@ -257,8 +258,8 @@ export function Duty({ at = 'home', close, tools, solved }: { at?: 'home' | 'ala
           <div className="dtFootbar"><button className="dtMain" onClick={visit}>장비 앞으로 가기</button></div>
         </Tablet>
       ) : step === 1 ? (
-        <Tablet clock={c.time}>
-          {head(`${c.tool} ${c.unit}`, () => { setId(-1); setView('alarms') })}
+        <Tablet>
+          {head(`${c.tool} ${c.unit}`, () => { setId(-1); setView('home') })}
           <div className="dtBody" ref={body}>
             <Way at={1} />
             <h3>조작 화면의 값을 비교해 보세요</h3>
@@ -273,7 +274,7 @@ export function Duty({ at = 'home', close, tools, solved }: { at?: 'home' | 'ala
         </Tablet>
       ) : (
         <Monitor>
-          {head(`${c.tool} ${c.unit} · ${c.signal}`, () => { setId(-1); setView('alarms') })}
+          {head(`${c.tool} ${c.unit} · ${c.signal}`, () => { setId(-1); setView('home') })}
           <Way at={step} />
           {step < 4 ? (
             <div className="dtSplit" ref={body}>

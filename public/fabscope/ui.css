@@ -3653,12 +3653,12 @@ select {
 }
 .journey button.now,
 .journey button:hover {
-  background: var(--c-accent);
-  color: #fff;
+  background: none;
+  color: var(--c-ink);
 }
 .journey button.past {
-  background: #2d323a;
-  color: #a9e1d9;
+  background: none;
+  color: var(--c-ink-2);
 }
 .journey button.past b {
   background: var(--c-accent);
@@ -4274,3 +4274,23 @@ header.tHead { padding-left: clamp(18px, 2.35vw, 48px); }
 .camera .zoomField { width: 56px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: none; color: inherit; font: 500 13px/20px var(--font-sans); text-align: center; font-variant-numeric: tabular-nums; cursor: text; }
 .camera .zoomField:hover { background: #2d323a; }
 .camera .zoomField:focus { outline: 1.5px solid #fff; background: #11141b; }
+
+/* 라인 도면 */
+.plan { position: absolute; right: 24px; bottom: 76px; width: 232px; padding: 10px; border-radius: 16px; background: #ffffffeb; color: #22272e; box-shadow: 0 0 0 1px #161a1f14, 0 8px 24px #161a1f33; pointer-events: auto; }
+.plan svg { display: block; width: 100%; height: auto; }
+.planRoom { fill: #eef1f4; stroke: #cfd6dd; }
+.plan g[role] { cursor: pointer; outline: none; }
+.plan g[role] rect { fill: #fff; stroke: #b9c1ca; transition: fill .12s; }
+.plan g[role]:hover rect, .plan g[role]:focus-visible rect { fill: #dfe4e9; }
+.plan g[role] text { fill: #4d545e; font: 600 13px var(--font-sans); pointer-events: none; }
+.plan g[data-on] rect { fill: #22272e; stroke: #22272e; }
+.plan g[data-on] text { fill: #fff; }
+.planMe { pointer-events: none; }
+.planMe path { fill: #f2862b55; }
+.planMe circle { fill: #f2862b; stroke: #fff; stroke-width: 2; }
+.ov-foot .plan p { margin: 8px 4px 0; color: #4d545e; font: 400 13px/20px var(--font-sans); }
+.plan p b { color: #22272e; font-weight: 600; }
+.plan .planClose { position: absolute; right: -8px; top: -12px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 50%; background: #fff; color: #22272e; box-shadow: 0 0 0 1px #161a1f1f, 0 2px 8px #161a1f33; }
+.walkApp .planOpen { position: absolute; right: 24px; bottom: 76px; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 12px; background: #fff; color: #22272e; font: 500 14px/20px var(--font-sans); box-shadow: 0 0 0 1px #161a1f14, 0 4px 12px #161a1f1f; pointer-events: auto; }
+@media (max-width: 1000px), (max-height: 560px) { .plan, .walkApp .planOpen { display: none; } }
+.walkApp .phPlayer .phRate { width: 52px; font: 600 14px/20px var(--font-sans); font-variant-numeric: tabular-nums; }

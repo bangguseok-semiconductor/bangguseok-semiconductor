@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type WheelEvent } from 'react'
 import { Icon } from './Icon'
-import { catalog, findLessons, lineCards, type CatalogId } from './catalog'
+import { catalog, didLine, findLessons, lineCards, type CatalogId } from './catalog'
 import { fabLessons, fabLessonIds, isFabLesson, type FabLessonId } from './fabscope/fabLessons'
 import { progressOf, type Progress } from './fabscope/study/progress'
 import { StudyRoom } from './StudyRoom'
@@ -95,7 +95,8 @@ const no = (id: CatalogId) => (isFabLesson(id) ? fabLessonIds.indexOf(id) + 1 : 
 /** 사진 카드. 세 장 이상이면 처음과 끝이 이어져요 */
 function Deck({ items, at, onPick, onOpen, all }: Of & { onOpen: (id: CatalogId) => void }) {
   const n = items.length,
-    loop = n > 4,
+    /* 처음과 끝이 어디인지 알 수 있게 이어 붙이지 않아요 */
+    loop = false,
     box = useRef<HTMLDivElement>(null),
     [size, setSize] = useState({ w: 1200, h: 800 }),
     [pos, set] = useState(at),
@@ -215,7 +216,13 @@ function Deck({ items, at, onPick, onOpen, all }: Of & { onOpen: (id: CatalogId)
               </b>
               <span>{c.sub}</span>
             </div>
-            {p && p.state !== 'before' && <em>{p.state === 'done' ? '완료' : `${p.done}/${p.total}`}</em>}
+            {p && p.state !== 'before' && (
+              <em data-done={p.state === 'done' || undefined}>
+                {p.state === 'done' ? <><Icon name="check-lg" size={14} />완료</> : `${p.done} / ${p.total} 공부 중`}
+                <i style={{ width: `${(100 * p.done) / Math.max(1, p.total)}%` }} />
+              </em>
+            )}
+            {!p && didLine().includes(id) && <em data-did=""><Icon name="check-lg" size={14} />해 봤어요</em>}
           </article>
         )
       })}
@@ -226,11 +233,12 @@ function Deck({ items, at, onPick, onOpen, all }: Of & { onOpen: (id: CatalogId)
 const Rail = ({ items, at, onPick, all }: Of) => (
   <ol className="srRail" data-short={items.length < 2 || undefined} data-loose={!items.every(isFabLesson) || undefined}>
     {items.map((id, k) => {
-      const done = isFabLesson(id) && all[id].state === 'done'
+      const state = isFabLesson(id) ? all[id].state : 'before',
+        done = state === 'done'
       return (
         <li key={id}>
           <button type="button" aria-current={k === at || undefined} aria-label={`${catalog[id].title}${done ? ' · 완료' : ''}`} onClick={() => onPick(id)}>
-            <i data-done={done || undefined}>{done ? <Icon name="check-lg" size={14} /> : (no(id) ?? k + 1)}</i>
+            <i data-done={done || undefined} data-going={state === 'on' || undefined}>{done ? <Icon name="check-lg" size={14} /> : (no(id) ?? k + 1)}</i>
             <span>{catalog[id].title}</span>
           </button>
         </li>

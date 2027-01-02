@@ -23,14 +23,14 @@
 .srCard:after{content:'';position:absolute;inset:-1px;border-radius:inherit;background:var(--gray-800);opacity:var(--dim);pointer-events:none}
 .srCard img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:14px;pointer-events:none}
 .srCard>div{display:grid;align-content:center;height:66px;padding:0 6px}.srCard b,.srCard span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.srCard b{color:#fff;font-size:16px;font-weight:600;line-height:24px}.srCard span{color:var(--gray-100);font-size:14px;line-height:20px}
-.srCard em{position:absolute;right:16px;bottom:30px;padding:0 8px;border-radius:8px;background:#ffffff29;color:#fff;font-size:13px;font-style:normal;font-weight:600;line-height:28px;font-variant-numeric:tabular-nums}
+.srCard em{position:absolute;right:16px;top:16px;display:flex;align-items:center;gap:4px;overflow:hidden;padding:0 12px 4px;border-radius:8px;background:#161a1fd9;color:var(--orange-500);font-size:14px;font-style:normal;font-weight:600;line-height:32px;font-variant-numeric:tabular-nums}.srCard em i{position:absolute;left:0;bottom:0;height:3px;background:var(--orange-500)}.srCard em[data-done]{padding-bottom:0;background:var(--orange-500);color:#fff}.srCard em[data-done] i{display:none}
 /* 공정 순서 줄 */
 .srRail{display:flex;max-width:960px;width:calc(100% - 64px)}.srRail li{position:relative;flex:1;min-width:0}.srRail[data-short]{display:none}
 .srRail li+li:before{content:'';position:absolute;top:19px;right:calc(50% + 20px);left:calc(-50% + 20px);height:2px;border-radius:1px;background:#ffffff33}
-.srRail[data-loose] li+li:before{display:none}
+.srRail[data-loose] li+li:before{display:none}.srRail[data-loose]{width:auto;justify-content:center}.srRail[data-loose] li{flex:0 0 112px}
 .srRail button{display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;padding:4px 0;border:0;border-radius:12px;background:none;color:var(--soft);font-size:13px;line-height:20px}
 .srRail i{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;box-shadow:inset 0 0 0 1px #ffffff59;font-size:13px;font-style:normal;font-weight:600}.srRail button:hover{color:#fff}.srRail button:hover i{background:#ffffff24}
-.srRail i[data-done]{background:#ffffff33;color:#fff}.srRail [aria-current]{color:#fff;font-weight:600}.srRail [aria-current] i,.srRail [aria-current]:hover i{background:#fff;color:var(--gray-900);box-shadow:none}
+.srRail i[data-done]{background:var(--orange-500);color:#fff;box-shadow:none}.srRail i[data-going]{box-shadow:inset 0 0 0 2px var(--orange-500);color:var(--orange-500)}.srRail [aria-current]{color:#fff;font-weight:600}.srRail [aria-current] i,.srRail [aria-current]:hover i{background:#fff;color:var(--gray-900);box-shadow:none}
 .srRail span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* 주제 고르기: 왼쪽은 고른 공정 카드, 오른쪽은 공부할 순서 */
 .srInside{display:grid;grid-template-columns:320px minmax(0,640px);gap:48px;justify-content:center;align-content:center;align-items:center}
@@ -56,3 +56,6 @@
  .srFace h1{font-size:18px;line-height:24px}.srFace img{width:104px;height:104px}.srMeter{margin-top:8px;gap:4px}
  .srList h2{margin-bottom:12px;font-size:18px;line-height:24px}.srList button{gap:12px;padding-right:12px}.srList img{width:72px;height:56px}.srList small{font-size:13px}.srList em[data-again],.srList small:has(+[data-again]){display:none}.srList small[data-again]{display:block}
 }
+
+.srCard em[data-did]{padding-bottom:0;color:#fff}
+@media(max-width:600px){.srRail[data-loose] li{flex:none}}

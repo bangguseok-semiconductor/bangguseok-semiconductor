@@ -20,7 +20,6 @@ import {
   Pause,
   Play,
   Plus,
-  Repeat2,
   RotateCcw,
   ScanLine,
   Tags,
@@ -232,8 +231,7 @@ function FreeView({ lesson, bay, full, close, change, onBay, slide, learn }: Pro
   const dialog = useRef<HTMLDialogElement>(null),
     [playing, setPlay] = useState(true),
     [position, set] = useState(0),
-    [speed, rate] = useState(full ? 6 : 1),
-    [repeat, loop] = useState(false)
+    [speed, rate] = useState(full ? 6 : 1)
   const [three, mode] = useState(false),
     [labels, label] = useState(true),
     [tab, show] = useState(false),
@@ -303,11 +301,8 @@ function FreeView({ lesson, bay, full, close, change, onBay, slide, learn }: Pro
         prev = now
         let n = clock.current + tick
         if (n >= end) {
-          if (repeat) n = n % end
-          else {
-            setPlay(false)
-            n = end
-          }
+          setPlay(false)
+          n = end
         }
         seek(n)
       }
@@ -315,7 +310,7 @@ function FreeView({ lesson, bay, full, close, change, onBay, slide, learn }: Pro
     }
     id = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(id)
-  }, [playing, speed, repeat, three, end])
+  }, [playing, speed, three, end])
   function key(e: React.KeyboardEvent) {
     if (/^Key[WASD]$/.test(e.code) || e.key === 'Shift') return
     e.stopPropagation()
@@ -689,19 +684,8 @@ function FreeView({ lesson, bay, full, close, change, onBay, slide, learn }: Pro
               '%)',
           }}
         />
-        <button title="반복 재생" aria-pressed={repeat} onClick={() => loop(!repeat)}>
-          <Repeat2 size={19} />
-        </button>
-        <select value={speed} aria-label="시연 배속" onChange={(e) => rate(+e.target.value)}>
-          {[0.25, 0.5, 1, 1.5, 2, 4, 6, 8, 12].map((s) => (
-            <option key={s} value={s}>
-              {s}×
-            </option>
-          ))}
-        </select>
-        <span className="phSim">
-          {complete ? '시연 완료' : Math.ceil((end - position) / speed) + '초 남음'} · 모의 시간
-        </span>
+        {/* 누를 때마다 다음 속도로 바뀌고, 가장 빠른 다음에는 처음 속도로 돌아와요 */}
+        <button className="phRate" aria-label={`재생 속도 ${speed}배`} title="재생 속도" onClick={() => rate((n) => { const all = full ? [1, 2, 4, 6, 8] : [0.5, 1, 1.5, 2, 4]; return all[(all.indexOf(n) + 1) % all.length] })}>{speed}×</button>
       </div>
     </dialog>
   )

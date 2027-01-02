@@ -112,3 +112,21 @@
  .dtHello{display:grid;grid-template-columns:200px 1fr;align-content:center;gap:0 24px;padding:8px 20px;text-align:left}.dtMark{display:none}.dtHello h2{margin:0;font-size:20px;line-height:28px}.dtHello ul{grid-column:2;grid-row:1/4;gap:8px;margin:0!important}.dtHello .dtTile{width:40px;height:40px}.dtHello .dtMain{margin-top:12px}
 }
 @media(prefers-reduced-motion:reduce){.dtTablet,.dtOffice,.dtHello>*,.dtDialog::backdrop{animation:none}.dtDialog[data-going] .dtTablet{transition:none}}
+
+/* 태블릿 안: 사이트와 같은 점 배경, 흰 카드, 같은 단추 */
+.dtGlass .dtScreen{background:#f4f5f7 radial-gradient(circle,#cfd3d8 1px,#0000 1.2px) 0 0/16px 16px;color:#161a1f}
+.dtScreen .dtStatus{background:#fff}.dtScreen .dtHead{background:#fff;border-bottom:1px solid #e3e6e9}.dtScreen .dtHead h2{font-weight:600}
+.dtScreen .dtBody:not(.dtBoard){margin:16px;padding:20px 24px;border-radius:16px;background:#fff;box-shadow:0 0 0 1px #e3e6e9}
+.dtScreen .dtFootbar{background:#fff}
+.dtBoard{display:grid;align-content:start;gap:16px;padding:16px}
+.dtCard{border-radius:16px;background:#fff;box-shadow:0 0 0 1px #e3e6e9}.dtCard>.dtList{padding:0 12px 8px!important}.dtCard .dtList button{min-height:72px}
+.dtCardHead{display:flex;align-items:center;justify-content:space-between;padding:16px 20px 8px}.dtCardHead h3{font-size:16px;line-height:24px}.dtCardHead span{color:#5b636e;font-size:14px}.dtCardHead span[data-new]{color:#b85504;font-weight:600}
+.dtLinks{display:grid;grid-template-columns:1fr 1fr;gap:16px}.dtDialog .dtLinks button{display:flex;align-items:center;gap:16px;min-height:80px;padding:12px 20px;border:0;color:#5b636e;font-size:14px;line-height:20px;text-align:left}.dtDialog .dtLinks button:hover{background:#f4f5f7}.dtLinks span{flex:1}.dtLinks b{display:block;color:#161a1f;font-size:16px;font-weight:600;line-height:24px}.dtLinks svg:first-child{color:#161a1f}
+.dtScreen .dtHello{display:grid;align-content:center;justify-items:stretch;gap:0;box-sizing:border-box;width:min(440px,calc(100% - 32px));height:auto;margin:auto;padding:32px;border-radius:16px;background:#fff;color:#161a1f;text-align:left;box-shadow:0 0 0 1px #e3e6e9}
+.dtScreen .dtHello h2{color:#161a1f;font-size:22px;font-weight:600;line-height:32px}.dtScreen .dtHello p{margin-top:4px;color:#4d545e;font-size:15px;line-height:24px}
+.dtScreen .dtHello ul{display:grid;grid-template-columns:1fr;gap:0;width:auto;margin:20px 0 24px}.dtScreen .dtHello li{display:flex;align-items:center;gap:16px;padding:12px 0;border-top:1px solid #e3e6e9;color:#4d545e;font-size:14px;line-height:20px;text-align:left}.dtScreen .dtHello li svg{flex:none;color:#161a1f}.dtScreen .dtHello li b{display:block;color:#161a1f;font-size:15px;font-weight:600;line-height:24px}
+.dtDialog .dtMain{border-radius:8px}
+@media(max-width:700px){.dtLinks{grid-template-columns:1fr;gap:12px}.dtBoard{gap:12px;padding:12px}.dtScreen .dtBody:not(.dtBoard){margin:12px;padding:16px}}
+.dtScreen .dtHello{flex:none}
+.dtScreen .dtHello{max-height:calc(100% - 52px);overflow:auto}
+.dtList time small{display:block;font-size:13px;line-height:20px}
