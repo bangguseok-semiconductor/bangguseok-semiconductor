@@ -1,15 +1,15 @@
 import type { FabLessonId } from '../fabLessons.ts'
-/* 학습 진행. 학습 홈(카드)과 공정 화면이 같은 기록을 읽어요. 이 브라우저에만 저장돼요 */
-export type TopicMeta = { id: string; name: string; line: string }
-/** 주제로 나눠 배우는 공정. 여기에 공정을 더하면 홈 카드와 공정 화면이 함께 주제별 학습으로 바뀌어요 */
+/* 학습 진행. 공정 고르기, 주제 고르기, 공부 화면이 같은 기록을 읽어요. 이 브라우저에만 저장돼요 */
+export type TopicMeta = { id: string; name: string; line: string; /** 풀 문제 수 */ quiz?: number }
+/** 주제로 나눠 배우는 공정. 여기에 공정을 더하면 고르는 화면과 공부 화면이 함께 주제별로 바뀌어요 */
 export const studyTopics: Partial<Record<FabLessonId, TopicMeta[]>> = {
   etch: [
     { id: 'gear', name: '장비', line: 'ICP와 CCP는 무엇이 다를까요' },
-    { id: 'material', name: '방법과 재료', line: '건식과 습식, 가스, 가림막' },
+    { id: 'material', name: '방법과 재료', line: '건식과 습식, 가스, 가림막', quiz: 3 },
     { id: 'condition', name: '조건', line: '압력, 전력, 산소, 시간 맞추기' },
-    { id: 'flaw', name: '불량', line: '모양을 보고 원인 찾기' },
-    { id: 'measure', name: '측정', line: '언제, 무엇으로 잴까요' },
-    { id: 'data', name: '데이터', line: '지도와 관리도로 이상 찾기' },
+    { id: 'flaw', name: '불량', line: '모양을 보고 원인 찾기', quiz: 5 },
+    { id: 'measure', name: '측정', line: '언제, 무엇으로 잴까요', quiz: 3 },
+    { id: 'data', name: '데이터', line: '지도와 관리도로 이상 찾기', quiz: 3 },
   ],
 }
 export type Study = { topic?: string; at: Record<string, number>; done: string[]; pages: Record<string, unknown> }

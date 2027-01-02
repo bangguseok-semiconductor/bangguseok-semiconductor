@@ -43,7 +43,7 @@ const finds: Page[] = dataCases.map((c, n) => ({
   View: (p) => <DataSolve n={n as 0 | 1 | 2} mark={dataOf(p.saved)} save={p.save} />,
 }))
 export const etchCourse: Course = {
-  foot: <div className="etLab"><Sources /></div>,
+  foot: <Sources />,
   topics: [
     { id: 'gear', keep: keep.gear, pages: [show('gear1', () => <Compare of={versus.tool} />), { id: 'gear2', task: true, View: (p) => <Which pass={p.pass} /> }] },
     {
