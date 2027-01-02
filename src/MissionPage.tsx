@@ -11,7 +11,7 @@ import {readLessonNote,writeLessonNote} from './lessonNoteStore';
 import './mission.css';
 import './fabscope/etch/etch-lab.css';
 import {HolePic,QuizFigure,TuneTask} from './fabscope/etch/EtchLab';
-import {base,etch,moves,type Knobs} from './fabscope/etch/model';
+import {amount,base,dial,etch,moves,num,type Knobs} from './fabscope/etch/model';
 import {flaws,knobs} from './fabscope/etch/course';
 
 /* 퀴즈 미션 페이지
@@ -20,7 +20,7 @@ import {flaws,knobs} from './fabscope/etch/course';
 type Answer=number|string[]|Knobs|null;
 const isKnobs=(a:Answer):a is Knobs=>!!a&&typeof a==='object'&&!Array.isArray(a);
 /* 바꾼 조건을 말로: '압력 기준 → 낮음' */
-const tuned=(q:Extract<MissionQ,{kind:'tune'}>,a:Knobs)=>knobs.filter(x=>a[x.id]!==({...base,...q.start})[x.id]).map(x=>`${x.name} ${x.words[({...base,...q.start})[x.id]+2]} → ${x.words[a[x.id]+2]}`).join(', ')||'바꾸지 않음';
+const tuned=(q:Extract<MissionQ,{kind:'tune'}>,a:Knobs)=>knobs.filter(x=>a[x.id]!==({...base,...q.start})[x.id]).map(x=>`${x.name} ${num(amount(x.id,({...base,...q.start})[x.id]))} → ${num(amount(x.id,a[x.id]))} ${dial[x.id][2]}`).join(', ')||'바꾸지 않음';
 const answerText=(q:MissionQ)=>q.kind==='choice'?q.options[q.answer]:q.kind==='order'?q.items.join(' → '):`예: ${tuned(q,{...base,...q.start,...q.sample})}`;
 const pickedText=(q:MissionQ,a:Answer)=>q.kind==='choice'?(typeof a==='number'?q.options[a]:'—'):q.kind==='tune'?(isKnobs(a)?tuned(q,a):'—'):(Array.isArray(a)&&a.length?a.join(' → '):'—');
 const shuffle=<T,>(list:T[],seed:number)=>{const a=[...list];let x=seed||1;for(let i=a.length-1;i>0;i--){x=(x*9301+49297)%233280;const j=Math.floor(x/233280*(i+1));[a[i],a[j]]=[a[j],a[i]]}if(a.every((v,i)=>v===list[i])&&a.length>1)a.push(a.shift()!);return a};

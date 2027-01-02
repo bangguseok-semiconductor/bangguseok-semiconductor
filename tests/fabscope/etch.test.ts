@@ -1,24 +1,24 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { statSync } from 'node:fs'
-import { base, etch, filmOf, gas0, trench, glow, moves, results, windowOf, type Knobs } from '../../src/fabscope/etch/model.ts'
-import { versus, which, oxygen, undercut, cases, checks, flaws, match, steps, knobs, sample, tools, wrap } from '../../src/fabscope/etch/course.ts'
+import { amount, base, dial, etch, film, limit, wear, filmOf, gas0, trench, glow, moves, results, windowOf, type Knobs } from '../../src/fabscope/etch/model.ts'
+import { masks, units, versus, which, oxygen, undercut, cases, checks, flaws, match, steps, knobs, sample, tools, wrap } from '../../src/fabscope/etch/course.ts'
 import { ETCH_SETS, etchQuiz, etchSet } from '../../src/fabscope/etch/quiz.ts'
 const at = (k: Partial<Knobs>, fine = 1, worn = 0) => etch({ ...base, ...k }, fine, worn)
 const zero = at({})
-test('식각 중급: 기준 조건은 불량이 없고, 결과 다섯 가지가 모두 기준이에요', () => {
+test('식각 중급: 기준 조건은 불량이 없고, 결과 네 가지가 모두 기준이에요', () => {
   assert.deepEqual(zero.flaws, [])
   assert.ok(results(zero).every((r) => !r.changed), JSON.stringify(results(zero)))
-  assert.equal(results(zero).length, 5)
+  assert.equal(results(zero).length, 4)
 })
 test('식각 중급: 조건마다 쓴 설명과 그림의 방향이 같아요', () => {
   const up = (k: string, n = 2) => at({ [k]: n })
   assert.ok(up('p').bow > zero.bow && up('p').lag > zero.lag)
   assert.ok(up('p', -1).lag < zero.lag && up('p', -1).speed < zero.speed && up('p', -2).bow <= zero.bow)
-  assert.ok(up('s').speed > zero.speed && up('s').sel < zero.sel && up('s', -2).run < zero.run)
+  assert.ok(up('s').speed > zero.speed && up('s').sel === zero.sel && up('s').nm.silicon > zero.nm.silicon && up('o').speed === zero.speed && up('s', -2).run < zero.run)
   assert.ok(up('b').speed > zero.speed && up('b').mask < zero.mask && up('b').wide > zero.wide && up('b').sel < zero.sel)
   assert.ok(up('b', -2).speed < zero.speed && up('b', -2).flaws.includes('under'))
-  assert.ok(up('o', -1).sel > zero.sel && up('o', -1).wide < zero.wide && up('o', -2).flaws.includes('under'))
+  assert.ok(up('o', -1).sel > zero.sel && up('o', -1).narrow <= zero.narrow && up('o', -1).nm.mask > zero.nm.mask && up('o', 1).nm.mask < zero.nm.mask && up('o', -2).flaws.includes('under'))
   assert.ok(up('o', 1).bow > zero.bow && up('o', 1).sel < zero.sel)
   /* 산소가 많을수록 보호막이 얇아요 */
   for (let v = -2; v < 2; v++) assert.ok(filmOf({ ...base, o: v }) > filmOf({ ...base, o: v + 1 }))
@@ -39,7 +39,10 @@ test('식각 중급: 불량 4종과 문제 5개가 그림에서 실제로 그 �
   assert.equal(new Set(flaws.map((f) => f.id)).size, 4)
   assert.deepEqual([...new Set(cases.map((c) => c.flaw))].sort(), flaws.map((f) => f.id).sort())
   for (const c of cases) {
-    assert.deepEqual(at(c.knobs, c.fine, c.worn).flaws, [c.flaw], c.title)
+    /* 바이어스가 센 문제는 감광막도 모자라요. 글에 '감광막도 얇아졌어요'라고 적었는지 함께 봐요 */
+    const got = at(c.knobs, c.fine, c.worn).flaws
+    assert.deepEqual(got.filter((f) => f !== 'mask'), [c.flaw], c.title)
+    if (got.includes('mask')) assert.match(c.asks[1].q, /감광막도 평소보다 얇/)
     assert.deepEqual(at({ ...c.knobs, ...c.fixed }, c.fine, c.worn).flaws, [], c.title + ' 고친 뒤')
     /* 고친 뒤 '벽이 곧아졌어요'라고 쓰면 그림의 벽도 거의 곧아야 해요 */
     if (/벽이 곧아졌/.test(c.end)) assert.ok(at({ ...c.knobs, ...c.fixed }, c.fine, c.worn).bow < 0.03, c.title)
@@ -80,8 +83,9 @@ test('식각 중급: 튜토리얼 → 조건 알아보기 → 합격 조건 찾�
   assert.ok(need.every((x) => x.far >= 1 && x.far <= 3), JSON.stringify(need))
 })
 test('식각 중급: 불합격 항목에 적힌 "먼저 볼 조건"을 바꾸면 그 불합격이 실제로 풀려요', () => {
-  assert.equal(new Set(checks.flatMap((c) => Object.keys(c.bad))).size, 4)
-  assert.equal(checks.length, 3)
+  assert.equal(new Set(checks.flatMap((c) => Object.keys(c.bad))).size, 5)
+  assert.equal(checks.length, 4)
+  assert.match(steps.flatMap((x) => (x.kind === 'intro' ? [x.body] : []))[0], /네 가지가 모두 맞으면/)
   for (const s of steps) if (s.kind === 'find') {
     const k = { ...base, ...s.start }
     for (const f of etch(k).flaws) {
@@ -139,7 +143,7 @@ test('식각 중급: 합격 조건 찾기는 보여 준 조건만으로 풀리�
   assert.ok(new Set(steps.flatMap((s) => (s.kind === 'find' ? [s.answer] : []))).size === 3)
   /* 답이 아닌 보기의 설명도 그림과 맞아요 */
   assert.ok(at({ p: 2 }).flaws.includes('bow') && at({ o: 1 }).flaws.includes('bow') && at({ t: 2 }).flaws.includes('silicon'))
-  assert.ok(at({ b: 2 }).speed > zero.speed && !at({ p: 2, t: -1 }).flaws.includes('silicon') && at({ b: -1, o: -1 }).narrow < 1 && !at({ b: -1, o: -1 }).flaws.includes('bow'))
+  assert.ok(at({ b: 2 }).speed > zero.speed && !at({ p: 2, t: -1 }).flaws.includes('silicon') && at({ b: -1, o: -1 }).narrow < 1 && at({ b: 2 }).bow < 0.01 && at({ b: 2 }).nm.mask < 30 && !at({ b: -1, o: -1 }).flaws.includes('bow'))
 })
 
 test('식각 퀴즈: 10문제씩 세 묶음이면 모든 문제가 나오고, 한 묶음 안에서 겹치지 않아요', () => {
@@ -271,4 +275,60 @@ test('가스 비교: 실리콘은 쓰는 곳을 함께 말하고, 산화막은 �
   assert.match(versus.si.field, /게이트.*실리콘.*HBr·Cl₂/)
   assert.match(versus.ox.field, /둘 다 써요/)
   assert.ok(!/더 많이 써요|주로/.test(JSON.stringify(versus.ox)))
+})
+
+/* ── 단위와 숫자 ── */
+const all = Array.from({ length: 3125 }, (_, i) => {
+  const v = [0, 1, 2, 3, 4].map((j) => (Math.floor(i / 5 ** j) % 5) - 2)
+  return { p: v[0], s: v[1], b: v[2], o: v[3], t: v[4] } as Knobs
+})
+test('식각 숫자: 모든 조건 조합에서 화면의 숫자로 계산하면 화면의 결과가 그대로 나와요', () => {
+  for (const k of all) for (const [fine, worn] of [[1, 0], [1.7, 0], [1, 0.4]]) {
+    const { nm: n, flaws: f } = etch(k, fine, worn), id = JSON.stringify(k)
+    assert.equal(n.depth, Math.round((n.rate * n.sec) / 60), id + ' 속도 × 시간')
+    assert.equal(n.silicon, Math.round(Math.max(0, n.depth - film.oxide) / n.sel), id + ' 실리콘')
+    assert.equal(n.mask, film.mask - Math.round(n.depth / n.selMask), id + ' 감광막')
+    assert.ok(n.small <= n.big && n.big <= film.oxide && Number.isInteger(n.rate) && n.bow >= 0 && n.top >= film.hole, id)
+    /* 합격·불합격은 화면에 보이는 숫자와 기준으로만 갈려요 */
+    assert.equal(f.includes('under'), n.big < film.oxide, id)
+    assert.equal(f.includes('arde'), n.big === film.oxide && n.small < film.oxide, id)
+    assert.equal(f.includes('bow'), n.bow > limit.bow, id)
+    assert.equal(f.includes('silicon'), n.silicon > limit.silicon, id)
+    assert.equal(f.includes('mask'), n.mask < limit.mask, id)
+  }
+  const pass = all.filter((k) => !etch(k).flaws.length).length
+  assert.ok(pass > 150 && pass < 1000, '합격 조합 ' + pass)
+})
+test('식각 숫자: 가운데 조건은 특허 레시피 그대로이고, 글에 적은 숫자가 모형과 같아요', () => {
+  assert.deepEqual([dial.p[0], dial.s[0], dial.b[0], dial.o[0], dial.t[0]], [15, 2200, 1800, 20, 270])
+  assert.deepEqual([zero.nm.rate, zero.nm.selMask, film.oxide, film.mask, film.hole], [533, 6, 2000, 660, 150])
+  for (const k of ['p', 's', 'b', 'o', 't'] as const) assert.ok(amount(k, -2) > 0)
+  const n = (t: string) => +t.replace(/,/g, '').match(/\d+/)![0]
+  for (const c of checks) assert.equal(n(c.limit), { depth: film.oxide, bow: limit.bow, silicon: limit.silicon, mask: limit.mask }[c.id], c.name)
+  for (const s of steps) if (s.kind === 'try') assert.equal(n(s.go.replace(/^. 를 눌러/, '')), amount(s.knob, s.to), s.go)
+  const bow = cases.find((c) => c.worn)!
+  assert.match(bow.symptom, new RegExp(`${amount('b', 0).toLocaleString('en-US')} W에서 ${amount('b', 1).toLocaleString('en-US')} W로`))
+  for (const u of ['nm', '선택비', ...Object.values(dial).map((d) => d[2]).filter((u) => u !== '초')]) assert.ok(units[u], u)
+  /* 학생이 외울 글에는 자신 없는 말을 쓰지 않아요 */
+  assert.ok(!/교육용 값|산소[^.]*(빨라|느려)져요\./.test(JSON.stringify([steps, knobs, flaws, masks, etchQuiz, wrap])))
+})
+test('식각 퀴즈: 계산 문제의 정답이 문제에 적힌 숫자로 실제로 나와요', () => {
+  const find = (re: RegExp) => [1, 2, 3].flatMap((l) => etchQuiz[l as 1]).find((q) => re.test(q.q)) as { q: string; options: string[]; answer: number; fig?: { table: string[][] } }
+  const is = (re: RegExp, v: string) => { const q = find(re); assert.equal(q.options[q.answer], v, q.q) }
+  const min = (2000 / 500) * 1.2
+  is(/20% 더 깎으려면/, `${Math.floor(min)}분 ${Math.round((min % 1) * 60)}초`)
+  is(/선택비가 6이에요/, `${2400 / 6} nm`)
+  is(/10\.6으로 올랐어요/, `약 ${Math.round((2400 / 6 - 2400 / 10.6) / 10) * 10} nm`)
+  is(/종점 뒤 48초/, `${((48 / 60) * 500) / 20} nm`)
+  const t = find(/얼마나 불룩해졌는지/).fig!.table
+  for (const [i, p] of [[1, 0], [2, 2]]) for (const [j, b] of [[1, -1], [2, 1]]) assert.equal(t[i][j], `${at({ p, b }).nm.bow} nm`)
+  assert.ok(t[1][0].includes(String(amount('p', 0))) && t[2][0].includes(String(amount('p', 2))) && t[0][1].includes('1,400') && t[0][2].includes('2,200') && amount('b', -1) === 1400 && amount('b', 1) === 2200)
+})
+test('가림막 비교: 깊어질수록 둘 다 더 닳고, 감광막이 먼저 없어져요', () => {
+  const [pr, carbon] = masks.sides.map((s) => masks.depths.map((d) => wear(d, s.sel).left))
+  assert.deepEqual(pr.map((n) => Math.max(0, n)), [260, 60, 0, 0])
+  assert.deepEqual(carbon, [420, 300, 180, 60])
+  assert.ok(masks.depths.every((d, i) => (wear(d, 6).over > 0) === (pr[i] < 0)))
+  assert.match(masks.body, new RegExp(`${film.mask} nm.*20%`))
+  assert.match(masks.field, /얕은 구멍은 감광막.*깊은 구멍은.*탄소막/)
 })
