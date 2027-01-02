@@ -23,7 +23,6 @@ import {equipLesson} from './equipSteps';
    여기서는 양옆 패널만 얹어요. 왼쪽: 부품 알아보기 · 작동 순서, 오른쪽: 메모 · AI.
    작동 순서에서는 웨이퍼가 통에서 나와 → 공정을 거쳐 → 다시 통에 담기는 흐름을 왼쪽 그림과 가운데 장비가 같은 시계로 보여 줘요. */
 const reduced=()=>typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const BACK='라인으로 돌아가기';
 /* 이번에 눌러 본 부품. 다른 장비에 다녀와도 남아 있어요 */
 const looked=new Map<string,Set<string>>();
 
@@ -50,6 +49,7 @@ export default function EquipStudy({equip:e,profile,menu,hidden,onQuiz}:{equip:E
  const[tab,setTab]=useState<'steps'|'parts'>('parts'),[at,setAt]=useState(0),[playing,setPlaying]=useState(false);
  /* 겉모습(0) → 안을 연 모습과 하는 일(1) → 부품 하나씩(2) */
  const[peek,setPeek]=useState(0);
+ const BACK=e.dict?'설비 사전으로 돌아가기':'라인으로 돌아가기';
  const clock=useRef(0),act=fabHost.equip!,shown=lesson?tab:'parts';
  const last=lesson?lesson.steps.length-1:0,found=lesson?lesson.steps.findIndex(s=>at<s.start+s.length):0,step=found<0?last:found,cur=lesson?.steps[step];
  const p=cur?Math.min(1,Math.max(0,(at-cur.start)/cur.length)):0,done=!!lesson&&at>=lesson.length-.02;

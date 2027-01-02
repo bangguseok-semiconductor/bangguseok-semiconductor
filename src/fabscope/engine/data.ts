@@ -1,11 +1,11 @@
 export const floors = [
-  ['팬 데크', '3F · Fan Deck', '공기를 여과하고 온습도를 조절해 클린룸으로 보냅니다.'],
-  ['클린룸', '2F · Cleanroom', '300 mm 웨이퍼가 공정 장비와 계측 장비 사이를 이동합니다.'],
-  ['1층 CSF', 'Clean Sub FAB', '진공 펌프와 배기 처리 장치, 칠러가 공정 장비를 지원합니다.'],
-  ['1층 FSF', 'Facility Sub FAB', '초순수·냉각수·압축공기와 전력을 분배하고 폐수를 처리합니다.'],
-  ['외부 인프라', 'Infrastructure', '냉각탑과 중앙 냉동기, 전력·가스·물류 시설의 역할을 살펴봅니다.'],
-  ['웨이퍼 소재', 'Wafer Lab', '단결정을 성장시켜 얇은 웨이퍼 소재로 가공하는 별도 교육 구역입니다.'],
-  ['패키징', 'Packaging Lab', '개별 칩을 분리하고 연결한 뒤 보호하는 별도 교육 구역입니다.'],
+  ['클린룸 위층', 'Fan Deck', '공기를 거르고 온도와 습도를 맞춰 클린룸으로 내려보내요.'],
+  ['클린룸', 'Cleanroom', '웨이퍼가 공정 장비와 계측 장비 사이를 오가요.'],
+  ['보조 설비층', 'Clean Sub Fab (CSF)', '진공 펌프와 배기 처리 장치, 냉각기가 위층의 공정 장비를 도와요.'],
+  ['시설층', 'Facility Sub Fab (FSF)', '물과 공기, 전기를 나눠 보내고 쓴 물을 처리해요.'],
+  ['건물 바깥', 'Infrastructure', '냉각탑과 중앙 냉동기, 전기·가스·물류 시설이 모여 있어요.'],
+  ['웨이퍼 공장', 'Wafer Fab', '실리콘을 키우고 잘라 웨이퍼를 만드는 별도 공장이에요.'],
+  ['패키징 공장', 'Packaging', '웨이퍼를 칩으로 자르고 잇고 감싸는 별도 공장이에요.'],
 ]
 export const steps = [
   [
@@ -101,134 +101,212 @@ function add(step: number, floor: number, entries: string) {
 add(
   0,
   5,
-  `CRYSTAL-PULLER-01|단결정 성장로|pull|회전하며 인상하는 씨앗 결정 아래로 단결정이 자랍니다.
-WIRE-SAW-01|와이어 소|saw|평행한 와이어로 잉곳을 얇은 원판으로 나눕니다.
-WAFER-GRINDER-01|웨이퍼 연삭기|polish|연삭 휠로 표면을 가공해 두께를 조절합니다.
-WAFER-POLISHER-01|웨이퍼 연마기|polish|패드와 연마재로 표면 거칠기를 줄입니다.`,
+  `CRYSTAL-PULLER-01|단결정 성장로|pull|회전하며 인상하는 씨앗 결정 아래로 단결정이 자라요.
+WIRE-SAW-01|와이어 소|saw|평행한 와이어로 잉곳을 얇은 원판으로 나눠요.
+WAFER-GRINDER-01|웨이퍼 연삭기|polish|연삭 휠로 표면을 가공해 두께를 조절해요.
+WAFER-POLISHER-01|웨이퍼 연마기|polish|패드와 연마재로 표면 거칠기를 줄여요.`,
 )
 add(
   1,
   1,
-  `FURNACE-300|수직 산화로|oven|석영관 속 보트에 여러 장을 쌓아 열산화합니다.
-RTP-300|급속 열처리기|heat|복사열을 이용해 웨이퍼를 짧게 가열합니다.
-DIFFUSION-300|확산로|oven|가열을 통해 고체 속 불순물의 이동을 촉진합니다.`,
+  `FURNACE-300|수직 산화로|oven|석영관 속 보트에 여러 장을 쌓아 열산화해요.
+RTP-300|급속 열처리기|heat|복사열을 이용해 웨이퍼를 짧게 가열해요.
+DIFFUSION-300|확산로|oven|가열을 통해 고체 속 불순물의 이동을 촉진해요.`,
 )
 add(
   2,
   1,
-  `TRACK-300|도포·현상 장비|track|스핀 코터, 열판과 현상 모듈 사이에서 기판을 옮깁니다.
-DUV-LITHO-300|DUV 노광기|lens|렌즈를 이용해 마스크의 패턴을 투영합니다.
-EUV-LITHO-300|EUV 노광기|mirror|진공에서 다층 반사경으로 극자외선을 유도합니다.`,
+  `TRACK-300|도포·현상 장비|track|스핀 코터, 열판과 현상 모듈 사이에서 기판을 옮겨요.
+DUV-LITHO-300|DUV 노광기|lens|렌즈를 이용해 마스크의 패턴을 투영해요.
+EUV-LITHO-300|EUV 노광기|mirror|진공에서 다층 반사경으로 극자외선을 유도해요.`,
 )
 add(
   3,
   1,
-  `ICP-ETCH-300|ICP 플라즈마 식각기|etch|코일에 의한 유도 전기장으로 플라즈마를 형성합니다.
-CCP-ETCH-300|CCP 플라즈마 식각기|etch|전극 사이 전기장으로 방전을 유지합니다.
-HAR-ETCH-300|고종횡비 식각기|etch|폭에 비해 깊은 패턴을 만드는 과정을 나타냅니다.
-WET-ETCH-300|습식 식각기|bath|액체의 선택적 화학 반응으로 막을 제거합니다.`,
+  `ICP-ETCH-300|ICP 플라즈마 식각기|etch|코일에 의한 유도 전기장으로 플라즈마를 형성해요.
+CCP-ETCH-300|CCP 플라즈마 식각기|etch|전극 사이 전기장으로 방전을 유지해요.
+HAR-ETCH-300|고종횡비 식각기|etch|폭에 비해 아주 깊은 구멍을 깎아요.
+WET-ETCH-300|습식 식각기|bath|액체의 선택적 화학 반응으로 막을 제거해요.`,
 )
 add(
   4,
   1,
-  `PECVD-300|PECVD 증착기|cvd|플라즈마로 기체의 반응을 활성화해 웨이퍼 위에 박막을 만듭니다.
-LPCVD-300|LPCVD 증착기|oven|낮은 압력의 반응관 안에서 열에너지를 이용해 막을 형성합니다.
-ALD-300|ALD 증착기|ald|자기 제한적인 표면 반응을 반복해 막을 쌓습니다.
-PEALD-300|PEALD 증착기|ald|순차적인 표면 반응 중 플라즈마를 활용합니다.
-PVD-300|PVD 증착기|pvd|물리적으로 방출한 물질을 기판에 응축합니다.
-EPI-300|에피택시 성장기|heat|기판의 결정 방향을 따라 결정층을 성장시킵니다.
-ION-IMPLANT-300|이온주입기|ion|이온원과 빔라인을 거쳐 이온이 웨이퍼에 도달합니다.`,
+  `PECVD-300|PECVD 증착기|cvd|플라즈마로 기체의 반응을 활성화해 웨이퍼 위에 박막을 만들어요.
+LPCVD-300|LPCVD 증착기|oven|낮은 압력의 반응관 안에서 열에너지를 이용해 막을 형성해요.
+ALD-300|ALD 증착기|ald|자기 제한적인 표면 반응을 반복해 막을 쌓아요.
+PEALD-300|PEALD 증착기|ald|순차적인 표면 반응 중 플라즈마를 활용해요.
+PVD-300|PVD 증착기|pvd|물리적으로 방출한 물질을 기판에 응축해요.
+EPI-300|에피택시 성장기|heat|기판의 결정 방향을 따라 결정층을 성장시켜요.
+ION-IMPLANT-300|이온주입기|ion|이온원과 빔라인을 거쳐 이온이 웨이퍼에 도달해요.`,
 )
 add(
   5,
   1,
-  `METAL-PVD-300|금속 물리 기상 증착|pvd|금속 원자를 기판 위로 이동시켜 얇은 막을 만듭니다.
-ELECTROPLATING-300|전해 도금기|bath|전해액 속 금속 이온을 환원시켜 금속을 채웁니다.
-CMP-300|구리 배선 CMP|polish|패드와 슬러리의 작용으로 단차를 줄입니다.`,
+  `METAL-PVD-300|금속 물리 기상 증착|pvd|금속 원자를 기판 위로 이동시켜 얇은 막을 만들어요.
+ELECTROPLATING-300|전해 도금기|bath|전해액 속 금속 이온을 환원시켜 금속을 채워요.
+CMP-300|구리 배선 CMP|polish|패드와 슬러리의 작용으로 단차를 줄여요.`,
 )
 add(
   6,
   1,
-  `WAFER-PROBER-300|웨이퍼 프로버|test|프로브 카드와 칩의 접점을 정렬합니다.
-MEMORY-TESTER-01|메모리 테스터|rack|기록하고 다시 읽은 테스트 패턴을 비교합니다.
-LOGIC-TESTER-01|로직 테스터|rack|입력에 대응하는 논리 출력을 검사합니다.`,
+  `WAFER-PROBER-300|웨이퍼 프로버|test|프로브 카드와 칩의 접점을 정렬해요.
+MEMORY-TESTER-01|메모리 테스터|rack|기록하고 다시 읽은 테스트 패턴을 비교해요.
+LOGIC-TESTER-01|로직 테스터|rack|입력에 대응하는 논리 출력을 검사해요.`,
 )
 add(
   7,
   6,
-  `BACK-GRINDER-300|후면 연삭기|polish|패키지 두께를 줄이기 위해 웨이퍼 뒷면을 가공합니다.
-DICING-300|다이싱 장비|saw|웨이퍼를 개별 칩으로 분리합니다.
-DIE-BONDER-01|다이 본더|bond|분리한 다이를 집어 기판 위에 배치합니다.
-TC-BONDER-01|열압착 본더|stack|열과 압력으로 접점을 연결하는 개념을 보여 줍니다.
-WIRE-BONDER-01|와이어 본더|bond|칩과 기판의 패드를 가는 금속선으로 잇습니다.
-HYBRID-BONDER-01|하이브리드 본더|stack|정렬한 절연층과 금속 접점을 함께 접합합니다.
-MOLDING-01|몰딩 장비|track|봉지재를 이용해 칩과 배선을 보호합니다.`,
+  `BACK-GRINDER-300|후면 연삭기|polish|패키지 두께를 줄이기 위해 웨이퍼 뒷면을 가공해요.
+DICING-300|다이싱 장비|saw|웨이퍼를 개별 칩으로 분리해요.
+DIE-BONDER-01|다이 본더|bond|분리한 다이를 집어 기판 위에 배치해요.
+TC-BONDER-01|열압착 본더|stack|열과 압력으로 접점을 연결하는 개념을 보여 줘요.
+WIRE-BONDER-01|와이어 본더|bond|칩과 기판의 패드를 가는 금속선으로 이어요.
+HYBRID-BONDER-01|하이브리드 본더|stack|정렬한 절연층과 금속 접점을 함께 접합해요.
+MOLDING-01|몰딩 장비|track|봉지재를 이용해 칩과 배선을 보호해요.`,
 )
 add(
   8,
   1,
-  `SINGLE-WAFER-CLEANER|매엽 세정기|bath|회전하는 웨이퍼에서 입자와 잔류물을 줄입니다.
-DRY-STRIPPER|건식 스트리퍼|etch|반응종을 이용해 남은 감광막을 제거합니다.
-FILM-METROLOGY|박막 계측기|test|광학 응답을 이용해 박막의 특성을 추정합니다.
-CD-SEM|임계치수 측정기|scope|전자빔을 이용해 미세 패턴의 폭을 측정합니다.
-DEFECT-INSPECTOR|결함 검사기|scope|표면 신호에서 국부적인 이상을 찾습니다.
-OVERLAY-METROLOGY|오버레이 계측기|test|층과 층 사이 패턴 위치의 차이를 측정합니다.`,
+  `SINGLE-WAFER-CLEANER|매엽 세정기|bath|회전하는 웨이퍼에서 입자와 잔류물을 줄여요.
+DRY-STRIPPER|건식 스트리퍼|etch|반응종을 이용해 남은 감광막을 제거해요.
+FILM-METROLOGY|박막 계측기|test|광학 응답을 이용해 박막의 특성을 추정해요.
+CD-SEM|임계치수 측정기|scope|전자빔을 이용해 미세 패턴의 폭을 측정해요.
+DEFECT-INSPECTOR|결함 검사기|scope|표면 신호에서 국부적인 이상을 찾아요.
+OVERLAY-METROLOGY|오버레이 계측기|test|층과 층 사이 패턴 위치의 차이를 측정해요.`,
 )
 add(
   -1,
   0,
-  `AHU-01|공기 조화기|air|순환 공기의 온습도를 조절합니다.
-MAU-01|외기 처리기|air|들어오는 외기를 처리하고 배기로 빠져나간 양을 보충합니다.
-FFU-01|팬 필터 유닛|fan|팬과 고성능 필터를 통해 청정 공기를 아래로 보냅니다.
-HEPA-01|고성능 입자 필터|fan|공기 중의 미세 입자를 포집합니다.
-ULPA-01|초고성능 입자 필터|fan|미세 입자의 통과를 줄이는 여과 단계입니다.
-DUCT-01|순환 공조 덕트|air|회수한 공기를 공조 계통으로 유도합니다.`,
+  `AHU-01|공기 조화기|air|순환 공기의 온습도를 조절해요.
+MAU-01|외기 처리기|air|들어오는 외기를 처리하고 배기로 빠져나간 양을 보충해요.
+FFU-01|팬 필터 유닛|fan|팬과 고성능 필터를 통해 청정 공기를 아래로 보내요.
+HEPA-01|고성능 입자 필터|fan|공기 중의 미세 입자를 포집해요.
+ULPA-01|초고성능 입자 필터|fan|미세 입자의 통과를 줄이는 여과 단계예요.
+DUCT-01|순환 공조 덕트|air|회수한 공기를 공조 계통으로 유도해요.`,
 )
 add(
   -1,
   2,
-  `DRY-PUMP-01|건식 진공 펌프|pump|대향 회전하는 스크루가 기체를 가두어 배기 쪽으로 옮깁니다.
-BOOSTER-01|루츠 부스터 펌프|roots|두 로터가 기체를 포획해 후단 펌프 쪽으로 이송합니다.
-TURBO-01|터보 분자 펌프|turbo|다단 회전 날개가 기체 분자에 운동량을 전달합니다.
-SCRUBBER-01|배기 처리 장치|tank|공정 배기 중 처리 대상 성분을 줄입니다.
-CHILLER-01|순환 냉각기|air|열교환을 통해 순환 유체에서 열을 제거합니다.
-RF-GEN-01|RF 전원|rack|고주파 에너지를 공급합니다.
-MATCH-01|임피던스 매칭 장치|rack|전원과 부하 사이의 임피던스를 조정합니다.
-GAS-BOX-01|가스 공급 캐비닛|gas|공정용 기체를 분배하는 개념 장치입니다.
-POWER-01|전장 캐비닛|rack|전력과 제어 신호를 분배합니다.
-FORELINE-01|진공 배관|pipe|공정 챔버와 진공 펌프 계통을 연결합니다.
-EXHAUST-01|공정 배기|pipe|배출 기체를 처리 계통으로 전달합니다.
-CLAW-01|클로 펌프|claw|갈고리 형태의 회전체가 기체를 포획하고 압축합니다.`,
+  `DRY-PUMP-01|건식 진공 펌프|pump|대향 회전하는 스크루가 기체를 가두어 배기 쪽으로 옮겨요.
+BOOSTER-01|루츠 부스터 펌프|roots|두 로터가 기체를 포획해 후단 펌프 쪽으로 이송해요.
+TURBO-01|터보 분자 펌프|turbo|다단 회전 날개가 기체 분자에 운동량을 전달해요.
+SCRUBBER-01|배기 처리 장치|tank|공정 배기 중 처리 대상 성분을 줄여요.
+CHILLER-01|순환 냉각기|air|열교환을 통해 순환 유체에서 열을 제거해요.
+RF-GEN-01|RF 전원|rack|고주파 에너지를 공급해요.
+MATCH-01|임피던스 매칭 장치|rack|전원과 부하 사이의 임피던스를 조정해요.
+GAS-BOX-01|가스 공급 캐비닛|gas|공정용 기체를 분배하는 개념 장치예요.
+POWER-01|전장 캐비닛|rack|전력과 제어 신호를 분배해요.
+FORELINE-01|진공 배관|pipe|공정 챔버와 진공 펌프 계통을 연결해요.
+EXHAUST-01|공정 배기|pipe|배출 기체를 처리 계통으로 전달해요.
+CLAW-01|클로 펌프|claw|갈고리 형태의 회전체가 기체를 포획하고 압축해요.`,
 )
 add(
   -1,
   3,
-  `UPW-01|초순수 공급기|tank|처리된 물을 세정 공정으로 공급합니다.
-PCW-01|공정 냉각수|pump|열을 흡수한 물을 회수해 다시 냉각합니다.
-CDA-01|청정 건조 공기|tank|공압 기기에 깨끗하고 건조한 공기를 공급합니다.
-N2-01|질소 공급기|gas|불활성 분위기를 위한 질소를 분배합니다.
-CHEM-01|약액 공급기|tank|처리 장비에 액체를 분배합니다.
-ABATE-01|중앙 배기 처리|pipe|배기가스를 모아 처리합니다.
-WATER-01|폐수 처리기|bath|배출수를 분리해 처리하는 계통입니다.
-ELEC-01|배전반|rack|수전 전력을 분기별로 나눕니다.
-UPS-01|무정전 전원|rack|순간적인 전원 이상 시 전력 공급을 보조합니다.`,
+  `UPW-01|초순수 공급기|tank|처리된 물을 세정 공정으로 공급해요.
+PCW-01|공정 냉각수|pump|열을 흡수한 물을 회수해 다시 냉각해요.
+CDA-01|청정 건조 공기|tank|공압 기기에 깨끗하고 건조한 공기를 공급해요.
+N2-01|질소 공급기|gas|불활성 분위기를 위한 질소를 분배해요.
+CHEM-01|약액 공급기|tank|처리 장비에 액체를 분배해요.
+ABATE-01|중앙 배기 처리|pipe|배기가스를 모아 처리해요.
+WATER-01|폐수 처리기|bath|배출수를 분리해 처리하는 계통이에요.
+ELEC-01|배전반|rack|수전 전력을 분기별로 나눠요.
+UPS-01|무정전 전원|rack|순간적인 전원 이상 시 전력 공급을 보조해요.`,
 )
 add(
   -1,
   4,
-  `TOWER-01|냉각탑|fan|순환수의 열을 외부로 방출합니다.
-CENTRAL-01|중앙 냉동기|air|냉수 계통에서 열을 제거합니다.
-BULK-01|가스 공급 시설|tank|대량 사용 기체의 공급원입니다.
-GRID-01|전력 시설|rack|시설에서 필요한 전력을 공급합니다.
-PURIFY-01|수처리 시설|bath|공급된 물을 용도에 맞게 정화합니다.
-STOCK-01|물류 시설|track|자재를 보관하고 다음 구역으로 보냅니다.`,
+  `TOWER-01|냉각탑|fan|순환수의 열을 외부로 방출해요.
+CENTRAL-01|중앙 냉동기|air|냉수 계통에서 열을 제거해요.
+BULK-01|가스 공급 시설|tank|대량 사용 기체의 공급원이에요.
+GRID-01|전력 시설|rack|시설에서 필요한 전력을 공급해요.
+PURIFY-01|수처리 시설|bath|공급된 물을 용도에 맞게 정화해요.
+STOCK-01|물류 시설|track|자재를 보관하고 다음 구역으로 보내요.`,
 )
 add(
   -1,
   1,
-  `OHT-01|천장 주행 이송 장치|oht|천장 레일을 따라 밀폐 용기인 FOUP를 이송합니다.
-STOCKER-01|웨이퍼 보관 장치|stocker|FOUP를 다음 공정으로 이동하기 전까지 보관합니다.`,
+  `OHT-01|천장 주행 이송 장치|oht|천장 레일을 따라 밀폐 용기인 FOUP를 이송해요.
+STOCKER-01|웨이퍼 보관 장치|stocker|FOUP를 다음 공정으로 이동하기 전까지 보관해요.`,
 )
+/** 영어 이름. 한글 이름 아래에 적어요 */
+export const english: Record<string, string> = {
+  'CRYSTAL-PULLER-01': 'Crystal Puller',
+  'WIRE-SAW-01': 'Wire Saw',
+  'WAFER-GRINDER-01': 'Wafer Grinder',
+  'WAFER-POLISHER-01': 'Wafer Polisher',
+  'FURNACE-300': 'Vertical Furnace',
+  'RTP-300': 'Rapid Thermal Processor (RTP)',
+  'DIFFUSION-300': 'Diffusion Furnace',
+  'TRACK-300': 'Coater / Developer Track',
+  'DUV-LITHO-300': 'DUV Scanner',
+  'EUV-LITHO-300': 'EUV Scanner',
+  'ICP-ETCH-300': 'ICP Etcher',
+  'CCP-ETCH-300': 'CCP Etcher',
+  'HAR-ETCH-300': 'High Aspect Ratio (HAR) Etcher',
+  'WET-ETCH-300': 'Wet Etcher',
+  'PECVD-300': 'Plasma-Enhanced CVD (PECVD)',
+  'LPCVD-300': 'Low-Pressure CVD (LPCVD)',
+  'ALD-300': 'Atomic Layer Deposition (ALD)',
+  'PEALD-300': 'Plasma-Enhanced ALD (PEALD)',
+  'PVD-300': 'Physical Vapor Deposition (PVD)',
+  'EPI-300': 'Epitaxy Reactor',
+  'ION-IMPLANT-300': 'Ion Implanter',
+  'METAL-PVD-300': 'Metal PVD',
+  'ELECTROPLATING-300': 'Electroplating System (ECP)',
+  'CMP-300': 'Chemical Mechanical Polisher (CMP)',
+  'WAFER-PROBER-300': 'Wafer Prober',
+  'MEMORY-TESTER-01': 'Memory Tester',
+  'LOGIC-TESTER-01': 'Logic Tester',
+  'BACK-GRINDER-300': 'Back Grinder',
+  'DICING-300': 'Dicing Saw',
+  'DIE-BONDER-01': 'Die Bonder',
+  'TC-BONDER-01': 'Thermo-Compression (TC) Bonder',
+  'WIRE-BONDER-01': 'Wire Bonder',
+  'HYBRID-BONDER-01': 'Hybrid Bonder',
+  'MOLDING-01': 'Molding System',
+  'SINGLE-WAFER-CLEANER': 'Single-Wafer Cleaner',
+  'DRY-STRIPPER': 'Dry Stripper (Asher)',
+  'FILM-METROLOGY': 'Film Metrology',
+  'CD-SEM': 'CD-SEM',
+  'DEFECT-INSPECTOR': 'Defect Inspector',
+  'OVERLAY-METROLOGY': 'Overlay Metrology',
+  'AHU-01': 'Air Handling Unit (AHU)',
+  'MAU-01': 'Make-up Air Unit (MAU)',
+  'FFU-01': 'Fan Filter Unit (FFU)',
+  'HEPA-01': 'HEPA Filter',
+  'ULPA-01': 'ULPA Filter',
+  'DUCT-01': 'Return Air Duct',
+  'DRY-PUMP-01': 'Dry Pump',
+  'BOOSTER-01': 'Roots Booster Pump',
+  'TURBO-01': 'Turbomolecular Pump (TMP)',
+  'SCRUBBER-01': 'Point-of-Use Scrubber',
+  'CHILLER-01': 'Chiller',
+  'RF-GEN-01': 'RF Generator',
+  'MATCH-01': 'RF Matching Network',
+  'GAS-BOX-01': 'Gas Box',
+  'POWER-01': 'Power Cabinet',
+  'FORELINE-01': 'Foreline',
+  'EXHAUST-01': 'Process Exhaust',
+  'CLAW-01': 'Claw Pump',
+  'UPW-01': 'Ultrapure Water (UPW) System',
+  'PCW-01': 'Process Cooling Water (PCW)',
+  'CDA-01': 'Clean Dry Air (CDA)',
+  'N2-01': 'Nitrogen (N₂) Supply',
+  'CHEM-01': 'Chemical Supply System',
+  'ABATE-01': 'Central Abatement',
+  'WATER-01': 'Wastewater Treatment',
+  'ELEC-01': 'Switchgear',
+  'UPS-01': 'Uninterruptible Power Supply (UPS)',
+  'TOWER-01': 'Cooling Tower',
+  'CENTRAL-01': 'Central Chiller Plant',
+  'BULK-01': 'Bulk Gas Plant',
+  'GRID-01': 'Electrical Substation',
+  'PURIFY-01': 'Water Purification Plant',
+  'STOCK-01': 'Material Warehouse',
+  'OHT-01': 'Overhead Hoist Transport (OHT)',
+  'STOCKER-01': 'Stocker',
+}
 /** 같은 장비를 부르는 다른 이름. 이름 아래 회색으로 적어요 */
 export const alias: Record<string, string> = {
   'DUV-LITHO-300': '심자외선 노광기',

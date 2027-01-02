@@ -1910,7 +1910,7 @@ export function make(v: View): Model {
       if (id === v.id || [0, 2, 6, 8].includes(i) || (rows < 3 && i % 2 === 0))
         anchors.push({
           id,
-          text: id === v.id ? id : t.step >= 0 && v.floor === 1 ? sector[t.step] : t.name,
+          text: id === v.id ? t.name : t.step >= 0 && v.floor === 1 ? sector[t.step] : t.name,
           pos: [x, t.kind === 'oven' ? 3.35 : t.kind === 'scope' ? 3.1 : 2.46, z],
         })
     })

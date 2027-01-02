@@ -19,6 +19,8 @@ export type Equip = {
   playing: boolean
   cycle: boolean | null
   alert: string
+  /** 설비 사전에서 열었는지. 뒤로 가면 사전으로 돌아가요 */
+  dict?: boolean
 }
 export type EquipActs = {
   back: () => void

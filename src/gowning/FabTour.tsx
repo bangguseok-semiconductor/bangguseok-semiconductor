@@ -36,7 +36,7 @@ export function FabTour({solo,away=false,start='gown',lineStart='line',menu,onEx
   if(!a)return;if(i===2){needLine();setGoing(2);a.toLine()}else if(i===1)a.enterAir();else a.comeBack('gown',true)};
  const at=going??(view==='line'||stage==='toLine'||stage==='express'?2:stage==='gown'||stage==='back'&&scene.current?.backGoal==='gown'?0:1);
  const tabs=view==='gown'||walkView&&!follow;
- const nav=(id:string,label:string)=>({id,label,onPick:()=>fabHost.nav?.(id)});
+ const nav=(id:string,label:string)=>({id,label,onPick:()=>{if(fabHost.nav){fabHost.nav(id);return}/* 아직 불러오는 중이면 준비되자마자 열어요 */let n=0;const wait=setInterval(()=>{if(fabHost.nav||++n>100){clearInterval(wait);fabHost.nav?.(id)}},100)}});
  /* 오른쪽 위에 늘 보이는 기능 */
  const tools:{id:string;label:string;icon:IconName;onPick:()=>void}[]=view==='line'?[...(solo?[]:[{...nav('map','공장 전체 보기'),icon:'layers' as const}]),{...nav('sim','이어보기'),icon:'play' as const},...(solo?[]:[{...nav('analysis','사무실'),icon:'boxes' as const}]),...(solo?[]:[{...nav('tools','설비 사전'),icon:'book-open' as const}])]:solo?[]:[{id:'info',label:'학습 정보와 메모',icon:'journal-text',onPick:()=>setStudy('info')}];
  const[hint,setHint]=useState(()=>{try{return localStorage.getItem('semilab.fab.hint')!=='1'}catch{return false}});

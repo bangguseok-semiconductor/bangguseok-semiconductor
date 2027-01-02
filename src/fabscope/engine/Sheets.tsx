@@ -21,26 +21,7 @@ import { defaults, type View } from './mesh.ts'
 import { wafer, film, reading, detect, series, signals, faults, faultTool } from './sim.ts'
 import { Graph } from './FabApp.tsx'
 import { Preview } from './Stage.tsx'
-const reference = [
-  ['PVA TePla', 'CGS 1218 계열 · 초크랄스키 결정 성장', '01 웨이퍼 제조'],
-  ['KOKUSAI ELECTRIC', 'QUIXACE 계열 · 배치식 열처리', '02 산화·확산'],
-  ['ASML', 'TWINSCAN NXT:2000i · 듀얼 스테이지 DUV', '03 포토'],
-  ['Lam Research', 'Kiyo 계열 · 도체 식각', '04 식각'],
-  ['Applied Materials', 'Producer BLOk · PECVD', '05 증착'],
-  ['EBARA', 'F-REX 계열 · CMP', '06 금속배선 중 평탄화'],
-  ['Tokyo Electron', 'Precio 계열 · 웨이퍼 프로버', '07 EDS'],
-  ['ASMPT AMICRA', 'CoS · 다이 접합', '08 패키징'],
-  ['DISCO', '웨이퍼 연삭과 다이싱', '소재·패키징'],
-  ['ASML', 'DUV 렌즈와 EUV 반사 광학계', '노광'],
-  ['Tokyo Electron', 'LITHIUS 도포·현상 장비', '포토'],
-  ['Lam Research', 'VECTOR 플라즈마 화학 기상 증착 장비군', '증착'],
-  ['Axcelis', 'Purion 이온주입 장비군', '이온주입'],
-  ['Advantest', 'V93000 SoC 테스트 시스템', '테스트'],
-  ['KLA', 'Surfscan 웨이퍼 표면 검사 장비군', '검사'],
-  ['EBARA', '건식 진공 펌프', '진공'],
-  ['HORIBA', 'SEC-E 질량 유량 제어기', '유량 제어'],
-  ['Daifuku', 'Cleanway 천장 운송 시스템', '자동 반송'],
-]
+import { Dictionary } from './Dictionary.tsx'
 const notices = [
   '본 소프트웨어는 공개적으로 확인 가능한 반도체 공학 지식과 독립적으로 설계된 가상 모델을 기반으로 제작된 교육용 시뮬레이터입니다.',
   '본 소프트웨어에 포함된 시설, 설비, 부품, 공정조건, 측정 데이터 및 시뮬레이션 결과는 교육을 목적으로 구성된 가상의 개념적 표현입니다.',
@@ -65,6 +46,8 @@ type Props = {
   fault: number
   training: (i: number) => void
   stamp: number
+  /** 설비 사전을 학습하기에서 바로 열었을 때 */
+  alone?: () => void
   solved: (code: string, name: string) => void
 }
 const panelNames = [
@@ -74,7 +57,7 @@ const panelNames = [
   '데이터 분석',
   '설비 사전',
   '이용 안내',
-  '별도 교육 구역',
+  '다른 공장',
   '유틸리티 배관',
 ]
 export function Sheets(p: Props) {
@@ -83,6 +66,7 @@ export function Sheets(p: Props) {
   useEffect(() => {
     dlg.current?.showModal()
   }, [])
+  if (s === 4) return <Dictionary {...p} />
   return (
     <dialog
       ref={dlg}
@@ -109,7 +93,7 @@ export function Sheets(p: Props) {
         ) : s === 3 ? (
           <Data {...p} />
         ) : s === 4 ? (
-          <Catalog {...p} />
+          null
         ) : s === 5 ? (
           <div className="article">
             <h3>클린룸 관찰과 화질</h3>
@@ -196,7 +180,7 @@ export function Sheets(p: Props) {
           </div>
         ) : s === 6 ? (
           <div className="article">
-            <p>웨이퍼 소재 생산과 후공정 패키징은 각각 독립된 공간입니다.</p>
+            <p>웨이퍼를 만드는 곳과 칩을 포장하는 곳은 클린룸과 떨어진 별도 공장이에요.</p>
             <div className="cols">
               {[5, 6].map((i) => (
                 <button className="choice vertical" key={i} onClick={() => select(defaults[i])}>
@@ -648,116 +632,6 @@ function Data({ metric: i, monitor, tick, fault, stamp, open }: Props) {
             합성 결함을 늘리면서 중심부와 가장자리의 불량 분포를 비교하세요. 수율은 판정한 칩 중 양품
             비율입니다.
           </p>
-        </>
-      )}
-    </div>
-  )
-}
-function Catalog({ select, v }: Props) {
-  const [text, search] = useState(''),
-    [focus, choose] = useState(v.id),
-    [real, toggle] = useState(false)
-  const word = text.trim().toLowerCase(),
-    hit = (t: (typeof tools)[number], group: string) => !word || (t.id + t.name + (alias[t.id] ?? '') + t.desc + group).toLowerCase().includes(word),
-    groups = families.map((f) => ({ ...f, list: f.list.map((g) => ({ ...g, items: g.ids.map(get).filter((t) => hit(t, g.name)) })).filter((g) => g.items.length) })).filter((f) => f.list.length),
-    shown = groups.flatMap((f) => f.list.flatMap((g) => g.items)),
-    item = shown.find((t) => t.id === focus) || shown[0],
-    home = item && families.flatMap((f) => f.list).find((g) => g.ids.includes(item.id))!
-  const [open, setOpen] = useState<string[]>(() => [families.flatMap((f) => f.list).find((g) => g.ids.includes(v.id))?.name ?? '웨이퍼 제조'])
-  return (
-    <div className="article">
-      <div className="chips tabs">
-        <button className={!real ? 'chosen' : ''} onClick={() => toggle(false)}>
-          설비 {tools.length}개
-        </button>
-        <button className={real ? 'chosen' : ''} onClick={() => toggle(true)}>
-          제조사 공개 정보
-        </button>
-      </div>
-      {real ? (
-        <>
-          <p>
-            기술 이해를 위한 공개 제품군 예시입니다. 각 제조사와의 제휴·인증 관계가 없으며 3D 형상은
-            독자적으로 설계했습니다.
-          </p>
-          {reference.map(([name, t, step]) => (
-            <div className="ref" key={name + t}>
-              <b>{name}</b>
-              {t}
-              <small>{step}</small>
-            </div>
-          ))}
-        </>
-      ) : (
-        <>
-          <div className="finder">
-            <label>
-              <Search size={17} />
-              <input
-                type="search"
-                value={text}
-                maxLength={48}
-                placeholder="이름이나 공정으로 찾기"
-                onChange={(e) => search(e.target.value)}
-              />
-            </label>
-          </div>
-          {item ? (
-            <div className="catalog">
-              <div className="results">
-                {groups.map((f) => (
-                  <section key={f.part}>
-                    <h4>{f.part}</h4>
-                    {f.list.map((g) => {
-                      const on = !!word || open.includes(g.name)
-                      return (
-                        <div key={g.name} className="family" data-open={on || undefined}>
-                          <button className="familyHead" aria-expanded={on} onClick={() => setOpen(open.includes(g.name) ? open.filter((n) => n !== g.name) : [...open, g.name])}>
-                            <span>
-                              <b>{g.name}</b>
-                              <small>{g.text}</small>
-                            </span>
-                            <em>{g.items.length}</em>
-                            <ChevronDown size={18} />
-                          </button>
-                          {on && (
-                            <ul>
-                              {g.items.map((t) => (
-                                <li key={t.id}>
-                                  <button aria-pressed={item === t} onClick={() => choose(t.id)}>{t.name}</button>
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                        </div>
-                      )
-                    })}
-                  </section>
-                ))}
-              </div>
-              <div key={item.id}>
-                <div className="preview">
-                  <Preview id={item.id} />
-                </div>
-                <h3>{item.name}</h3>
-                {alias[item.id] && <small>{alias[item.id]}</small>}
-                <small>
-                  {home.name} · {item.id}
-                </small>
-                <p>{aux(item.id) ? '상세 정보는 업데이트 예정입니다.' : item.desc}</p>
-                <div className="chips">
-                  <button onClick={() => select(item.id)}>구역에서 보기</button>
-                  {!aux(item.id) && (
-                    <button className="chosen" onClick={() => select(item.id, true)}>
-                      3D 상세 보기
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-          ) : (
-            <p>일치하는 설비가 없습니다. 다른 이름으로 찾아보세요.</p>
-          )}
         </>
       )}
     </div>

@@ -55,7 +55,7 @@ import {
   Info,
   LayoutGrid,
 } from 'lucide-react'
-import { tools, get, floors, steps, utilities } from './data.ts'
+import { tools, english, get, floors, steps, utilities } from './data.ts'
 import { make, defaults, type View } from './mesh.ts'
 import { home } from './render.ts'
 import { series, reading, metrics, signals, faults, detect, faultTool } from './sim.ts'
@@ -227,6 +227,8 @@ export function App({ start, onExit, onDiagnosis }: AppProps) {
     [sheet, openSheet] = state({ line: 0, sim: 0, trouble: 0, analysis: 0, tools: 4 }[start]),
     /* 작업 태블릿: 이상 대응은 여기서, 데이터 분석은 사무실 모니터부터 */
     [duty, setDuty] = state<'' | 'home' | 'alarms' | 'free'>(start === 'trouble' ? 'alarms' : start === 'analysis' ? 'free' : ''),
+    /* 설비 사전에서 온 화면인지. 사전으로 돌아가는 단추를 보여 줘요 */
+    [fromDict, setFromDict] = state(false),
     [paused, pause] = state(false),
     [speed, change] = state(1),
     [tick, clock] = state(0),
@@ -247,6 +249,7 @@ export function App({ start, onExit, onDiagnosis }: AppProps) {
       setDuty('alarms')
       return
     }
+    if (i === 4) setFromDict(false)
     openSheet(i)
   }
   function learnBay(i: number) {
@@ -395,7 +398,12 @@ export function App({ start, onExit, onDiagnosis }: AppProps) {
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   })
+  const toDict = () => {
+    setFromDict(false)
+    openSheet(4)
+  }
   fabHost.nav = (id) => {
+    setFromDict(false)
     if (id === 'studio') {
       roam('')
       showTour(true)
@@ -415,6 +423,7 @@ export function App({ start, onExit, onDiagnosis }: AppProps) {
   fabHost.setWide = expand
   fabHost.equip = {
     back: () => {
+      if (fromDict) return toDict()
       const id = v.id
       if (cameFrom.current === 'walk' && eq.step >= 0) {
         update({ ...init, id, oht: v.oht })
@@ -462,11 +471,12 @@ export function App({ start, onExit, onDiagnosis }: AppProps) {
             exploded: v.exploded,
             playing: !!v.play,
             cycle: runs(v) && order[eq.step] !== v.id ? v.cycle !== undefined : null,
+            dict: fromDict,
             alert: bad ? 'SIM-' + faults[fault][0] + '-001' : '',
           }
         : null,
     )
-  }, [solo, v, model, bad])
+  }, [solo, v, model, bad, fromDict])
   useEffect(() => () => fabHost.onEquip?.(null), [])
   const rows = metrics(eq.step, v.floor)
   if (bad && !rows.includes(faults[fault][2])) rows.unshift(faults[fault][2])
@@ -668,7 +678,7 @@ export function App({ start, onExit, onDiagnosis }: AppProps) {
                           open(6)
                         }}
                       >
-                        별도 교육 구역
+                        다른 공장
                       </button>
                     </div>
                   )}
@@ -733,14 +743,14 @@ export function App({ start, onExit, onDiagnosis }: AppProps) {
                       onClick={() => {
                         if (!aux(v.id)) select(v.id, true, false, '', v.floor === 1)
                       }}
-                      title={aux(v.id) ? '업데이트 예정' : '3D 설비 확대'}
+                      title={aux(v.id) ? eq.name : '장비 배우기'}
                     >
                       <Preview id={v.id} />
                       <Expand className="corner" size={16} />
                     </button>
                     <div className="titleline">
                       <button onClick={() => open(4)}>
-                        {v.id}
+                        {eq.name}
                         <ChevronDown size={16} />
                       </button>
                       {!aux(v.id) && (
@@ -750,7 +760,7 @@ export function App({ start, onExit, onDiagnosis }: AppProps) {
                         </span>
                       )}
                     </div>
-                    <p className="caption">{eq.name}</p>
+                    <p className="caption">{english[v.id]}</p>
                     {utility && (
                       <div className="pipeinfo">
                         <button onClick={() => open(7)} style={{ color: utility[4] }}>
@@ -766,11 +776,9 @@ export function App({ start, onExit, onDiagnosis }: AppProps) {
                     )}
                     {aux(v.id) ? (
                       <div className="parts">
-                        <b>
-                          {zone[0]} · {zone[1]}
-                        </b>
+                        <p>{eq.desc}</p>
+                        <b>{zone[0]}</b>
                         <p>{zone[2]}</p>
-                        <div className="upcoming">부대설비 상세 · 업데이트 예정</div>
                       </div>
                     ) : (
                       <div className="readings">
@@ -923,12 +931,22 @@ export function App({ start, onExit, onDiagnosis }: AppProps) {
         </>
       )}
       {duty && <Duty at={duty} close={() => setDuty('')} tools={() => openSheet(4)} solved={onDiagnosis} />}
+      {fromDict && !sheet && !duty && !v.detail && !walk && (
+        <button className="toDict" onClick={toDict}>
+          <ArrowLeft size={18} />
+          설비 사전으로 돌아가기
+        </button>
+      )}
       {sheet > 0 && (
         <Sheets
           {...{
             sheet,
             open,
-            select,
+            select: (...a: Parameters<typeof select>) => {
+              select(...a)
+              if (sheet === 4) setFromDict(true)
+            },
+            alone: start === 'tools' ? onExit : undefined,
             v,
             patch,
             answers,
